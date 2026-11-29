@@ -43,7 +43,7 @@ Three to five examples per pattern are enough. Never read a range twice. Never r
 > 5. Every other place the same thing appears (the same string, the same value, the same behavior), so the change does not miss one.
 > 6. Anything you could not find. Say so plainly; do not guess.
 >
-> This is a single task. Return your result when you are done and end; nobody will send you further instructions. If a command may run longer than three minutes, run it in the background and check it with a wait capped at three minutes, again and again, until it finishes; report only once it has.
+> This is a single task. Return your result when you are done and end; nobody will send you further instructions. Run finite commands non-interactively (watch mode off, stdin closed) and never block waiting for a service to exit. If a finite command may run longer than three minutes, run it in the background with its PID recorded and its output and exit code going to a log, and check it every three minutes at most — keep waiting while it is alive and making real progress, and before any destructive command (`kill`, `rm`, etc.) inspect the exact target first and pass verified literal PIDs or paths only (never inline `$(...)`, unverified `$VAR`, `pkill -f`, or `killall`), stopping and reporting if a command stalls, waits for input, loops, or dies without finishing.
 
 ### The tests explorer
 
@@ -61,7 +61,7 @@ Three to five examples per pattern are enough. Never read a range twice. Never r
 > 5. What the test commands touch: only this machine, a disposable local stack, or something shared (read the config and environment variables they use). Do not run them.
 > 6. Surfaces the change touches that have no test.
 >
-> This is a single task. Return your result when you are done and end; nobody will send you further instructions. If a command may run longer than three minutes, run it in the background and check it with a wait capped at three minutes, again and again, until it finishes; report only once it has.
+> This is a single task. Return your result when you are done and end; nobody will send you further instructions. Run finite commands non-interactively (watch mode off, stdin closed) and never block waiting for a service to exit. If a finite command may run longer than three minutes, run it in the background with its PID recorded and its output and exit code going to a log, and check it every three minutes at most — keep waiting while it is alive and making real progress, and before any destructive command (`kill`, `rm`, etc.) inspect the exact target first and pass verified literal PIDs or paths only (never inline `$(...)`, unverified `$VAR`, `pkill -f`, or `killall`), stopping and reporting if a command stalls, waits for input, loops, or dies without finishing.
 
 ## After the explorers
 
