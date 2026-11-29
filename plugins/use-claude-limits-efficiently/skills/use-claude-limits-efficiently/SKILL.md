@@ -11,7 +11,7 @@ Keep long-running agent work inside the current 5-hour and weekly usage windows.
 ## Core Loop
 
 1. Run a bounded wave of work. Default to at most **3 parallel subagents** unless the user or host sets a different throttle.
-2. Wait for the wave to finish. Don't interrupt in-flight subagents just to save budget — that usually loses work. Every subagent is one-shot: it returns its report and ends, and it is never told to wait for the next wave, for you, or for the user.
+2. Wait for the wave to finish while keeping **one** periodic watchdog check-in armed (native one-shot timer/wakeup with early cancel when available, else an expiring background reminder or bounded `wait` timeout, cancelled once the wave finishes). Don't interrupt a **progressing** subagent just to save budget — that usually loses work — **do** inspect external state (task status/output, worktree activity, log growth, `ps`) if a subagent goes quiet or runs unusually long, and stop one that is clearly hung, deadlocked, or looping (pre-validating any `kill`/`rm`/cleanup target in a separate read-only command first and passing verified literals only — never inline `$(...)`, unverified `$VAR`, `pkill -f`, or touching collateral session services like a running dev server) so a runaway never burns a whole usage window. Every subagent is one-shot: it returns its report and ends, and it is never told to wait for the next wave, for you, or for the user.
 3. Check current 5-hour and weekly usage (see below).
 4. If either window is at or above 95%, stop launching work and schedule a self-contained resume for when the window should clear.
 5. On resume, re-check the real window before continuing. Never trust elapsed wall-clock time alone.
@@ -58,7 +58,7 @@ Make every wake prompt self-contained — the resumed turn cannot rely on conver
 - **Background sleep or watcher** for fixed timers a process can observe.
 - **Cron / recurring schedules** only for recurring fresh-session work.
 
-Don't short-poll for things the host will notify you about (subagent or background-task completion). The exception is a subagent waiting on its own slow command: it checks the command with a wait capped at three minutes until it finishes, because a silent wait past five minutes expires its prompt cache and the next request re-reads its whole history at full price. For budget pauses, a prompt-cache miss after a long sleep is acceptable — preserving the limit matters more.
+Don't short-poll for things the host will notify you about (subagent or background-task completion). Two deliberate exceptions apply: (1) a subagent running a slow finite command checks it every three minutes at most — both to keep its prompt cache warm and to judge whether the process is still alive and making real forward progress rather than stalled, waiting for input, or looping (long-lived services like dev servers start detached and are never waited on to exit or killed for idleness); and (2) the parent keeps **one** coarse watchdog reminder per active wave (roughly every 10–15 minutes) so a hung subagent that never fires a completion notification is caught before it burns hours or stalls the session. For budget pauses, a prompt-cache miss after a long sleep is acceptable — preserving the limit matters more.
 
 ## Reporting
 
