@@ -10,6 +10,12 @@ Drop a candidate question when a fact answers it, when trying it answers it, whe
 - **Compare at least two fixes** and recommend the most correct, not the first that works or the cheapest. One candidate is always fixing the problem where it starts, not where it shows.
 - **Check that your recommendation works:** what it names exists in the installed version and fits where you say. A part you could not check ends the recommendation with `Not verified: <what>, because <why>.`
 
+## What this work added is fixed, not asked
+
+Before a question about a file or a behaviour is written, find out from git, never from memory, whether this work added it: `git diff --stat <starting point> -- <path>`, or `git log -S'<a line of it>' <starting point>..HEAD`. The starting point is the commit in the record, else `git merge-base HEAD <default branch>`. What is not on the starting point is this work's own draft, whoever in the session wrote it and whether or not you remember it.
+
+When it is the work's own draft and the fix keeps the outcome the user agreed to, it is not a question: a template whose content is wrong, a message with the wrong wording, a check the work added that nothing can trip. Send the fix like any other edit, keep the rest of the work moving, and say it in one line of the next message: what changed, that this branch added it, and that what the user agreed on is unchanged. Measure against the starting point, never the branch: undoing or trimming the work's own addition is always yours to decide. Ask only when the goal needs a change to behaviour that was on the starting point, or a change to the agreed outcome; then the first sentence of **The situation.** says whether the thing is new on this branch or was already there.
+
 ## The full form
 
 ```markdown
