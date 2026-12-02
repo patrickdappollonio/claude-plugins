@@ -16,8 +16,7 @@ One per candidate. Each gets a different angle. Never include the rubric or anot
 >
 > **The problem:** <the problem, in two or three plain sentences>
 >
-> **Hard constraints** — every one must hold, or the design is out:
-> <one line each>
+> **Hard constraints** — every one must hold, or the design is out: <one line each>
 >
 > **Where to look:** <the repository path, and the files, packages, or docs that matter>
 >
@@ -47,13 +46,11 @@ One fresh subagent. The proposals are shuffled and labelled `A`, `B`, `C`, and s
 >
 > **Hard constraints:** <one line each>
 >
-> **The rubric** — score each criterion from 1 (poor) to 5 (excellent):
-> <one line per criterion, with what a high score looks like, and its weight if it has one>
+> **The rubric** — score each criterion from 1 (poor) to 5 (excellent): <one line per criterion, with what a high score looks like, and its weight if it has one>
 >
 > **Where to look:** <the repository path and the relevant files>. Open the code to check what a proposal claims about it. Run only commands that change nothing.
 >
-> **The proposals:**
-> <Proposal A> … <Proposal N>
+> **The proposals:** <Proposal A> … <Proposal N>
 >
 > For each proposal:
 >
