@@ -191,11 +191,12 @@ Report: for each numbered outcome of the goal, the file and lines that deliver i
 
 Comment rules, for when `appropriate-comments-code` is not installed:
 
-- Write a comment only for what the code cannot say: why it is this way, a constraint, a trap for the next reader.
+- Write a comment only for what the code cannot say: a fact from outside the code, a unit, an obligation a caller must meet.
 - Never restate the line below, narrate what you changed or tried, or tell a future editor what to do.
 - No ticket, task, or finding IDs, and no counts of tests, callers, or fields.
 - Describe the code as it is now, not its history.
 - Leave existing comments alone unless your change made them false.
+- A comment that says why a guard, a call order, or a wait must be there (often with "important", "must", or "otherwise") may hide a quick fix. Hide it: if an obvious edit would undo the fix with nothing failing, and the cause is in code this project owns, the real fix belongs at the cause. Make it only if it edits only lines your change added, changes no existing test, and changes nothing outside your change. Otherwise leave the comment exactly as it is, add no test that pins how the quick fix works, and never write such a comment for your own fix. End your report with `Comment inventory: <N> in scope, <F> flagged → <count per verdict>` and `Root-cause candidates:`, one entry each (location and every other place relying on the same rule, what it defends, the real fix, whether you made it or why it is too big), or `Root-cause candidates: none.`
 
 Two executors never edit in one checkout at the same time. A parallel executor gets its own working copy and branch: the opening line gives the worktree as the repository path (or tells it to work in its harness-assigned checkout, confirm the starting commit, and report its checkout path and branch back), *Scope* says what the others are building, and it changes nothing outside that directory. A **fixer** is an executor whose *What I know* also carries the earlier executor's report in full and the findings you confirmed, each with file, line, and how to see it, stating what is wrong and not how to fix it. A **comment clean-up** is an executor on the cheapest tier whose scope is comments only.
 

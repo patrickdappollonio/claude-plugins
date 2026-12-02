@@ -273,6 +273,8 @@ Its shape is a summary and then sections. The summary is one or two lines, and t
 
 The regression rule (a bug that must not come back is pinned by a test named after the invariant, never by a "don't remove this" comment) is one case of a wider one. Ask who the comment is addressed to. A comment addressed to a **caller** states something the reader is about to depend on: a lock to hold, a unit, who owns the buffer, what an error return means. It stays. A comment addressed to a **future editor** tells them what to do or not do to the code: "never send X to the portal", "always go through the builder", "do not lower this to Debug", "keep both", "keep this in step with the signup service", "restoring this needs a privacy review". It is a promise with no check, and no wording, however short, makes it one. It does not matter that it is present-tense, that it names a real constraint, that no incident has happened yet, or that it looks like a "forward-looking gate": the rule is exactly as enforced as a comment can make it, which is not at all. Rewriting it to two lines leaves a two-line pinky promise, and rewording it as a fact changes the sentence's audience, not who can break the rule.
 
+Before any of this, run the removal test in `SKILL.md`. An editor-addressed comment that defends a quick fix over a problem the project's own code causes ("do not remove this sleep", "must check for None here because the importer passes None") is a root-cause candidate: when its real fix is too big for the pass it stays exactly as it is, with no assertion, because an assertion that the sleep or the guard exists pins the quick fix. The steps below are for a requirement on the behavior, and they come after the first remedy: code that makes the wrong edit impossible, when that change passes the three in-pass conditions.
+
 The verdict for an editor-addressed comment is a check plus one line, and the check is written in this pass. It is not scope creep and not a follow-up: the ledger verdict is "enforced by …", and a verdict the file does not show is a failed pass, the same as "deleted" with the lines still there.
 
 1. **Find or write the thing that fails.** A test assertion, a type that cannot hold the forbidden value, a validation, a lint rule. Prefer the one the project already uses for rules like it.
@@ -303,7 +305,7 @@ logger.Info("scheduler tick", "queue", q.Name, "picked", len(jobs))
 
 The long version defends the line's **existence**; the short one explains its **shape**. A comment *arguing* that a line should exist is an argument with an imagined reviewer, and it goes to the handoff, not the file. Naming the rule that mandates the line is a citation, not an argument, and it stays.
 
-**Workarounds.** The durable form points at something that outlives the session and states its own exit condition:
+**Workarounds.** A workaround comment is for a defect outside the project: a browser, a vendor library, a service. A workaround for the project's own code is a root-cause candidate under `SKILL.md`'s *Defending comments*. The durable form points at something that outlives the session and states its own exit condition:
 
 ```js
 // Safari <= 17 fires `resize` before viewport metrics settle; drop this once
@@ -316,6 +318,8 @@ requestAnimationFrame(measure);
 1. **That the difference is deliberate** — one word or phrase: "Deliberately", "On purpose", "Unlike the routes above".
 2. **The one mechanical difference** — what this line does that the neighbours do not, named in the code's own terms (the wrapper, the label, the skipped step).
 3. **What breaks if it is normalized** — the observable consequence of "fixing" it to match.
+
+The form is for a difference the problem itself requires, such as a route that reports under its own metrics label. When normalizing would break something only because of a defect elsewhere in the project (this call must come first because the callee does not validate its input), the comment fails the removal test, and the fix belongs at the cause.
 
 ```go
 // Bad — about the feature; the one fact that matters is buried in the last clause

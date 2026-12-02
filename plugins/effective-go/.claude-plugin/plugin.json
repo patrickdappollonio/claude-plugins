@@ -1,7 +1,7 @@
 {
   "name": "effective-go",
   "description": "Opinionated Go writing discipline covering idiomatic code, errors, tests, comments, and behavior-preserving simplification.",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

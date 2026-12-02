@@ -19,7 +19,7 @@ This skill ships in two layers. `SKILL.md` carries the rules and a short summary
 - `evidence-gathering.md` — model-tier routing, handoff packets, verifying findings
 - `cyclomatic-complexity.md` — counting, tools, the split procedure
 - `equivalent-functions.md` — diff → callers → propose → merge
-- `comments.md` — the comment digest
+- `comments.md` — the comment digest, with the inventory, the removal test for comments that defend a quick fix, and the final-message forms
 
 **The first time you use this skill in a session, read all four before doing anything else** — before scoping, before reading the target code, before answering a question about it. The summaries in this file are reminders for a reader who has already seen the full text; they are not a substitute for it. Re-read the relevant file again at the step that names it. If the files are missing, say so — do not proceed as if the summaries were the whole skill.
 
@@ -137,7 +137,8 @@ Scan for these patterns — each is a concrete signal, not a vague smell:
 | Abbreviated names | `usr`, `cfg`, `btn`, `evt` | Use full words unless the abbreviation is universal (`id`, `url`, `api`) |
 | Misleading names | A "get" that also mutates state | Rename to reflect actual behavior |
 | Comments explaining "what" | `// increment counter` above an increment | Delete the comment — the code says it |
-| Comments explaining "why" | `// Retry because the API is flaky under load` | Keep these — they carry intent the code can't express |
+| Comments stating a fact from outside the code | `// The carrier API rejects batches over 50 labels.` | Keep one line — it carries what the code can't express |
+| Comments defending a guard, an order, a wait, or a special case | "Important: must…", "otherwise…", "do not remove" | Run the removal test — the code may be a quick fix over a problem elsewhere; see *Comments* |
 | Comments narrating history or a session | "used to", "pass 2", `F7`, "per review" | Rewrite as a present-tense constraint or delete — see *Comments* |
 | Comments counting things that live elsewhere | "the 7 tests", "both fields", "the three callers" | Name the set (file, tag, pattern, invariant) so the comment grows with it — see *Comments* |
 
@@ -246,7 +247,27 @@ Two functions with the same control-flow skeleton and the same calls, differing 
 
 ## Comments
 
-Comments on touched lines are in scope. The rule: **a comment earns its place by carrying information the code does not, about the code as it is now, in as few lines as that takes.** Cover it with your hand — if the code is no poorer, delete it. Present tense, not history; two lines above a declaration, and a prose comment over four lines is a question for the user, not a keep; never name a field the body reads or a helper it calls; no session-scoped identifiers (finding numbers, pass labels, task IDs, phase names); no counts of things that live elsewhere ("the 7 tests", "both fields") — name the set so the comment grows with it; verify anything a comment names. A comment telling a future editor what to do ("never", "always", "keep in step") enforces nothing: it becomes an assertion in the existing test that runs the code, with one line of fact left behind. **Read `comments.md` before writing or rewriting a comment.** The standalone `appropriate-comments-code` skill is the full treatment.
+Comments on touched lines are in scope. The rule: **a comment earns its place by carrying information the code does not, about the code as it is now, in as few lines as that takes.** Cover it with your hand — if the code is no poorer, delete it. Present tense, not history; two lines above a declaration, and a prose comment over four lines is a question for the user, not a keep; never name a field the body reads or a helper it calls; no session-scoped identifiers (finding numbers, pass labels, task IDs, phase names); no counts of things that live elsewhere ("the 7 tests", "both fields") — name the set so the comment grows with it; verify anything a comment names. A comment telling a future editor what to do ("never", "always", "keep in step") enforces nothing: it becomes an assertion in the existing test that runs the code, with one line of fact left behind, unless it defends a quick fix (below). **Read `comments.md` before writing or rewriting a comment.** The standalone `appropriate-comments-code` skill is the full treatment.
+
+**Start with an inventory.** Before judging any comment, grep the code in scope for every comment and list each with its location; comments outside the scope are not listed and not touched, and existing comments in test files are counted as "left alone". Flag every comment that contains `important`, `must`, `never`, `always`, `careful`, `otherwise`, `workaround`, `hack`, `do not`, `don't`, `required`, `ensure`, `warning`, `before`, or `wait`. Every comment gets one verdict: kept, rewritten, deleted, moved, enforced, fixed at the cause, or kept pending your choice.
+
+**A comment that defends code is a sign of a quick fix.** On every flagged comment, and on any comment about to justify a fix of your own, run the **removal test**: hide the comment; if an obvious edit (delete the guard, drop the extra call, remove the sleep, round once instead of per line) would undo the fix with nothing failing, only the comment holds it up. When what the code absorbs is caused in code the project owns (a callee that could normalize its own input, a function in the repository that passes `None`, money kept in floats, a fixed sleep for a condition the code could check), it is a **root-cause candidate**: name the real fix at the cause. A requirement on the behavior (never log the card number) or a fact from outside the project (the carrier's batch limit) is not a candidate: change the code so the wrong edit is impossible, else a check that fails, else one line of fact.
+
+**Fixed here only when it is a simplification.** Make the real fix in this pass only when it edits only code in scope, every behavior a caller in the code can reach stays the same, and every test on the base passes unmodified. Otherwise it is too big: **keep the comment exactly as it is** (no rewording, shortening, or deleting), add no test that pins how the quick fix works (that a sleep sits between two calls, that a function does not normalize), and ask the user to choose: remove the comment anyway, or have agents propose a solution. For that, offer `arena-design` only when it is in your skill list (it returns a chosen design with ranked fallbacks and writes no code), else `planning-flow` or `planning-flow-quick` if one is installed, else just report the candidate; never start one yourself. This is the one comment that waits on a decision.
+
+**The final message carries two blocks**, in this order, with nothing in them left out:
+
+```text
+Comment inventory: <N> in scope, <F> flagged → kept <a>, rewritten <b>, deleted <c>, moved <d>, enforced <e>, fixed at the cause <f>, kept pending your choice <g>; <T> in test files left alone.
+<path:line>  "<trigger word>"  → <verdict>
+Root-cause candidates:
+<n>. <path:line> (also <every other place relying on the same rule>) — defends: <what it protects>. Real fix: <the change at the cause>. Fixed in this pass: <what changed>.
+<n>. <path:line> (also …) — defends: <…>. Real fix: <…>. Too big: <the condition it fails>. Comment kept as is; no test pins the quick fix. Your choice: remove the comment anyway, or have agents propose a fix (<the skill you can offer, or "no planning skill installed">).
+```
+
+Each candidate ends with one of the two statuses.
+
+With nothing to report, the lines are `Comment inventory: no comments in scope.` and `Root-cause candidates: none.`
 
 ## Core Pattern Example
 
@@ -312,6 +333,9 @@ Same errors, same behavior, same edge cases — only the shape changed.
 | "The summary in SKILL.md is enough, I'll skip the companion file" | The summary is a reminder of text you are supposed to have read. Read the four files on first use, and the named one again at its step. |
 | "Reading the whole module is more thorough than grepping" | For finding, grep is thorough and cheap. Read whole files for meaning, not for locating. |
 | "The comment explains the history of this fix" | The reader sees today's code. State the constraint in the present tense; the story goes in the commit message. |
+| "The comment explains why, so it stays" / "I reworded it as a plain fact" | A "why" that defends a guard, an order, or a wait for a problem the project's own code causes is a quick fix's alibi. Run the removal test; a too-big candidate stays exactly as it is and goes in the candidates list. |
+| "I'll add a test so nobody removes the sleep" | That pins the quick fix and makes the real fix look like a regression. Pin what a caller sees, never how the quick fix works. |
+| "The real fix changes behavior, so it's out of scope and I'll say nothing" | Out of scope to build, in scope to report. Keep the comment, list the candidate with its real fix. |
 | "The count is accurate, I just checked" | Accurate today; nothing re-checks it when the next one lands. Name the set instead. |
 
 ## Red Flags — Stop and Reassess
@@ -338,7 +362,10 @@ Same errors, same behavior, same edge cases — only the shape changed.
 - A comment you wrote says "used to", "per review", names a finding or pass number, or is longer than two lines above a declaration
 - A comment you kept over four lines because "every sentence is a rule", or one that names fields the body reads or helpers it calls
 - A comment you wrote or kept counts tests, callers, fields, or cases that live elsewhere ("the 7 tests", "both", "all three")
-- A comment you kept tells a future editor "never", "always", or "keep in step" with no test that fails when ignored
+- A comment you kept tells a future editor "never", "always", or "keep in step" with no test that fails when ignored, and it is not a too-big root-cause candidate
+- You judged comments without the inventory, or a flagged comment was reworded, shortened, or deleted with no removal-test result
+- A test you wrote asserts how a quick fix works (a sleep between two calls, a function that does not normalize)
+- Your final message has no inventory line or no candidates block (not even "none")
 - You are about to edit on the strength of a subagent's finding you have not opened and confirmed yourself
 - You fanned out subagents without asking the user how many, or used a premium model to grep
 - You are about to message a subagent that already reported, or you told one to wait for your next instruction
@@ -359,6 +386,8 @@ After completing a simplification pass:
 - [ ] Any function merge was proposed with the diff and caller count before being made, and every caller was updated
 - [ ] Every finding that became a change was reproduced by the model running this skill — location opened, numbers recounted, pairs re-diffed, tests re-run
 - [ ] Subagent fan-out and model tiers matched what the user agreed to; finding went to cheap models or grep, judgment to premium; every subagent one-shot, follow-ups sent to new ones
+- [ ] The comment inventory was made by search; every comment in scope has a verdict; every flagged comment went through the removal test; each too-big root-cause candidate's comment is unchanged, no test pins its quick fix, and the user was offered the two choices
+- [ ] The final message has the inventory line, one line per flagged comment, and the candidates block, or the stated one-line empty forms
 - [ ] Comments on touched lines survive the cover test, are present-tense, fit in two lines above a declaration, name no field or helper from the body, cite nothing session-scoped, count nothing that lives elsewhere, and instruct no future editor without a test behind it
 - [ ] Build succeeds with no new warnings; linter/formatter passes
 - [ ] Each simplification was applied and tested as its own incremental change
