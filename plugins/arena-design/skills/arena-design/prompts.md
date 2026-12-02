@@ -1,6 +1,14 @@
 # Prompts for the candidates, the judge, and the prover
 
-Fill in each `<placeholder>` and send the prompt as written. Add nothing else: no framing, no hint of what you hope to see, no view on which design is better. Every prompt ends with the closing line; never cut it.
+Fill in each `<placeholder>` and send the prompt as written. Add nothing else, except the retry block below when the subagent replaces or follows an earlier one: no framing, no hint of what you hope to see, no view on which design is better. Every prompt ends with the closing line; never cut it.
+
+## Retries, second proofs, and replacements
+
+A retry, a second proof, a re-check, or a replacement for a stuck subagent is a new subagent. Send the same template, and put this block just before the closing line, filled in:
+
+> **Earlier result:** <the earlier subagent's full result, or for a replacement of a stuck one, the diagnosis: what it was doing, and where it stalled>. Do not repeat what it already did. For a proof, start from what it did not check and attack the design a different way.
+
+The earlier result is the subagent's own output, never your reasons for the pick or your view of the design.
 
 ## The closing line
 
@@ -78,11 +86,15 @@ One fresh subagent per proof. Give it the chosen design and nothing about why it
 >
 > **Where to look:** <the repository path and the relevant files>
 >
-> **Where the design can be tried, try it.** Make a fresh directory under the system temp directory or your harness's scratch area, never inside the repository. Copy in what you need (the files, or a local clone of the repository), and build the smallest proof of concept that tests the riskiest claim first. Install nothing outside that directory. Never write, commit, or change anything in the repository itself.
+> **Code state to test against:** <the commit, or the working tree including its uncommitted changes>
+>
+> **Scratch directory:** <the path you chose, under the system temp directory and not yet existing>
+>
+> **Where the design can be tried, try it.** Create the scratch directory above, never inside the repository, and keep your files and logs in it. Copy in what you need from the code state named above (the files, or a local clone only when that state is committed: a clone holds committed files only), and build the smallest proof of concept that tests the riskiest claim first. Install nothing outside that directory. Never write, commit, or change anything in the repository itself.
 >
 > **Where it cannot be tried, argue against it**: go through each hard constraint and each rubric criterion in turn, and look for the input, the load, the failure, or the existing caller that breaks the design.
 >
-> When you are done, check the scratch directory's path with `realpath` and `ls`, then remove it, and report the path.
+> Record the state you tested: the output of `git rev-parse HEAD` and `git status --short` in the repository, and whether uncommitted changes were copied in. When you are done, check the scratch directory's path with `realpath` and `ls`, then remove it, and report the path.
 >
 > Return:
 >
@@ -92,6 +104,7 @@ One fresh subagent per proof. Give it the chosen design and nothing about why it
 >    - `argued` — the claim and the reasoning, with no command behind it.
 >    - `broken` — what fails, the evidence (command output, or the lines of code), and the smallest change to the design that would fix it, or "the problem or a constraint is wrong" when no change to the design would.
 > 3. **Not checked**: anything you could not test or argue, and why.
-> 4. **The scratch directory** you used, and whether you removed it.
+> 4. **The code state** you tested against, as recorded above.
+> 5. **The scratch directory** you used, and whether you removed it.
 >
 > <the closing line>

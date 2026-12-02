@@ -37,7 +37,7 @@ Read the code and the context the problem touches, so the frame rests on facts a
 - **The rubric**: 3 to 6 criteria that tell a good design from a better one, such as "smallest change to existing callers", "easy to undo", "clear ownership of the data". Each criterion is one line and says what a high score looks like. Give a weight only when the user says one criterion matters more.
 - **The candidates**: how many (3 by default), and the starting angle each one gets (see *Angles* below).
 
-Show the user the problem, the constraints, the rubric, and the number of candidates in one short message, and wait for a go. The user can change any of it: more or fewer candidates, how many run at once, a criterion added or dropped. Apply what they change and start. Nothing is dispatched before the go.
+Show the user the problem, the constraints, the rubric, the number of candidates, and the models that will run the candidates, the judge, and the proof (one line, and the pick stays with you), in one short message, and wait for a go. The user can change any of it: more or fewer candidates, how many run at once, a criterion added or dropped. Apply what they change and start. Nothing is dispatched before the go.
 
 **When the problem has one obvious answer**, say so in the same message and recommend skipping the arena. When the harness cannot run subagents at all, say that the arena needs them; offer to write the candidates yourself one after another, and say plainly that they will not be independent.
 
@@ -53,7 +53,7 @@ Re-read the candidate prompt in `prompts.md`. Dispatch one subagent per candidat
 
 #### Angles
 
-Each candidate gets a different starting angle, one line long. It is a place to start, not a rule to obey: the candidate still has to meet every hard constraint. Pick the angles that fit the problem; for three candidates, the first three are a good default.
+Each candidate gets a different starting angle, one line long. It is a place to start, not a rule to obey: the candidate still has to meet every hard constraint. Pick the angles that fit the problem; for three candidates, the first three are a good default. When the user asks for more candidates than there are fitting angles, write a new one-line angle for each extra candidate, drawn from the problem and different from every other angle in the run (for example, the constraint most likely to be wrong, or the caller most likely to break). When you cannot write one that really differs, run fewer candidates and say so in the frame message: two candidates on the same angle mostly repeat each other.
 
 | Angle | The candidate is told |
 |---|---|
@@ -78,18 +78,26 @@ Re-read the judge prompt in `prompts.md`. Before the judge sees anything, **anon
 - **Pick a base**: the proposal with the best final scores that breaks no hard constraint. On a tie, take the one that is easiest to extend, then the one with the cleaner boundary between parts, then the one with the smaller surface (fewer new files, types, settings, and moving parts).
 - **Graft**: fold in the best one or two ideas from each losing proposal, only where they fit the base without changing its shape. An idea that needs the base to be rebuilt is not a graft; it is a reason the other proposal might be the better base, so check the pick again.
 - **When the proposals converge**, the shared shape is the answer. Say so: agreement between independent candidates is evidence.
-- **When they diverge so widely that the frame looks wrong** (they solved different problems, or each broke a different constraint), stop. Write a new frame, tell the user in plain words what was wrong with the first one, and show the new frame before any new fan-out.
+- **When every proposal breaks a hard constraint**, there is no base: never pick the least broken one. When they all break the same constraint, that constraint may be impossible to meet or wrongly stated; say so to the user, and ask whether it really holds before any new fan-out.
+- **When they diverge so widely that the frame looks wrong** (they solved different problems, or each broke a different constraint, including the case above), stop. Write a new frame, tell the user in plain words what was wrong with the first one, and show the new frame before any new fan-out.
 - **Rank the fallbacks**: the other proposals that break no hard constraint, best first. For each, write when to switch to it: the condition under which its trade-off beats the chosen design ("if the old clients can be dropped", "if the write rate grows past what one table handles").
 
 ### 5. Prove — a fresh subagent tries to break it
 
-Re-read the prover prompt in `prompts.md`. Dispatch one fresh subagent with the chosen design (graft included), the problem, the hard constraints, and the rubric. Never give it your reasons for picking the design or your view that it works.
+Re-read the prover prompt in `prompts.md`. Dispatch one fresh subagent with the chosen design (graft included), the problem, the hard constraints, the rubric, a scratch directory path you choose, and the code state to test against. Never give it your reasons for picking the design or your view that it works.
 
-- **Where the design can be tried, it runs a small proof of concept** against the real code in a scratch directory outside the work tree: a fresh directory under the system temp directory or the harness's scratch area. It copies what it needs there (files, or a local clone), installs nothing outside that directory, and never writes inside the work tree.
+- **You choose the scratch directory.** Pick a path under the system temp directory that does not exist yet, write it into the prompt, and keep it: it is how you check on the prover while it runs.
+- **You name the code state.** A design that touches uncommitted work is tested against the working tree with those changes copied in. A clone holds committed files only, so use one only when the design is about committed code. The prover reports the commit (`git rev-parse HEAD`) and what `git status --short` showed, and the report says which state each proven result ran against.
+
+- **Where the design can be tried, it runs a small proof of concept** against the real code in a scratch directory outside the work tree: a fresh directory under the system temp directory or the harness's scratch area. It copies what it needs there (the files from the code state you named, or a local clone when that state is committed), installs nothing outside that directory, and never writes inside the work tree.
 - **Where it cannot be tried, it argues** against each hard constraint and each rubric criterion in turn, and looks for the input, the load, or the caller that would break the design.
 - **It labels every result** as proven by running (with the command and what it printed), argued (with the reasoning), or broken (with the evidence).
 
-When the prover finds a problem the pick missed: go back to step 4 when a different graft or the next fallback fixes it, or to step 1 when a constraint or the problem itself was wrong. Each new proof is a new subagent. **After two proofs that both find a problem, stop** and report to the user what keeps failing, instead of a third round.
+When the prover finds a problem the pick missed: go back to step 4 when a different graft or the next fallback fixes it, or to step 1 when a constraint or the problem itself was wrong. Each new proof is a new subagent. **After two proofs that both find a problem, stop** and report to the user instead of a third round: what keeps failing (the constraint or criterion, the prover's evidence from each round, and what you changed between rounds), and what the user can decide (a different fallback, a changed constraint, or building with the risk stated).
+
+**A change you make to the design after the last proof ran is neither proven nor argued by the prover.** The report labels it as changed after the last proof and not checked, in *What the run left out*, however small it is.
+
+**The user may waive the proof** ("no more agents", "skip the proof"). Only the user's words waive it; never skip it on your own reading. When waived, dispatch no prover. The report then says the proof was waived and that nothing was proven by running; the proven list is empty, and what you checked by reading goes under argued.
 
 ### 6. Report — then stop
 
@@ -98,8 +106,8 @@ One message, in plain words, in this order:
 1. **The chosen design** in a few sentences: what it is, how it meets the problem, and which grafted ideas came from which other proposal.
 2. **Why it won**, in a short table of the final scores per criterion, and any place where you overruled the judge, with the reason.
 3. **The fallbacks, in order**, each with one line on when to switch to it.
-4. **What was proven and what was argued**, as two separate lists. Proven means a command ran and its output showed it. Argued means reasoning only. Never call the result formally verified, and never let an argued point read as a proven one.
-5. **What the run left out**: dropped candidates and why, a constraint you could not check, a risk nobody tested.
+4. **What was proven and what was argued**, as two separate lists, with the code state the proof ran against (the commit, and whether uncommitted changes were included). Proven means a command ran and its output showed it. Argued means reasoning only. If the user waived the proof, say so here. Never call the result formally verified, and never let an argued point read as a proven one.
+5. **What the run left out**: dropped candidates and why, a constraint you could not check, a risk nobody tested, any change made after the last proof.
 
 Then stop. Do not start building, do not write production code, and do not ask whether to build in a way that assumes the answer. One plain line saying the design is ready for them to decide on is enough.
 
@@ -107,7 +115,7 @@ Then stop. Do not start building, do not write production code, and do not ask w
 
 Every subagent (candidate, judge, prover) gets one self-contained prompt, does it, returns its result, and ends. This is a hard rule.
 
-- **Never resume, message, or continue a subagent that has reported** (`SendMessage` in Claude Code, or the equivalent elsewhere). A re-check, a second proof, a follow-up question, or a retry is a **new** subagent whose prompt carries everything it needs, including the earlier result.
+- **Never resume, message, or continue a subagent that has reported** (`SendMessage` in Claude Code, or the equivalent elsewhere). A re-check, a second proof, a follow-up question, or a retry is a **new** subagent whose prompt carries everything it needs, including the earlier result (or the diagnosis, for a replacement), in the place `prompts.md` gives for it.
 - **Never tell a subagent to wait** for you, for another subagent, or for the user. A question it cannot answer ends its run: it reports the question, and the answer goes into a new prompt.
 - **Every prompt ends with the closing line** written at the end of each template in `prompts.md`.
 
@@ -115,7 +123,7 @@ Why: a subagent's prompt cache expires within minutes of going idle, so a later 
 
 **Commands are classified, monitored by state, and pre-validated before any destructive action.** Separate **long-lived services** (`npm run dev`, local servers, databases, watchers — meant to stay alive even while idle; start detached with a PID and a log, verify readiness with a bounded check, never block waiting for them to exit, and never kill or restart one just because it is idle) from **finite commands** (tests, builds, linters, installs, scripts — meant to exit; run non-interactively with stdin closed and watch mode off, such as `< /dev/null`, `CI=true`, `--run`, `--watchAll=false`). Any finite command that may run past three minutes starts in the background with its PID recorded and its output and exit code going to a log, `( <command>; echo "EXIT=$?" ) > <log> 2>&1 < /dev/null & pid=$!`, because a silent wait past five minutes expires the subagent's prompt cache. The subagent checks it with a foreground loop capped at three minutes, `for i in $(seq 18); do (grep -q '^EXIT=' <log> || ! kill -0 "$pid" 2>/dev/null) && break; sleep 10; done; wc -c < <log>; tail -n 5 <log>`, never a bare `sleep` and never a monitor or notification with no cap. On each check it reasons about the command's actual state instead of looping until `EXIT=`: keep waiting while the process is alive and making real forward progress (new output, modules compiling, active CPU or disk work on a step known to be quiet), even on a long build; stop it safely and report if it died without writing `EXIT=`, is waiting on an interactive or watch prompt (re-run it non-interactively), is looping on the same error, or is frozen with no progress across consecutive checks when that does not fit the command. **Before any destructive or irreversible command** (`kill`, `rm`, `git reset --hard`, `git clean`, `git worktree remove`, `git branch -D`, `docker rm`/`prune`, recursive `chmod`/`chown`), inspect the exact target in a separate read-only command first (`ps -o pid=,pgid=,ppid=,args= -p <pid>` and its working directory for processes; `realpath` and `ls` for paths; `git status`, `git clean -n`, or `docker ps` for state), then run the destructive command with the verified literal values only — never inline `$(...)`, unverified `$VAR` interpolation, unverified globs, `pkill -f`, or `killall`, and never `-<pgid>` unless that PGID is verified isolated from the shell, the harness, and unrelated processes. This covers the prover's scratch directory too: check it with `realpath` and `ls` before removing it.
 
-**Watch your in-flight subagents.** Do not score, pick, or report on a subagent's work until its final result arrives, and never assume silence means progress. Record when each subagent starts, arm **one** lightweight periodic check-in for the active wave (the harness's one-shot timer or wakeup with early cancel when there is one, otherwise an expiring background reminder or a bounded `wait` timeout, cancelled once the wave finishes — never a foreground polling loop), and check elapsed times on every incoming turn. On a check-in, inspect external state (the harness's task status and output, the prover's scratch directory and log growth, `ps`) instead of messaging a subagent that may be blocked. Leave work that is progressing alone. Stop a subagent that is clearly stuck or looping (pre-validating any cleanup command, and never touching services the session started for other work), then send at most one fresh replacement carrying the diagnosis, or drop the candidate and note it. Ask the user when a long run is genuinely unclear.
+**Watch your in-flight subagents.** Do not score, pick, or report on a subagent's work until its final result arrives, and never assume silence means progress. Record when each subagent starts, arm **one** lightweight periodic check-in for the active wave (the harness's one-shot timer or wakeup with early cancel when there is one, otherwise an expiring background reminder or a bounded `wait` timeout, cancelled once the wave finishes — never a foreground polling loop), and check elapsed times on every incoming turn. On a check-in, inspect external state (the harness's task status and output, the growth of the log files in the scratch directory path you gave the prover, `ps`) instead of messaging a subagent that may be blocked. Leave work that is progressing alone. Stop a subagent that is clearly stuck or looping (pre-validating any cleanup command, and never touching services the session started for other work), then send at most one fresh replacement carrying the diagnosis, or drop the candidate and note it. Ask the user when a long run is genuinely unclear.
 
 ## Model choice
 
@@ -140,9 +148,9 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - A candidate given the rubric, another candidate's proposal, or a worktree; a candidate that wrote code or changed a file.
 - The judge shown an angle, a model name, or which subagent wrote which proposal.
 - Your own scores written after reading the judge's, or not written at all.
-- A base picked that breaks a hard constraint; a graft that rebuilds the base.
+- A base picked that breaks a hard constraint, or the least-broken proposal picked when all of them break one; a graft that rebuilds the base.
 - A proof that wrote inside the work tree, or a scratch directory removed without checking its path first.
-- A third proof round instead of a report; a report that mixes proven and argued, or calls anything formally verified.
+- A third proof round instead of a report; a proof skipped without the user's word; a report that mixes proven and argued, calls anything formally verified, or presents a change made after the last proof as proven or argued; a proof run against committed files for a design about uncommitted work, with no note of it.
 - Production code written, or building started, after the report.
 - A subagent resumed or messaged after it reported, or told to wait; an in-flight subagent left unchecked with no start time or check-in armed.
 - `prompts.md` not read this session; `model-routing.md` opened when `use-premium-models-efficiently` is installed.
@@ -151,12 +159,12 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 
 - [ ] Checked whether `use-premium-models-efficiently` is installed; `model-routing.md` read only if it is not; `prompts.md` read in full
 - [ ] Frame written from the code: problem, hard constraints, 3 to 6 criteria, candidate count and angles
-- [ ] Frame shown to the user and a go received before any dispatch
+- [ ] Frame shown to the user, with the models in one line, and a go received before any dispatch
 - [ ] Candidates dispatched (3 by default, at most 7 at once), each with a different angle, no rubric, no code, closing line last
 - [ ] Empty candidates dropped and noted; at least two left
 - [ ] Proposals anonymised and shuffled before the judge saw them
 - [ ] Your own scores written before reading the judge's; differences of 2 or more resolved and noted
 - [ ] Base picked by score and the tie-break order; best ideas grafted; fallbacks ranked with when to switch
-- [ ] Fresh prover dispatched without your reasons; proof run outside the work tree where possible
-- [ ] Report: design, scores, fallbacks, proven vs. argued, what was left out; nothing called formally verified
+- [ ] Fresh prover dispatched without your reasons, with a scratch path and a code state; proof run outside the work tree where possible; or the user waived the proof and the report says so
+- [ ] Report: design, scores, fallbacks, proven vs. argued with the code state, what was left out (including any change after the last proof); nothing called formally verified
 - [ ] Stopped after the report; no production code written
