@@ -80,22 +80,22 @@ If you were asked to sweep a package and it contains test files, say that you le
 
 Before you judge any comment, list every comment in scope with a search, not by reading and remembering. Do this for a quick pass too: the inventory is what makes a pass quick and complete at once.
 
-1. **Fix the scope.** Writing or editing code: every comment in the lines you added or changed, plus the comments around them that *When you edit code, you own its comments* makes yours. Reviewing a diff: every comment the diff adds or changes, as whole runs. A review or sweep of named files or a package: every comment in them. Comments outside that scope are not in the inventory and are not touched, as *Reviewing comments, in brief* says.
-2. **Search.** Grep the files in scope for the language's comment markers (`#`, `//`, `/*`, `--`, docstrings) and list each comment run with its location. Then search those comments, ignoring case, for the trigger words: `important`, `must`, `never`, `always`, `careful`, `otherwise`, `workaround`, `hack`, `do not`, `don't`, `required`, `ensure`, `warning`, `before`, `wait`, and their equivalents in the project's language. A comment with any of them is **flagged**: it often defends code, so the removal test below runs on it first.
+1. **Fix the scope.** Writing or editing code: every comment run that contains a line you added or changed; the comment run directly above or directly below each block of lines you changed, with no code line between; and the doc comment or docstring of each function whose body you changed. A comment with a code line between it and your change is outside the scope. Reviewing a diff: every comment the diff adds or changes, as whole runs. A review or sweep of named files or a package: every comment in them. Comments outside that scope are not in the inventory and are not touched, as *Reviewing comments, in brief* says.
+2. **Search.** Grep the files in scope for the language's comment markers (`#`, `//`, `/*`, `--`, docstrings) and list each comment run with its location. Then search those comments, ignoring case, for the trigger words: `important`, `must`, `never`, `always`, `careful`, `otherwise`, `workaround`, `hack`, `do not`, `don't`, `required`, `warning`, and their equivalents in the project's language. A comment with any of them is **flagged**: it often defends code, so the removal test below runs on it first. In this skill, flagged means only that a trigger word is present. It is not a fault: a flagged comment that passes every test (`Callers must hold mu.`) is kept.
 3. **Give every comment one verdict**: kept, rewritten, deleted, moved (to a doc or the handoff), enforced (a check now fails when the rule is broken), fixed at the cause (the real fix was made), or kept pending your choice (a root-cause candidate too big for this pass). Carry each verdict out in the file before you finish.
 
-**Test files.** Existing comments in test files are counted in the inventory as "left alone" and get no other verdict, unless your edit made one false or the user asked for a test-comment review (*Test files are exempt*). Comments you add to a test file are judged under the relaxed rules.
+**What counts toward the number in scope.** N counts each comment run and each docstring in scope, once each, wherever it sits, including comments you added or changed in a test file. Directives (`//go:build`, `# noqa`, `#!`, pragmas) are code, not comments, and are not counted. Existing comments in test files are not part of N: they are counted apart as T, "left alone", and get no other verdict, unless your edit made one false or the user asked for a test-comment review (*Test files are exempt*); then they move into N. Comments you add to a test file are judged under the relaxed rules.
 
 ## Defending comments: the removal test
 
 A **defending comment** says why a guard, a call order, a wait, a rounding step, a special case, or a workaround has to be there. Agents write them to justify a fix. Treat each one as a sign that the code under it may be a quick fix over a deeper problem, and look for the fix to that problem instead of rewording, shortening, or pinning the quick fix. This section runs before the tenets: no defending comment is reworded, shortened, deleted, or backed by a test until it has been through these steps.
 
-**1. The removal test.** Hide the comment and read the bare code as the next editor will. Would an obvious edit (delete the guard, drop the extra call, move the step, remove the sleep, round once instead of per line) undo the fix, with no test, type, or code structure to stop it? If yes, only the comment holds the fix up, and that is a finding. Comments with "important", "must", "never", or "otherwise" fail it most often.
+**1. The removal test.** Hide the comment and read the bare code as the next editor will. Would an obvious edit (delete the guard, drop the extra call, move the step, remove the sleep, round once instead of per line) undo the fix, with no test, type, or code structure to stop it? If yes, only the comment holds the fix up, and that is a finding. Comments with "important", "must", "never", or "otherwise" fail it most often. **A test that fails when the defended code goes does not clear the comment.** That test holds the quick fix in place; it does not fix the cause. Step 2 decides from where the cause is, whatever the removal test found, and every comment that defends the same rule gets the same verdict at every site.
 
 **2. Name what breaks without the defended code, and where the cause is.**
 
 - **A requirement on the behavior itself**: the card number would reach the log, the carrier would reject the batch, the protocol forbids that order. The code is right. Protect it with the remedies below.
-- **A problem the code absorbs, caused in code the project owns**: a function that could normalize its own input but leaves it to every caller, a function in the same repository that passes `None`, money kept in floats, a fixed sleep standing in for waiting on a condition. The code is a quick fix, and the comment is a **root-cause candidate**. Name the **real fix**: the change at the cause that makes the defended code unnecessary or makes the wrong edit impossible. "The project owns it" means it lives in this repository and is not generated, vendored, or third-party.
+- **A problem the code absorbs, caused in code the project owns**: a function that could normalize its own input but leaves it to every caller, a function in the same repository that passes `None`, money kept in floats, a fixed sleep standing in for waiting on a condition. The code is a quick fix, and the comment is a **root-cause candidate**, even when an existing test fails without the defended code. Name the **real fix**: the change at the cause that makes the defended code unnecessary or makes the wrong edit impossible. "The project owns it" means it lives in this repository and is not generated, vendored, or third-party.
 - **A problem caused outside the project**: a service, a vendor library, a generated file that must not be edited by hand. This is a workaround: one line naming the outside cause, its link, and when it can go. But if code the project owns could still handle it properly (wait for a condition instead of a fixed time), it is a root-cause candidate.
 
 **3. The remedies, in order.** Take the first one that works:
@@ -109,7 +109,7 @@ Never write a test that pins how the quick fix works: that a sleep sits between 
 **4. Fixed in this pass, or too big.** Make the real fix now only when all three hold:
 
 - **Inside the change.** Every line it edits was added or changed by your own task (on a branch: the line is not on its starting commit). A comment pass, review, or sweep over existing code has no such lines, so every real fix found there is proposed, not built.
-- **No test edited.** Every test on the starting commit passes without changes.
+- **No test edited.** Every test on the starting commit passes without changes. A change to a test means any existing test line changed or removed; adding a new assertion to an existing test, as remedy 2 does for a requirement, does not count. A real fix that only passes once an existing assertion is changed or removed fails this condition.
 - **Nothing outside the change behaves differently.** No caller, output, error text, stored format, or public signature outside the change sees a difference.
 
 If any one fails, the real fix is too big. Then:
@@ -133,16 +133,16 @@ Comment inventory: <N> in scope, <F> flagged → kept <a>, rewritten <b>, delete
 <path:line>  "<trigger word>"  → <verdict>
 ```
 
-With nothing in scope, the block is the one line `Comment inventory: no comments in scope.`
+When N is 0, the block is the one line `Comment inventory: no comments in scope.`, with `<T> in test files left alone.` after it when T is not 0.
 
 **2. The root-cause candidates.** One numbered entry each, ending with one of the two statuses:
 
 ```text
-<n>. <path:line> (also <every other place that relies on the same rule>) — defends: <what the comment protects, in plain words>. Real fix: <the change at the cause>. Fixed in this pass: <what changed>.
+<n>. <path:line> (also <every other place that relies on the same rule, with each comment outside the scope that defends it>) — defends: <what the comment protects, in plain words>. Real fix: <the change at the cause>. Fixed in this pass: <what changed>.
 <n>. <path:line> (also …) — defends: <…>. Real fix: <…>. Too big: <the condition it fails>. Comment kept as is; no test pins the quick fix. Your choice: remove the comment anyway, or have agents propose a fix (<the skill you can offer, or "no planning skill installed">).
 ```
 
-For a quick fix of your own with no comment, write `No comment written` in place of `Comment kept as is`, and the choice is: leave the quick fix as it is, or have agents propose a fix. With no candidates, the block is the one line `Root-cause candidates: none.`
+For a quick fix of your own with no comment, write `No comment written` in place of `Comment kept as is`, and the choice is: leave the quick fix as it is, or have agents propose a fix. The entry starts at your fix. A comment outside the scope that defends the same rule goes in its `also` list with its location and trigger word (`also cart/add.py:12, "IMPORTANT" comment outside the change`); it is not in the inventory, so the inventory can read `no comments in scope.` while the candidate names it. With no candidates, the block is the one line `Root-cause candidates: none.`
 
 **3. The long-comment ledger**, below.
 
@@ -178,7 +178,7 @@ func (c *Client) Fetch(ctx context.Context, url string) (io.ReadCloser, error) {
 func (c *Client) Fetch(ctx context.Context, url string) (io.ReadCloser, error) {
 ```
 
-**A regression is documented by a test, not by a comment.** "Don't remove this check, it caused a double-charge" is an honour-system guardrail. Write the test that fails without the fix, named after the invariant, not the incident: `TestRefundIsNotAppliedTwice`, not `TestBugFix1234`.
+**A regression is documented by a test, not by a comment.** "Don't remove this check, it caused a double-charge" is an honour-system guardrail. Run the removal test on it first (*Defending comments*). Then write the test that fails when what a caller sees goes wrong, named after the invariant, not the incident: `TestRefundIsNotAppliedTwice`, not `TestBugFix1234`. Never write a test that pins how a quick fix works; when the comment is a root-cause candidate too big for the pass, it stays exactly as it is and no test is written to keep its quick fix in place.
 
 **A comment enforces nothing: the editor test.** Ask who the comment is addressed to. A **caller** obligation ("callers must hold mu", a unit, who owns the buffer) stays. An instruction to a **future editor** ("never send X", "always go through Y", "do not lower this to Debug", "keep both", "keep in step with Z", "needs review before changing") is a promise nothing checks, at ten lines or at two, present-tense or not, incident or none, and rewording it as a fact changes the sentence, not who can break the rule. Run the removal test first: an editor-addressed comment that defends a quick fix is a root-cause candidate, and when its real fix is too big it stays exactly as it is, with no assertion. For the rest, the verdict is written in this pass, never noted as a follow-up:
 
@@ -283,7 +283,7 @@ Full text in `reviewing-comments.md`. The rules that hold without it:
 - **Confirm anything a comment names exists**: an identifier (grep it), a path, a test, a numeric claim. A comment naming a renamed method is worse than silence, because the reader trusts it.
 - **A comment is the second-best tool.** `// n is the retry count` is a rename request; `// convert to cents` is a helper request. If you cannot say in two lines why a block exists, split or rename it rather than writing ten.
 - **Copied code links its source; a `TODO` states the gap** in the present tense and in the form the repo already uses.
-- **Comment the workaround, never the incident**: the external defect, its link, its exit condition. The regression itself is pinned by a test.
+- **Comment the workaround, never the incident**: the external defect, its link, its exit condition. The regression itself is pinned by a test of what a caller sees, after the removal test; a root-cause candidate too big for the pass gets no test that pins its quick fix.
 
 ## When you edit code, you own its comments
 
@@ -294,7 +294,7 @@ When you change a line, you own every comment describing it. Before finishing, r
 Read `reviewing-comments.md` before reviewing a diff or auditing in bulk. The rules that hold without it:
 
 - **Every added or changed comment is a finding until it passes.** Label it `defends`, `restates`, `narrates`, `documents`, `enforces`, `unverified`, `counts`, or `stale`. `defends` (it fails the removal test) is checked first.
-- **A flagged comment is rewritten or deleted, never kept as-is** and never merely shortened. An `enforces` finding is closed by the assertion, not by a shorter promise. Relocate accurate documentation and say where it went. The one comment kept as-is is a `defends` finding whose real fix is too big: it stays untouched and goes in the candidates list.
+- **A comment with a finding is rewritten or deleted, never kept as-is** and never merely shortened. An `enforces` finding is closed by the assertion, not by a shorter promise. Relocate accurate documentation and say where it went. The one comment kept as-is is a `defends` finding whose real fix is too big: it stays untouched and goes in the candidates list.
 - **Report it as a defect** in the same list as code findings.
 - **In bulk: cut in order of length, skip test files, never drop a rule while compressing, and do not touch comments outside the change.** The inventory covers exactly the comments in scope, so it never opens up a comment outside the change; a comment outside the change that relies on the same rule as a candidate is named in that candidate's entry, not edited. Verify mechanically that no directive and no non-comment line outside a test file changed, apart from a real fix that passed the three in-pass conditions.
 
@@ -328,6 +328,7 @@ Read `reviewing-comments.md` before reviewing a diff or auditing in bulk. The ru
 | "The source of the value is information the body does not carry, so the comment stays; I removed the 'must'" | The comment still defends a guard for a value the project's own code produces. The real fix is at the source. Rewording it hides the candidate; keep it as it is and report it. |
 | "Someone could change it and nothing would fail, but I judged that acceptable" / "I pinned the sleep with a test" | A test that a sleep, a guard, or a missing normalization exists pins the quick fix and makes the real fix look like a regression. Pin what a caller sees, or nothing, and report the candidate. |
 | "Keep it quick, the user does not want a refactor" | Quick is why the real fix is proposed and not built. The inventory, the removal test, and the candidates list are part of a quick pass, and skipping them is what makes it incomplete. |
+| "Removing the guard fails an existing test, so a test holds it, not only the comment" | That test holds the quick fix in place; it does not fix the cause. Where the cause is decides: in the project's own code, the comment is a candidate, and a real fix that would change that test is too big, so the comment stays exactly as it is and goes in the candidates list. |
 | "An existing test pins the current behavior" / "the real fix would change every caller, too wide for today" | Those are reasons the real fix is too big for this pass, not reasons to stay silent. Ship the quick fix and put the real fix in the candidates list. |
 | "That comment is in another caller, not mine to rewrite; it's a follow-up" | Not yours to edit, yours to report. Name its location in your candidate's entry, in the final message, in the stated form. |
 | "Too big, so I'll reword it to a plain fact and move on" | A too-big candidate stays exactly as it is until the user chooses. Rewording it erases the sign that something is wrong. |
@@ -413,12 +414,12 @@ Any of these means stop and rewrite:
 - [ ] No new test function was written where an existing test on the same function already performed 60% or more of its setup and action steps
 - [ ] The long-comment ledger is in the final message, listing whole contiguous runs including the ones you only appended to, or the one line "no comment over two lines in the change"; every verdict matches the file; nothing was deferred to a pending decision or left as a follow-up, except a too-big root-cause candidate
 - [ ] Every comment survives the cover test and the subject test, describes the code as it is now, names no field or helper from its own body, and cites nothing session-scoped
-- [ ] No comment above a log, metric, error, or assert repeats the message or argues that the line should exist; any regression you fixed is pinned by a test named after the invariant
+- [ ] No comment above a log, metric, error, or assert repeats the message or argues that the line should exist; any regression you fixed is pinned by a test of what a caller sees, named after the invariant, never by a test of how a quick fix works
 - [ ] No count of things that live elsewhere; every number left is a constraint this code enforces, ideally as a named constant
 - [ ] Every element added to a list of peers matches its siblings' comment density and placement
 - [ ] Existing test-file comments were left alone except where an edit of yours made a fact false or the user asked; sweeps skipped test files and said so
 - [ ] The comment-to-code ratio of each changed region was counted after the pass; at half or more the user was asked, or the handoff carries it
 - [ ] No comment stands in for a rename or a split; copied code links its source; every `TODO` states the gap in the repo's form; any tracker ID matches a convention already in the repo
 - [ ] Every identifier, path, and test a comment mentions was confirmed to exist; comments near every line you changed were re-read, including any that described **one** of something your change made two
-- [ ] Every comment flagged in review was rewritten or deleted, never kept as-is, except a too-big root-cause candidate; reasoning that shaped the change went to the final message; context you removed landed somewhere durable
+- [ ] Every comment given a finding in review was rewritten or deleted, never kept as-is, except a too-big root-cause candidate; reasoning that shaped the change went to the final message; context you removed landed somewhere durable
 - [ ] The ledger is in the final message only; no PR description was edited for the comment pass

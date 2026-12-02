@@ -8,8 +8,8 @@ A defending comment says why a piece of code has to be there or has to stay as i
 
 The three questions, in order:
 
-1. **The removal test.** Hide the comment. Would an obvious edit to the bare code undo the fix, with nothing failing? If yes, only the comment holds the fix up.
-2. **What breaks, and where is the cause?** A requirement on the behavior, a problem caused in code the project owns, or a problem caused outside the project.
+1. **The removal test.** Hide the comment. Would an obvious edit to the bare code undo the fix, with nothing failing? If yes, only the comment holds the fix up. If a test fails instead, that test holds the quick fix in place; it does not clear the comment.
+2. **What breaks, and where is the cause?** A requirement on the behavior, a problem caused in code the project owns, or a problem caused outside the project. The answer here, not the removal test, decides whether the comment is a root-cause candidate.
 3. **Fixed in this pass, or too big?** The three conditions in `SKILL.md`: inside the change, no test on the starting commit edited, nothing outside the change behaves differently.
 
 ## Six shapes

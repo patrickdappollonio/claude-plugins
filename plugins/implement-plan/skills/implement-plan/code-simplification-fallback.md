@@ -20,6 +20,8 @@ Either way, the scope is the merged change only: `git diff <starting-commit>..HE
 
 **Understand before touching.** For each function the diff adds or changes: what is its responsibility, what calls it, what does it call, which tests define its behavior, and why might it be shaped this way (a platform constraint, a performance reason, a plan item that asked for it). If you cannot answer, you are not ready to simplify it.
 
+**Root-cause candidates handed over by the comment pass.** Each one names a comment, the quick fix it defends, and the real fix. Make the real fix here, as one more simplification, only when it edits only lines the run added, keeps every behavior a caller can reach, and leaves every test on the starting commit passing unmodified (no existing test line changed or removed). Then remove the quick fix and the comment that defended it; the comment's verdict is "fixed at the cause". If it fails any of those, or a test fails and you revert it, leave the comment exactly as it is, add no test that pins the quick fix, and put the candidate under *Pending for you* in the too-big form from `appropriate-comments-fallback.md`, naming the condition it failed. Its verdict is then "kept pending your choice".
+
 **Find the opportunities.** Cheap work; on a multi-model harness route it to the cheap tier or to `grep` and the project's complexity tool, then verify every lead yourself — open the location, recount, re-diff. Signals:
 
 | Pattern | Signal | Simplification |
