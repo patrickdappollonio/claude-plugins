@@ -305,7 +305,7 @@ logger.Info("scheduler tick", "queue", q.Name, "picked", len(jobs))
 
 The long version defends the line's **existence**; the short one explains its **shape**. A comment *arguing* that a line should exist is an argument with an imagined reviewer, and it goes to the handoff, not the file. Naming the rule that mandates the line is a citation, not an argument, and it stays.
 
-**Workarounds.** A workaround comment is for a defect outside the project: a browser, a vendor library, a service. A workaround for the project's own code is a root-cause candidate under `SKILL.md`'s *Defending comments*. The durable form points at something that outlives the session and states its own exit condition:
+**Workarounds.** A workaround comment is for a defect outside the project: a browser, a vendor library, a service. A workaround for the project's own code, or a fixed wait for any cause, is a root-cause candidate under `SKILL.md`'s *Defending comments*. The durable form points at something that outlives the session and states its own exit condition:
 
 ```js
 // Safari <= 17 fires `resize` before viewport metrics settle; drop this once

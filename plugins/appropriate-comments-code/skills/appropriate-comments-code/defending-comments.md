@@ -9,7 +9,7 @@ A defending comment says why a piece of code has to be there or has to stay as i
 The three questions, in order:
 
 1. **The removal test.** Hide the comment. Would an obvious edit to the bare code undo the fix, with nothing failing? If yes, only the comment holds the fix up. If a test fails instead, that test holds the quick fix in place; it does not clear the comment.
-2. **What breaks, and where is the cause?** A requirement on the behavior, a problem caused in code the project owns, or a problem caused outside the project. The answer here, not the removal test, decides whether the comment is a root-cause candidate.
+2. **What breaks, and where is the cause?** A requirement on the behavior, a problem caused in code the project owns, a fixed wait in the project's own code (a candidate whatever causes the delay), or a problem caused outside the project. The answer here, not the removal test, decides whether the comment is a root-cause candidate.
 3. **Fixed in this pass, or too big?** The three conditions in `SKILL.md`: inside the change, no test on the starting commit edited, nothing outside the change behaves differently.
 
 ## Six shapes
@@ -57,9 +57,9 @@ time.sleep(0.3)
 return client.read(key)
 ```
 
-Removal test: hide it, and the sleep is the first thing anyone deletes. What breaks: the read sees stale data. The cause is outside (the cache refreshes late), but code the project owns can still handle it properly: wait for the condition (read until the new value is there, with a deadline) instead of guessing a time. Root-cause candidate. The real fix changes timing and behavior, so it is usually too big.
+Removal test: hide it, and the sleep is the first thing anyone deletes. What breaks: the read sees stale data. The cause is outside (the cache refreshes late), but the fixed wait is in the project's own code, and a fixed wait is a candidate whatever its cause. Root-cause candidate. The real fix waits for the condition (read until the new value is there, with a deadline) instead of guessing a time. It changes timing and behavior, so it is usually too big.
 
-Wrong verdicts: a test that asserts a sleep sits between the two calls (it pins the guess, and the next editor who lowers the number breaks nothing in the test); rewording to one line of fact and calling the coupling "acceptable". When the client is generated and must not be edited by hand, the real fix still lives in the project's own calling code, or in the API description the client is generated from.
+Wrong verdicts: a test that asserts a sleep sits between the two calls (it pins the guess, and the next editor who lowers the number breaks nothing in the test); rewording to one line of fact and calling the coupling "acceptable"; calling it "a fact from outside" because the client offers no call that shows the condition. When the client is generated and must not be edited by hand, the comment still stays exactly as it is and the candidate is reported: the real fix lives in the project's own calling code, in the API description the client is generated from, or with the service's owner.
 
 ### A limit from outside the project
 
@@ -68,7 +68,7 @@ Wrong verdicts: a test that asserts a sleep sits between the two calls (it pins 
 MAX_PAGE = 100
 ```
 
-Removal test: hide it, and someone may raise the number. But the cause is the API's rule, which the project cannot change. Not a candidate. The comment is a fact from outside the code, already one line above a named constant: kept. If an editor could raise it and nothing would fail, a test that a request never asks for more than `MAX_PAGE` is the check.
+Removal test: hide it, and someone may raise the number. But the cause is the API's rule, which the project cannot change, and the code is a limit, not a fixed wait. Not a candidate. The comment is a fact from outside the code, already one line above a named constant: kept. If an editor could raise it and nothing would fail, a test that a request never asks for more than `MAX_PAGE` is the check.
 
 ### A requirement on the behavior
 
@@ -77,7 +77,7 @@ Removal test: hide it, and someone may raise the number. But the cause is the AP
 logger.Info("authenticated", "user", u.ID)
 ```
 
-Removal test: hide it, and someone may add the token to the log line. What breaks: a secret reaches the logs. That is a requirement, not a problem the code absorbs. Not a candidate. Remedies in order: make the token impossible to log (a type whose `String` method prints a mask), else an assertion in the test that already runs the code that the log output never carries the token, then one line of fact.
+Removal test: hide it, and someone may add the token to the log line. What breaks: a secret reaches the logs. That is a requirement, not a problem the code absorbs. Not a candidate. Remedies in order: make the token impossible to log (a type whose `String` method prints a mask), else an assertion in the test that already runs the code that the log output never carries the token, then one line of fact. An assertion added and the line reworded is one verdict, `enforced`, counted once in the totals.
 
 ## A filled-in final message
 
