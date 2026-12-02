@@ -97,6 +97,12 @@
       "source": { "source": "local", "path": "./plugins/chief-of-staff" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Productivity"
+    },
+    {
+      "name": "arena-design",
+      "source": { "source": "local", "path": "./plugins/arena-design" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
     }
   ]
 }

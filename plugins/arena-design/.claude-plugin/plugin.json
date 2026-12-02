@@ -1,0 +1,19 @@
+{
+  "name": "arena-design",
+  "description": "For a problem with several plausible solutions: a few subagents each propose a design from a different angle, a fresh judge scores them blind against a rubric you approve, the main agent picks a base and folds in the best ideas from the rest, and another fresh subagent tries to break the result. You get one chosen design, ranked fallbacks, and a plain split between what was proven by running something and what was only argued. It writes no production code.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Patrick D'appollonio",
+    "email": "patrickdappollonio@gmail.com"
+  },
+  "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/arena-design",
+  "license": "MIT",
+  "keywords": [
+    "design",
+    "architecture",
+    "alternatives",
+    "subagents",
+    "decisions",
+    "comparison"
+  ]
+}
