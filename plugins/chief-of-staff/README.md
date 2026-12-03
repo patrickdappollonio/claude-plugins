@@ -25,7 +25,7 @@ A chief of staff runs the house so the principal can decide what only they can d
 
 ## Companion skills
 
-It works alone. When any of these is installed it is used as written; when it is not, a short version built into this skill takes its place, and the agent checks which is which before reading anything: `ask-me-again`, `use-premium-models-efficiently`, `appropriate-comments-code`, `code-simplification`. The visual-docs skills (`visual-recap`, `visual-plan`) are optional in the same way: their renderer draws the page beside a visual decision when one is installed, and is never brought up when it is not.
+It works alone. When any of these is installed it is used as written; when it is not, a short version built into this skill takes its place, and the agent checks which is which before reading anything: `ask-me-again`, `use-premium-models-efficiently`, `appropriate-comments-code`, `code-simplification`. The visual-docs skills (`visual-recap`, `visual-plan`) are optional in the same way: their renderer draws the page beside a visual decision when one is installed, and is never brought up when it is not. The `arena-design` skill is optional too: when it is installed and a decision of yours has several workable designs, the question may offer an arena as one way to settle it, and it runs only if you say yes, counted within the subagents allowed to run at once.
 
 ## Install
 

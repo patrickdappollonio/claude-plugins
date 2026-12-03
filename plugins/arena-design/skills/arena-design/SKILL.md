@@ -103,15 +103,21 @@ When the prover finds a problem the pick missed: go back to step 4 when a differ
 
 ### 6. Report — then stop
 
-One message, in plain words, in this order:
+One message, in plain words, in this order. Each part opens with its name in bold, exactly as written here, so a reader or another skill can find it by name:
 
-1. **The chosen design** in a few sentences: what it is, how it meets the problem, and which grafted ideas came from which other proposal.
-2. **Why it won**, in a short table of the final scores per criterion, and any place where you overruled the judge, with the reason.
-3. **The fallbacks, in order**, each with one line on when to switch to it.
-4. **What was proven and what was argued**, as two separate lists, with the code state the proof ran against (the commit, and whether uncommitted changes were included). Proven means a command ran and its output showed it. Argued means reasoning only. If the user waived the proof, say so here. Never call the result formally verified, and never let an argued point read as a proven one.
+1. **Chosen design**: in a few sentences, what it is, how it meets the problem, and which grafted ideas came from which other proposal.
+2. **Why it won**: a short table of the final scores per criterion, and any place where you overruled the judge, with the reason.
+3. **Fallbacks**: in order, best first, each with one line that starts `When to switch:` and gives the condition.
+4. **Proven and argued**: two separate lists, **Proven** and **Argued**, with the code state the proof ran against (the commit, and whether uncommitted changes were included). Proven means a command ran and its output showed it. Argued means reasoning only. If the user waived the proof, say so here. Never call the result formally verified, and never let an argued point read as a proven one.
 5. **What the run left out**: dropped candidates and why, a constraint you could not check, a risk nobody tested, any change made after the last proof.
 
 Then stop. Do not start building, do not write production code, and do not ask whether to build in a way that assumes the answer. One plain line saying the design is ready for them to decide on is enough.
+
+## Handed a problem by another skill
+
+Another skill may start an arena in the middle of its own work, after the user said yes to one. From that skill you need four things: **the problem**, **the hard constraints** (the user's words and what that work has already settled), **where to look** (the files and the facts it found), and **any limit the user set on how many agents run at once**. When one is missing, find it in the code and the conversation, or ask the user in the frame message.
+
+Everything in this skill still holds. You read the code yourself and build the frame from it: a constraint the code contradicts is raised in the frame, not taken on trust. The frame is shown to the user and waits for their go; a yes to running an arena is not a go on the frame, unless the user said in their own words to skip that check. The candidate count, the limit of 7 at once (lower when the caller passed a lower limit), the one-shot and watchdog rules, and the ban on production code are unchanged. The report keeps the part names in step 6 exactly. The arena ends with the report; what happens next is decided by the other skill's rules and the user, not by this one.
 
 ## Subagents are one-shot
 
@@ -153,7 +159,8 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - A base picked that breaks a hard constraint, or the least-broken proposal picked when all of them break one; a graft that rebuilds the base.
 - A proof that wrote inside the work tree, or a scratch directory removed without checking its path first.
 - A third proof round instead of a report; a proof skipped without the user's word; a report that mixes proven and argued, calls anything formally verified, or presents a change made after the last proof as proven or argued; a proof run against committed files for a design about uncommitted work, with no note of it.
-- Production code written, or building started, after the report.
+- Production code written, or building started, after the report; a report part renamed, merged, or left out, so a calling skill cannot find it by name.
+- When another skill handed you the problem: the frame skipped because the user said yes to an arena, or more agents at once than the limit it passed.
 - A subagent resumed or messaged after it reported, or told to wait; an in-flight subagent left unchecked with no start time or check-in armed.
 - `prompts.md` not read this session; `model-routing.md` opened when `use-premium-models-efficiently` is installed.
 
@@ -168,5 +175,5 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - [ ] Your own scores written before reading the judge's; differences of 2 or more resolved and noted
 - [ ] Base picked by score and the tie-break order; best ideas grafted; fallbacks ranked with when to switch
 - [ ] Fresh prover dispatched without your reasons, with a scratch path and a code state; proof run outside the work tree where possible; or the user waived the proof and the report says so
-- [ ] Report: design, scores, fallbacks, proven vs. argued with the code state, what was left out (including any change after the last proof); nothing called formally verified
+- [ ] Report under the part names in step 6: **Chosen design**, **Why it won**, **Fallbacks** (each with `When to switch:`), **Proven and argued** with the code state, **What the run left out** (including any change after the last proof); nothing called formally verified
 - [ ] Stopped after the report; no production code written
