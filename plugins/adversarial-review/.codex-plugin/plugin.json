@@ -1,11 +1,11 @@
 {
   "name": "adversarial-review",
-  "version": "1.18.0",
+  "version": "1.18.2",
   "description": "Hostile, bias-free review using independent reviewers, false-positive verification, and validated fixes.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://gist.github.com/patrickdappollonio/2fc5af4d714b97802072e97422823bc4",
   "license": "MIT",
-  "keywords": ["code-review", "security", "quality", "adversarial"],
+  "keywords": ["code-review", "security", "quality", "adversarial", "pre-merge"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Adversarial Review",

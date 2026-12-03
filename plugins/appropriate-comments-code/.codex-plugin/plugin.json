@@ -1,11 +1,11 @@
 {
   "name": "appropriate-comments-code",
-  "version": "1.7.2",
+  "version": "1.7.4",
   "description": "Comment discipline for code the agent writes: every comment adds information the code does not and describes the current state only.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/appropriate-comments-code",
   "license": "MIT",
-  "keywords": ["comments", "code-quality", "documentation", "readability"],
+  "keywords": ["comments", "code-quality", "documentation", "readability", "maintainability", "ai-slop"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Appropriate Code Comments",

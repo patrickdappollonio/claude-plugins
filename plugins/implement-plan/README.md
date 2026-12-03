@@ -55,7 +55,7 @@ or invoke it explicitly:
 /implement-plan:implement-plan
 ```
 
-It pairs with, but does not require, the `visual-plan`, `adversarial-review`, `adversarial-review-quick`, `adversarial-review-fast`, `use-premium-models-efficiently`, and `use-claude-limits-efficiently` skills from this marketplace: when they are installed it uses them; when they are not, it carries a distilled version of each so it works standalone — and if you ask, it tells you how to install any of them on Claude Code, Codex, or via `npx skills`.
+It pairs with, but does not require, the `visual-plan`, `adversarial-review`, `adversarial-review-quick`, `adversarial-review-fast`, `use-premium-models-efficiently`, and `use-claude-limits-efficiently` skills from this marketplace: when they are installed it uses them; when they are not, it carries a distilled version of each so it works standalone — and if you ask, it tells you how to install any of them on Claude Code, Codex, or via `npx skills`. When a slice shows that the plan's design cannot work, it asks you before changing course, recommending the fallback the plan recorded; when the plan records none and the `arena-design` skill is installed, that question also offers an arena, which runs only if you say yes.
 
 ## Credit
 

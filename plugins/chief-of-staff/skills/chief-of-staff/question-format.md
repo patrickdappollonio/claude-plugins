@@ -43,7 +43,7 @@ When every line the fix touches is new and the fix keeps the outcome the user ag
 - <The strongest alternative: its consequence, on one line>
 ```
 
-- **All four bold labels, in this order**, then *Your call* with two to four alternatives, or `accept?` with none. `M` counts the questions answered so far plus those open.
+- **All four bold labels, in this order**, then *Your call* with two to four alternatives, or `accept?` with none. A line offering an arena (`SKILL.md`, *Questions*) comes after them: it picks no design, so it does not count toward the four. `M` counts the questions answered so far plus those open.
 - **At most 200 words** from the heading to the end of the cost. Count them.
 - **Plain words.** A file, function, flag, or internal term appears only when the same sentence says what it is. Name what is on screen by its label and its page. Use one concrete example.
 - **The flow follows a person**, never a lock, a queue, or a table: three to five steps of one line each, or one or two when that is the whole story.
@@ -57,7 +57,7 @@ A decision takes three lines instead whenever every one of these holds; read the
 1. The user has already talked about this subject in this conversation.
 2. Every term in it is one the user has used, or is explained in the same sentence.
 3. Nothing in it points at an earlier message or at something only you saw.
-4. There are exactly two ways to go, and each line says what a person would notice.
+4. There are exactly two ways to go, and each line says what a person would notice. A line offering an arena is not a way to go and is not counted.
 5. The user can decide without knowing how the thing happens step by step.
 
 ```markdown

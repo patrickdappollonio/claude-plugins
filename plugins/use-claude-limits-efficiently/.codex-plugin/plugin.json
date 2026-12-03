@@ -1,11 +1,11 @@
 {
   "name": "use-claude-limits-efficiently",
-  "version": "1.2.0",
+  "version": "1.2.2",
   "description": "Budget loop for long-running or parallel Claude work under five-hour and weekly usage limits.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/use-claude-limits-efficiently",
   "license": "MIT",
-  "keywords": ["usage-limits", "budget", "long-running", "claude"],
+  "keywords": ["usage-limits", "rate-limits", "budget", "long-running", "overnight", "claude-usage"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Use Claude Limits Efficiently",

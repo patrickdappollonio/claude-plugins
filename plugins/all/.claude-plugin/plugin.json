@@ -1,7 +1,7 @@
 {
   "name": "all",
   "description": "Installs every plugin in the patrickdappollonio marketplace in one step. It has no skills of its own; it lists the other plugins as dependencies, and Claude Code installs and enables each of them.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"
@@ -25,6 +25,7 @@
     "visual-docs",
     "ask-me-again",
     "anti-slop",
-    "chief-of-staff"
+    "chief-of-staff",
+    "arena-design"
   ]
 }

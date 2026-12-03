@@ -1,11 +1,11 @@
 {
   "name": "code-simplification",
-  "version": "1.10.0",
+  "version": "1.10.2",
   "description": "Language-agnostic code simplification that reduces complexity while preserving exact behavior.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/code-simplification",
   "license": "MIT",
-  "keywords": ["refactoring", "simplification", "code-quality", "readability"],
+  "keywords": ["refactoring", "simplification", "code-quality", "readability", "maintainability"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Code Simplification",

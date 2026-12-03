@@ -1,11 +1,11 @@
 {
   "name": "recap",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "description": "End-of-session recap that reports the result, not the journey, in plain language for a reader who never saw the code.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/recap",
   "license": "MIT",
-  "keywords": ["recap", "summary", "tldr", "session", "communication"],
+  "keywords": ["recap", "summary", "tldr", "session", "handoff", "communication", "plain-language", "simplified-technical-english", "asd-ste100"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Recap",

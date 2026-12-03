@@ -84,6 +84,7 @@ Each plugin below maps to one skill of the same name, except `adversarial-review
 | adversarial-review | `adversarial-review`, `adversarial-review-quick`, `adversarial-review-fast` |
 | anti-slop | `anti-slop-ui`, `anti-slop-text` |
 | appropriate-comments-code | `appropriate-comments-code` |
+| arena-design | `arena-design` |
 | ask-me-again | `ask-me-again` |
 | chief-of-staff | `chief-of-staff` |
 | code-simplification | `code-simplification` |
@@ -181,6 +182,26 @@ npx skills add patrickdappollonio/claude-plugins --skill appropriate-comments-co
 ```
 
 Then just write code — it loads itself. [Read more →](plugins/appropriate-comments-code)
+
+### arena-design
+
+For a problem with several plausible solutions, before anything is built. The agent first writes down the problem, the hard constraints, and a short rubric, and shows them to you with the number of candidates; nothing runs until you say go, unless you said up front to skip that check, in which case it starts and shows you the frame in the same message. Then a few subagents (three by default, never more than seven at once) each write a design proposal from a different starting angle, such as the smallest change or a redesign from first principles. They write no code and never see the rubric, so they solve the problem instead of aiming at the score. A fresh judge scores the proposals blind, the main agent scores them too and picks a base, folds in the best ideas from the others, and a last fresh subagent tries to break the result with a small proof of concept outside your work tree. You get one chosen design, the fallbacks in order with when to switch to each, and a plain split between what was proven by running something and what was only argued. It stops there: building is your call. When it is installed, `planning-flow`, `implement-plan`, and `chief-of-staff` offer an arena at the point where one would help, and start it only if you say yes.
+
+```text
+# Claude Code session — type this as a message
+/plugin install arena-design@patrickdappollonio
+
+# Shell — Claude Code
+claude plugin install arena-design@patrickdappollonio
+
+# Shell — Codex CLI
+codex plugin add arena-design@patrickdappollonio
+
+# Shell — npx skills
+npx skills add patrickdappollonio/claude-plugins --skill arena-design
+```
+
+Then say: *"Run an arena on this before we build anything."* [Read more →](plugins/arena-design)
 
 ### ask-me-again
 

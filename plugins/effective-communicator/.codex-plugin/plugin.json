@@ -1,11 +1,11 @@
 {
   "name": "effective-communicator",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "description": "Plain-language communication for readers who cannot see the code, using Simplified Technical English and outcome-first explanations.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/effective-communicator",
   "license": "MIT",
-  "keywords": ["communication", "plain-language", "readability", "findings"],
+  "keywords": ["communication", "plain-language", "simplified-technical-english", "asd-ste100", "findings", "non-technical", "readability", "user-facing"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Effective Communicator",
