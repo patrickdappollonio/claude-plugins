@@ -23,7 +23,7 @@ On first use in a session, in this order, before any other step:
 ## The flow
 
 ```text
-1 Frame -> user says go -> 2 Fan out -> 3 Judge (blind) + your own scores -> 4 Pick and graft -> 5 Prove -> 6 Report
+1 Frame -> user says go (or said to skip it) -> 2 Fan out -> 3 Judge (blind) + your own scores -> 4 Pick and graft -> 5 Prove -> 6 Report
                                                                                  ^                  |
                                                                                  +-- problem found -+ (back to 4, or to 1)
 ```
@@ -38,6 +38,8 @@ Read the code and the context the problem touches, so the frame rests on facts a
 - **The candidates**: how many (3 by default), and the starting angle each one gets (see *Angles* below).
 
 Show the user the problem, the constraints, the rubric, the number of candidates, and the models that will run the candidates, the judge, and the proof (one line, and the pick stays with you), in one short message, and wait for a go. The user can change any of it: more or fewer candidates, how many run at once, a criterion added or dropped. Apply what they change and start. Nothing is dispatched before the go.
+
+**One exception: a go given in advance.** When the person has said, in their own words and before seeing the frame, to skip this check and just run ("skip the preamble and just go", "don't wait for me, run it"), start without waiting, and show the whole frame, in full, in the same message that says the run has started, so they can stop or change it. The words must be theirs: never infer a go from hurry, from silence, or from an earlier run. Without such words, wait for the go.
 
 **When the problem has one obvious answer**, say so in the same message and recommend skipping the arena. When the harness cannot run subagents at all, say that the arena needs them; offer to write the candidates yourself one after another, and say plainly that they will not be independent.
 
@@ -143,7 +145,7 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 
 ## Red flags — stop and correct
 
-- A subagent dispatched before the user saw the frame and said go.
+- A subagent dispatched before the user saw the frame and said go, unless they had said in advance to skip the check; a go inferred from hurry, silence, or an earlier run; a run started on a go given in advance without the full frame shown in the same message.
 - More than 3 candidates without the user asking, more than 7 at once, or a second wave the user did not ask for.
 - A candidate given the rubric, another candidate's proposal, or a worktree; a candidate that wrote code or changed a file.
 - The judge shown an angle, a model name, or which subagent wrote which proposal.
@@ -159,7 +161,7 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 
 - [ ] Checked whether `use-premium-models-efficiently` is installed; `model-routing.md` read only if it is not; `prompts.md` read in full
 - [ ] Frame written from the code: problem, hard constraints, 3 to 6 criteria, candidate count and angles
-- [ ] Frame shown to the user, with the models in one line, and a go received before any dispatch
+- [ ] Frame shown to the user, with the models in one line, and a go received before any dispatch (or, when the person said in advance to skip the check, the full frame shown in the message that starts the run)
 - [ ] Candidates dispatched (3 by default, at most 7 at once), each with a different angle, no rubric, no code, closing line last
 - [ ] Empty candidates dropped and noted; at least two left
 - [ ] Proposals anonymised and shuffled before the judge saw them
