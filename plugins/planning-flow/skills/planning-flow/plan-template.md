@@ -49,7 +49,7 @@ before code; code only when the reader must see it to judge the plan.>
 
 ### Fallback designs
 
-<Only when a design arena ran (see below). Its ranked fallbacks, best first:>
+<Only when a design arena ran (see above). Its ranked fallbacks, best first:>
 
 1. **<The design, in a few words>.** <What it is, in two or three plain
    sentences.> **When to switch:** <the condition under which this design

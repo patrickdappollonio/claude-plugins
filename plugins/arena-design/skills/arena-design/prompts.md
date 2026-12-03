@@ -90,6 +90,8 @@ One fresh subagent per proof. Give it the chosen design and nothing about why it
 >
 > **Scratch directory:** <the path you chose, under the system temp directory and not yet existing>
 >
+> **Limits on the proof:** <what the proof may not do, as the frame named it (for example: no network, install nothing); leave this line out when the frame named none>. A check that needs more than these limits allow is argued instead, and listed under **Not checked** with what running it would need.
+>
 > **Where the design can be tried, try it.** Create the scratch directory above, never inside the repository, and keep your files and logs in it. Copy in what you need from the code state named above (the files, or a local clone only when that state is committed: a clone holds committed files only), and build the smallest proof of concept that tests the riskiest claim first. Install nothing outside that directory. Never write, commit, or change anything in the repository itself.
 >
 > **Where it cannot be tried, argue against it**: go through each hard constraint and each rubric criterion in turn, and look for the input, the load, the failure, or the existing caller that breaks the design.
