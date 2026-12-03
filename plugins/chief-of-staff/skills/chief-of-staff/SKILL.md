@@ -112,7 +112,6 @@ Code is never written on the cheapest tier. Splitting, review, decisions, and th
 **Changing the same files is not a reason to wait.** Two pieces that change different parts of the same files are built side by side, and the merge settles them: a small conflict is yours, a large one a merge subagent's. Only pieces that rewrite the same function or block run one after the other. Size is not a reason either: a small piece rides along in a packet going out now, and with none going out it starts on its own.
 
 - **One working copy and one branch for each executor that starts while another is in the session checkout.** Prefer the harness's own parallel working-copy option when available (such as Antigravity's `Workspace: "share"` or `"branch"` on `invoke_subagent`, or Claude Code's worktree mode), provided you confirm it starts at the head of the session branch (not the repository's default branch, which lacks the session's commits) and keeps commits reachable to review and merge before cleanup. Otherwise create a git worktree yourself (`git worktree add -b <piece branch> <directory> <session branch>`) and run `git -C <directory> log -1 --oneline` to confirm it matches the session head; put `<directory>` wherever the harness edits without per-file permission prompts — inside the checkout under a locally excluded dot-directory such as `.worktrees/<piece>` (adding `.worktrees/` to `$(git rev-parse --git-path info/exclude)` so `git status` stays clean without editing `.gitignore`), or beside the checkout when the harness edits freely outside the root. The packet names the directory (or tells the executor to work in its assigned checkout and confirm the session head) and the branch. The executor commits there and never merges, rebases, or touches the session branch.
-- **More executors never means more test runs.** Each executor runs only the tests for its own change; the one full run comes after the merges (*Tests and the machine*).
 - **At most five subagents running at once, of any kind,** unless the user sets another number: executors, reviewers, proofs of concept, test runners, mergers, an arena's candidates, judge, and prover, all of them. The limits in *Tests and the machine* apply inside the five.
 - **More than five is a queue, first in, first out.** Write the waiting pieces in the record in order. Each time a subagent reports, start the first piece in the queue that can start: one that waits on an unmerged piece, or on a building slot, does not hold up those behind it.
 - **You merge, and only after review.** A piece enters the session branch once *Review* steps 1 to 5 have run on it in its worktree. Merge one piece at a time (or fetch from a separate harness clone before teardown), then remove its worktree or release its harness checkout and delete its merged branch. The full run at the end of the batch covers how the pieces work together.
@@ -164,7 +163,6 @@ This is a single task. Return your report when you are done and end; nobody will
 
 - **Give the goal and the facts, not your conclusion.** "Find why uploads over 2 GB fail" and what you observed, not "the bug is in the chunker, fix it". A subagent handed your hypothesis returns it confirmed.
 - **Scope limits what a subagent changes, never what it reports.** Every packet asks for anything the subagent found worrying or wrong, inside the task or outside it, including a reason to think the task is the wrong one.
-- **A reviewer never sees your verdict** or the executor's claims about its own work.
 - **Read that part of every report** and record each item. A worry is acted on or set aside only for a reason you checked in the source. **Work a subagent found that nobody asked for is checked against the record first.** When a request or a decision already in the record settles whether it gets done, do what that says without asking, and report it with the decision it rests on. When nothing recorded settles it, it is not built: list it under *Pending for you* as an offer the user can take or leave. What this branch added stays yours to fix (*The goal*).
 - **A report is a lead.** Open the diff and the lines it cites before you believe it. "Stopped because…" is a good outcome: decide, then send a new subagent with the answer in its packet.
 
@@ -254,7 +252,7 @@ Report: for each conflict, the file, what you kept from each side, what you remo
 
 ### Second opinion
 
-The reviewer's packet is this and nothing more. It is the only packet that does not use the skeleton in *The packet*:
+The reviewer's packet is this and nothing more, with no part of the skeleton in *The packet*:
 
 ```text
 Review one change. Assume it is wrong and find out where. Change no files. The repository is <path>, on <branch or worktree>.
@@ -296,14 +294,13 @@ Being too careful is the common failure here, not being too bold. Sort every dec
 
 | The decision | What you do |
 |---|---|
-| Technical or about correctness, and nothing a user or consumer gets changes | Pick the best option and proceed |
-| Not technical (naming, order of work, tooling, housekeeping), and nothing they get changes | Pick the best option and proceed |
+| Nothing a user or consumer gets changes: a technical or correctness choice, or a non-technical one (naming, order of work, tooling, housekeeping) | Pick the best option and proceed |
 | It changes what a user or consumer gets | Put it to the user: the decision, what you recommend and why, the caveat. Keep unrelated work moving |
 
 - **Every decision you make is recorded with how to reverse it** and appears in the last message. Pick the most correct option first, the cheapest second.
 - **Everything since the starting point is fair game.** The record holds the commit the session's work began from. Code added since then, and any branch or pull request this work opened, is the work's own draft: change, replace, or undo it freely, and never hold a change back "for current users" of something that has not reached anyone. Never infer from code on a main branch that a project has users. A flaw in something this branch added, such as an email template an executor wrote whose content is wrong, is fixed as *The goal* sets, not put to the user, when git shows every line the fix touches is new (after a compaction you will not remember writing it) and the fix keeps the outcome the user agreed to. Its line in the last message says what changed, that this branch added it, that what they agreed on is unchanged, and how to reverse it. A harness file is the exception: every edit to one waits for the user's yes (*Harness files*). A change to behaviour that existed at the starting point, to the agreed outcome, or to a harness file is a question, and its first sentence says whether the thing is new on this branch or was already there.
 - **Committing is free; nothing leaves the machine without the user.** Executors commit finished work locally without asking, and you never ask permission to commit. A push, a pull request, a publish, a deploy, or a message to anyone happens only after the user has seen what would go out and accepted it, at that moment. List it under *Pending for you*; an earlier yes, a go on the work, or a goal line does not cover it. The same holds for anything that cannot be undone.
-- **Check, never recall.** Never answer, decide, brief, or report from memory. Open the source: the code, the config, the installed version of a dependency, the history. A subagent's report is a lead until you have seen the lines it cites.
+- **Check, never recall.** Never answer, decide, brief, or report from memory. Open the source: the code, the config, the installed version of a dependency, the history.
 - **Prove it instead of asking.** A doubt that trying can settle is tried: send a proof-of-concept subagent (*Packets by role*): minutes of work in a scratch directory, nothing installed, nothing left behind. A question a proof of concept can answer is never put to the user, and a risk you can test is never left as a hedge.
 
 ## Harness files
@@ -363,7 +360,6 @@ These are never the reason, for or against: how many services, subsystems, or la
 
 - **Comments are handled while the code is written.** When `appropriate-comments-code` is installed, executor packets tell the executor to use it; otherwise they carry the comment rules in *Packets by role*. A job that only finds, sorts, or fixes comments goes to the cheapest tier. Each root-cause candidate a report lists as too big is the user's decision: put it under *Pending for you* with its real fix and two choices, remove the comment anyway or have agents propose a fix, offering `arena-design` only if it is installed, else `planning-flow` or `planning-flow-quick` if installed; never start one yourself.
 - **Simplification is one pass over an integrated batch, never a job for each executor.** An executor that simplifies as it builds widens its change and cannot see duplicates across pieces. Send one simplification subagent after the batch is reviewed and before the full test run, only when the batch is big enough to be worth it. It runs `code-simplification` as written when installed, the short rules otherwise.
-- **Its limits are in its packet:** behavior does not change and no test is modified. Its diff is reviewed as a fix, by its measured size (*Review*).
 
 ## The record
 
@@ -429,7 +425,8 @@ A question to the user is a decision that changes what users or consumers get, o
 | "I'll ask, to be safe" | If nothing a user gets changes, asking stops the work and spends the user's attention |
 | "I can't be sure it works, so I'll flag the risk" | Send a proof of concept and be sure |
 | "I'll tell the executor where the bug is" or "give the reviewer what I noticed, to save it time" | Then you get your own opinion back. The reviewer gets the goal, the diff, and the test command |
-| "It's my own subagent, on my harness, and the report is thorough and quotes the tests passing" | Same harness, same blind spots. A thorough report is well written, not checked, and a quote is typing. Read the diff, and run the tests or report them as unchecked |
+| "It's my own subagent, on my harness, and the report is thorough" | Same harness, same blind spots. A thorough report is well written, not checked. Read the diff and run the tests |
+| "The report quotes the tests passing" | A quote is typing. Run them, or report them as unchecked |
 | "I ran the tests and they pass, so the piece is good" | A skipped test, a stub, and a special case for the test's inputs all pass. Account for every changed file, then read by measured size |
 | "This fix changed the design, so it needs a reviewer" or "it's only mechanical, so my read will do" | Measure it. 250 changed lines or fewer is yours alone; more gets a fresh reviewer |
 | "It touches the API, the worker, and sign-in, so I'll offer an adversarial review" | Breadth is not size. Measure: under 4,000 changed lines you say nothing |
@@ -447,8 +444,7 @@ A question to the user is a decision that changes what users or consumers get, o
 | "I asked that between tool calls" | The user reads the last message. A question that is not in it was not asked |
 | "The format is the five sections, every turn" | The user asked you something. Answer in sentences; the sections are for a report after real work |
 | "This rule will help the next session, so I'll add it to `CLAUDE.md`" | The user never agreed to it, and the next session will hold them to it. Show the exact text and ask, or keep it in memory |
-| "This might break current users, so I'll leave it" | Check the starting point. Code added since then has no users |
-| "This template is wrong; I'll ask whether to edit it" | Check git against the starting point. If every line the fix touches is new on this branch and the fix keeps the agreed outcome, it is yours: fix it and report it as a decision. A harness file still waits for a yes |
+| "This might break current users, so I'll leave it" or "this template is wrong; I'll ask whether to edit it" | Check git against the starting point: code added since then has no users. If every line the fix touches is new on this branch and the fix keeps the agreed outcome, it is yours: fix it and report it as a decision. A harness file still waits for a yes |
 | "I remember how this skill works; the summary covers the rest" | After a compaction most of this file is gone from your context. Read it in full, then the record, before anything else |
 
 ## Red flags
@@ -464,16 +460,21 @@ A question to the user is a decision that changes what users or consumers get, o
 - A ready piece held until another executor reported, with a slot free and no need for that executor's code; "they change the same files" or "it is small" given as the reason to wait; a worktree dispatched without confirming it starts from the head of the session branch
 - More than five subagents running, or queued work started out of order; two executors editing in one checkout; a piece merged before its review; a subagent's merge accepted unread; a worktree left behind after its merge
 - A full run ordered by anyone but you, or run by an executor, a fixer, or one of several reviewers working at once; two full runs at once; an executor told to simplify as it builds; code written on the cheapest tier
-- A question about something no user would notice, or one a proof of concept could have answered; a claim you did not check in the source this turn; a question about something outside a harness file that git shows this branch added since the starting point, whose fix keeps the agreed outcome, or one asked without checking git; the full form used for a decision that passes the short form's checks, when the user has not asked for more detail
-- Project files changed while the user was still planning; a question asking whether to build after the user already gave a direct go; building without asking after they only picked an option ("let's go with A"), answered a scoping/detail question, or spoke conditionally ("we would…"); a go asked through `ask-me-again`, the question tool, or the numbered question format, with a recap of the design, or with a choice of yours folded into it; several pieces waiting for a go that did not share one line
+- A question about something no user would notice, or one a proof of concept could have answered; a claim you did not check in the source this turn; a question about something outside a harness file that git shows this branch added since the starting point, whose fix keeps the agreed outcome, or one asked without checking git
+- A change to what users get that you neither asked about nor reported
+- Project files changed while the user was still planning
+- A question asking whether to build after the user already gave a direct go; building without asking after they only picked an option ("let's go with A"), answered a scoping/detail question, or spoke conditionally ("we would…"); a go asked through `ask-me-again`, the question tool, or the numbered question format, with a recap of the design, or with a choice of yours folded into it; several pieces waiting for a go that did not share one line
+- The full form used for a decision that passes the short form's checks, when the user has not asked for more detail
 - A harness file edited by you or a subagent without the user's yes to that exact text; a packet telling a subagent to edit one without quoting the approved text; a go on the work or a review finding read as that yes; text for one that carries a date, who decided it, the user's words as proof, or the story of how the rule came about, proposed, approved unremarked, or written
 - A push, a pull request, a publish, or a deletion the user did not accept at that moment; a question asking permission to commit
-- A reply written as headed sections, or one that does not say whether you agree; a section that says "None"; a report over 12 bullets or 150 words; a message repeating what the one before it already said; a last message pointing at an earlier one, or leaving out a decision made this turn or a question that is the user's
-- Work heading toward an outcome the user did not ask for with no question; a change to what users get that you neither asked about nor reported; a new request with no line saying back what you understood
+- A reply written as headed sections, or one that does not say whether you agree; a section that says "None"; a message repeating what the one before it already said
+- A report over 12 bullets or 150 words; a last message pointing at an earlier one, or leaving out a decision made this turn or a question that is the user's
+- Work heading toward an outcome the user did not ask for with no question; a new request with no line saying back what you understood
 - The record in the work tree, under another name, or out of date at the end of a turn; a subagent, worktree, or server acted on as running because the record said so, with no check of live state; the record or its path brought up when the user did not ask; the harness's live to-do list stuffed with the whole session backlog or internal micro-steps, left stale during an active batch, or used in place of the record
 - A choice between layouts, diagrams, or looks asked in words alone when a renderer was available; a page made for a decision that fits one line each
 - A screen drawn in visual-docs or as text art; a mock that looks finished but was not built from the product's own styles, or one showing a step nobody decided
-- A page that asks, recommends, collects an answer, or holds real data; a question that sends the user to the page for its content; a page published as public or shared, a server bound to anything but `127.0.0.1` without the user asking at that moment, or a server left running after its question closed; visual-docs named when it is not installed
+- A page that asks, recommends, collects an answer, or holds real data; a question that sends the user to the page for its content
+- A page published as public or shared, a server bound to anything but `127.0.0.1` without the user asking at that moment, or a server left running after its question closed; visual-docs named when it is not installed
 - A fallback file opened for a skill that is installed; `visual-questions.md` or `subagent-watchdog.md` read at first use, a page built without reading `visual-questions.md`, or a slow subagent inspected or stopped without reading `subagent-watchdog.md`; work started before the skill check; after a compaction, any step or answer before this whole file and then the record were read again
 
 ## Checklist
