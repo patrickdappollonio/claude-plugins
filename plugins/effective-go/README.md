@@ -22,7 +22,7 @@ It condenses:
 
 It also carries Go-flavored condensations of two sibling skills, so a single install has everything — this marketplace ships each skill standalone, and nothing here reaches outside its own directory:
 
-- **Comments** (from `appropriate-comments-code`): a comment earns its place by carrying information the code does not, about the code as it is now, in two lines; doc comments are sentences written for the caller; no history, no review rounds, no task IDs; regressions are pinned by tests.
+- **Comments** (from `appropriate-comments-code`): a comment earns its place by carrying information the code does not, about the code as it is now, in two lines; doc comments are sentences written for the caller; no history, no review rounds, no task IDs; regressions are pinned by tests; a comment that defends a quick fix is reported with the real fix instead of reworded.
 - **Simplification** (from `code-simplification`): reshape only what's in scope, one change at a time, each pinned by a test that predates it; cyclomatic complexity counted and reported before splitting; near-duplicate functions are diffed and a merge is *proposed*, never done by reflex; a failing test means revert the change, never the test.
 
 ## Pairs with JetBrains' `use-modern-go`

@@ -5,11 +5,11 @@ A **language-agnostic** skill that reduces code complexity while preserving exac
 It works on patterns, not on any one language's idioms:
 
 - **Structural complexity** — deep nesting flattened into guard clauses, long functions split, boolean flags replaced with named options
-- **Naming and readability** — generic/abbreviated/misleading names renamed, "what" comments deleted, "why" comments kept
+- **Naming and readability** — generic/abbreviated/misleading names renamed, "what" comments deleted, one-line facts from outside the code kept
 - **Redundancy** — duplicated logic extracted, dead code removed, valueless wrappers inlined, over-engineered patterns replaced with the direct approach
 - **Cyclomatic complexity** — decision points are counted (by tool or by hand), reported before and after, and functions too tangled to test are split along their decision clusters into pure, individually testable pieces
 - **Roughly equivalent functions** — two functions with the same shape and different names are diffed, their callers counted, and a merge is *proposed* to you rather than done by reflex
-- **Comments** — a condensed version of the `appropriate-comments-code` skill: comments on touched lines must carry information the code does not, in the present tense, in one or two lines, with no session-scoped identifiers and no counts of things that live elsewhere
+- **Comments** — a condensed version of the `appropriate-comments-code` skill: comments on touched lines must carry information the code does not, in the present tense, in one or two lines, with no session-scoped identifiers and no counts of things that live elsewhere. A comment that defends a guard, a call order, or a wait ("important", "must", "otherwise") is checked as a sign of a quick fix: the real fix is made when it is itself a simplification, and otherwise the comment stays as it is and the final message lists it as a root-cause candidate with the real fix
 
 And it's disciplined about *how*, not just *what*:
 
