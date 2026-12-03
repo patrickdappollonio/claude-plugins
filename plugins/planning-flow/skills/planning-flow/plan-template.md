@@ -6,6 +6,8 @@ The plan is one markdown file. You rewrite the same file on every revision, so i
 
 Include every section. When a section has nothing to say, keep the heading and write one line saying so ("No open questions.", "Nothing ruled out."), so the reader knows you considered the section and had nothing to put in it. The order is fixed.
 
+The one exception is *Fallback designs*, under *The solution*: it exists only when an `arena-design` run chose the design (`SKILL.md` step 2), and is left out otherwise. It holds the arena's **Fallbacks**, in the arena's order, each with its *When to switch* condition, so whoever builds the plan knows which design to turn to, and when, if the chosen one fails. Keep the heading text exactly `Fallback designs`: the `implement-plan` skill looks for it by that name.
+
 ```markdown
 # <Imperative title: what this plan delivers>
 
@@ -44,6 +46,14 @@ parts, on the lowest rung of the ladder (see "The ladder" below) that
 answers the ask. Write for a technical reader who has never opened this
 repository. Explain the behavior, then the mechanism. Diagrams and tables
 before code; code only when the reader must see it to judge the plan.>
+
+### Fallback designs
+
+<Only when a design arena ran (see above). Its ranked fallbacks, best first:>
+
+1. **<The design, in a few words>.** <What it is, in two or three plain
+   sentences.> **When to switch:** <the condition under which this design
+   beats the one in the solution.>
 
 ## Technical context
 

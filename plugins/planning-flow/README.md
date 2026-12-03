@@ -21,6 +21,7 @@ Two things go wrong when an agent plans with reviews in the loop. The chat becom
 - **Offers one adversarial review of the finished plan**, only then, sized by what the plan would change once built, with the cost stated (the `adversarial-review` skills when installed, an on-the-spot panel when not). It runs only if you pick fast, quick, or full, and runs once. Findings whose fix keeps the plan doing what you asked for are folded in without asking and listed in one line each in the closing; only a fix that changes how the product behaves, a large fix, or one outside the ask is asked; a second review after the fixes needs your yes.
 - **Presents the plan** through the `visual-plan` skill when installed, the harness's plan mode otherwise, or in chat, and closes with the path, what the plan does, whether it covers the ask, the gotchas, and the decisions you might want to reverse.
 - **Works with the quick version.** When `planning-flow-quick` is installed and the ask is clearly small, it offers the quick skill before mapping anything. When a quick plan outgrows itself and is handed over, it keeps the file, carries the ask and every decision, treats the quick plan's facts as leads to confirm, and runs every step from the map onward.
+- **Offers an arena when the design could go more than one way.** When research finds a decision with two or more workable designs and the `arena-design` skill is installed, it offers an arena in one line before writing the plan, and runs it only if you say yes. The chosen design goes into the plan, and the ranked fallbacks are recorded with when to switch to each.
 - **Hands off in plain text.** Once approved, it asks whether to start implementing, naming the `implement-plan` skill when installed, so you can answer with any skill or command you have.
 
 ## Install
@@ -54,7 +55,7 @@ Add `-g` to install for your user instead of just this project, and `-a <agent>`
 
 or just ask for a plan in your own words.
 
-It pairs with, but does not require, the `visual-plan`, `adversarial-review`, `adversarial-review-quick`, `adversarial-review-fast`, `effective-communicator`, and `implement-plan` skills from this marketplace: when they are installed it uses them; when they are not, it carries a distilled version of each so it works standalone, and it does not suggest installing them unless you ask.
+It pairs with, but does not require, the `visual-plan`, `adversarial-review`, `adversarial-review-quick`, `adversarial-review-fast`, `effective-communicator`, and `implement-plan` skills from this marketplace: when they are installed it uses them; when they are not, it carries a distilled version of each so it works standalone, and it does not suggest installing them unless you ask. It also offers the `arena-design` skill when that is installed; nothing stands in for it when it is not.
 
 ## Credit
 

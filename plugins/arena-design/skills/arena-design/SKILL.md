@@ -34,7 +34,7 @@ Read the code and the context the problem touches, so the frame rests on facts a
 
 - **The problem**, in two or three plain sentences: what has to be true when it is solved, and for whom.
 - **The hard constraints**: what every acceptable design must satisfy (a compatibility promise, a deadline, a dependency that cannot change, a limit on cost or size). A design that breaks one is out. Take them from the user's words and from the code; never invent one.
-- **The rubric**: 3 to 6 criteria that tell a good design from a better one, such as "smallest change to existing callers", "easy to undo", "clear ownership of the data". Each criterion is one line and says what a high score looks like. Give a weight only when the user says one criterion matters more.
+- **The rubric**: 3 to 6 criteria that tell a good design from a better one, such as "smallest change to existing callers", "easy to undo", "clear ownership of the data". Each criterion is one line and says what a high score looks like. Give a weight only when the user says one criterion matters more. Every need a criterion measures must also be in the problem or the hard constraints: candidates never see the rubric, so a need written only there is one no candidate designs for.
 - **The candidates**: how many (3 by default), and the starting angle each one gets (see *Angles* below).
 
 Show the user the problem, the constraints, the rubric, the number of candidates, and the models that will run the candidates, the judge, and the proof (one line, and the pick stays with you), in one short message, and wait for a go. The user can change any of it: more or fewer candidates, how many run at once, a criterion added or dropped. Apply what they change and start. Nothing is dispatched before the go.
@@ -47,7 +47,7 @@ Show the user the problem, the constraints, the rubric, the number of candidates
 
 Re-read the candidate prompt in `prompts.md`. Dispatch one subagent per candidate, all at once, in the background where the harness allows.
 
-- **At most 7 run at once.** More candidates than that run in a later wave, and only when the user asked for more than 7. The user can set a lower limit; follow it.
+- **At most 7 run at once.** More candidates than that run in a later wave, and only when the user asked for more than 7. The user can set a lower limit; follow it. A limit below the candidate count, the user's or one another skill passed, never cuts the count: the candidates run in waves of at most that many, and these waves need no ask.
 - **Each candidate gets the problem, the hard constraints, the relevant files, and its angle.** It never sees the rubric, so it solves the problem instead of writing to the score. It never sees another candidate's work.
 - **Each candidate reads the code and writes a proposal.** It changes no file, creates no worktree, and writes no production code. A short sketch of an interface or a data shape inside the proposal is fine.
 - **Mixing model families is a bonus.** When the harness offers more than one model family, spread the candidates across them; when it offers one, use one. Variety comes first from the angles.
@@ -86,7 +86,7 @@ Re-read the judge prompt in `prompts.md`. Before the judge sees anything, **anon
 
 ### 5. Prove — a fresh subagent tries to break it
 
-Re-read the prover prompt in `prompts.md`. Dispatch one fresh subagent with the chosen design (graft included), the problem, the hard constraints, the rubric, a scratch directory path you choose, and the code state to test against. Never give it your reasons for picking the design or your view that it works.
+Re-read the prover prompt in `prompts.md`. Dispatch one fresh subagent with the chosen design (graft included), the problem, the hard constraints, the rubric, a scratch directory path you choose, the code state to test against, and any limits on the proof named in the frame. Never give it your reasons for picking the design or your view that it works.
 
 - **You choose the scratch directory.** Pick a path under the system temp directory that does not exist yet, write it into the prompt, and keep it: it is how you check on the prover while it runs.
 - **You name the code state.** A design that touches uncommitted work is tested against the working tree with those changes copied in. A clone holds committed files only, so use one only when the design is about committed code. The prover reports the commit (`git rev-parse HEAD`) and what `git status --short` showed, and the report says which state each proven result ran against.
@@ -103,15 +103,23 @@ When the prover finds a problem the pick missed: go back to step 4 when a differ
 
 ### 6. Report — then stop
 
-One message, in plain words, in this order:
+One message, in plain words, in this order. Each part opens with its name in bold, exactly as written here, so a reader or another skill can find it by name:
 
-1. **The chosen design** in a few sentences: what it is, how it meets the problem, and which grafted ideas came from which other proposal.
-2. **Why it won**, in a short table of the final scores per criterion, and any place where you overruled the judge, with the reason.
-3. **The fallbacks, in order**, each with one line on when to switch to it.
-4. **What was proven and what was argued**, as two separate lists, with the code state the proof ran against (the commit, and whether uncommitted changes were included). Proven means a command ran and its output showed it. Argued means reasoning only. If the user waived the proof, say so here. Never call the result formally verified, and never let an argued point read as a proven one.
+1. **Chosen design**: in a few sentences, what it is, how it meets the problem, and which grafted ideas came from which other proposal.
+2. **Why it won**: a short table of the final scores per criterion, and any place where you overruled the judge, with the reason.
+3. **Fallbacks**: in order, best first, each with one line that starts `When to switch:` and gives the condition.
+4. **Proven and argued**: two separate lists, **Proven** and **Argued**, with the code state the proof ran against (the commit, and whether uncommitted changes were included). Proven means a command ran and its output showed it. Argued means reasoning only. If the user waived the proof, say so here. Never call the result formally verified, and never let an argued point read as a proven one.
 5. **What the run left out**: dropped candidates and why, a constraint you could not check, a risk nobody tested, any change made after the last proof.
 
 Then stop. Do not start building, do not write production code, and do not ask whether to build in a way that assumes the answer. One plain line saying the design is ready for them to decide on is enough.
+
+**A run that ends with no design says so by name.** It ends that way when the user agrees to skip it (step 1), declines new candidates (step 2), keeps a hard constraint that every proposal breaks (step 4), picks none of the options at the proof stop (step 5), or stops the run. Its last message opens with **No design chosen**, in bold, exactly as written, then says in plain words why (for a skipped run, the obvious answer itself), what the run found that still holds (the constraint no proposal met, the prover's evidence), and each proposal that breaks no hard constraint, with a `When to switch:` line. When the user chooses at the proof stop to build despite the problem, a design was chosen: write the report above, with each problem the prover found listed under **What the run left out** as not fixed.
+
+## Handed a problem by another skill
+
+Another skill may start an arena in the middle of its own work, after the user said yes to one. From that skill you need five things: **the problem**, **the hard constraints** (the user's words and what that work has already settled), **where to look** (the files and the facts it found), **the limit on how many agents run at once**, and **the limits on the proof** (what it may not reach, such as the network or an install). When one is missing, find it in the code and the conversation, or ask the user in the frame message. The frame names the limits on the proof, and the prover's prompt carries them: a check that needs more than they allow is argued instead, and the report names it under **What the run left out**.
+
+Everything in this skill still holds. You read the code yourself and build the frame from it: a constraint the code contradicts is raised in the frame, not taken on trust. The frame is shown to the user and waits for their go; a yes to running an arena is not a go on the frame, unless the user said in their own words to skip that check. The candidate count, the limit of 7 at once (lower when the caller passed a lower limit, in waves as step 2 says), the one-shot and watchdog rules, and the ban on production code are unchanged. The run ends with the report under the part names in step 6, or with a message that opens with **No design chosen**, exactly as written, so the other skill can tell which ending it got. The arena ends with the report; what happens next is decided by the other skill's rules and the user, not by this one.
 
 ## Subagents are one-shot
 
@@ -153,14 +161,17 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - A base picked that breaks a hard constraint, or the least-broken proposal picked when all of them break one; a graft that rebuilds the base.
 - A proof that wrote inside the work tree, or a scratch directory removed without checking its path first.
 - A third proof round instead of a report; a proof skipped without the user's word; a report that mixes proven and argued, calls anything formally verified, or presents a change made after the last proof as proven or argued; a proof run against committed files for a design about uncommitted work, with no note of it.
-- Production code written, or building started, after the report.
+- Production code written, or building started, after the report; a report part renamed, merged, or left out, so a calling skill cannot find it by name.
+- A rubric criterion that measures a need the problem and the hard constraints do not state.
+- A run that ended with no design and no **No design chosen** at the start of its last message.
+- When another skill handed you the problem: the frame skipped because the user said yes to an arena, more agents at once than the limit it passed, candidates cut to fit that limit, or a proof that went past the limits it passed.
 - A subagent resumed or messaged after it reported, or told to wait; an in-flight subagent left unchecked with no start time or check-in armed.
 - `prompts.md` not read this session; `model-routing.md` opened when `use-premium-models-efficiently` is installed.
 
 ## Checklist
 
 - [ ] Checked whether `use-premium-models-efficiently` is installed; `model-routing.md` read only if it is not; `prompts.md` read in full
-- [ ] Frame written from the code: problem, hard constraints, 3 to 6 criteria, candidate count and angles
+- [ ] Frame written from the code: problem, hard constraints, 3 to 6 criteria (each need they measure also in the problem or the constraints), candidate count and angles
 - [ ] Frame shown to the user, with the models in one line, and a go received before any dispatch (or, when the person said in advance to skip the check, the full frame shown in the message that starts the run)
 - [ ] Candidates dispatched (3 by default, at most 7 at once), each with a different angle, no rubric, no code, closing line last
 - [ ] Empty candidates dropped and noted; at least two left
@@ -168,5 +179,5 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - [ ] Your own scores written before reading the judge's; differences of 2 or more resolved and noted
 - [ ] Base picked by score and the tie-break order; best ideas grafted; fallbacks ranked with when to switch
 - [ ] Fresh prover dispatched without your reasons, with a scratch path and a code state; proof run outside the work tree where possible; or the user waived the proof and the report says so
-- [ ] Report: design, scores, fallbacks, proven vs. argued with the code state, what was left out (including any change after the last proof); nothing called formally verified
+- [ ] Report under the part names in step 6: **Chosen design**, **Why it won**, **Fallbacks** (each with `When to switch:`), **Proven and argued** with the code state, **What the run left out** (including any change after the last proof); nothing called formally verified; or, when no design was chosen, a last message that opens with **No design chosen**
 - [ ] Stopped after the report; no production code written

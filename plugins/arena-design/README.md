@@ -17,6 +17,8 @@ Ask an agent how to build something with more than one reasonable answer, such a
 
 Then it stops. It writes no production code; building is your call.
 
+Other skills in this marketplace (`planning-flow`, `implement-plan`, `chief-of-staff`) offer an arena when one would help and this skill is installed, and start it only if you say yes. It then runs exactly as above, frame check included, and its report uses fixed part names (**Chosen design**, **Why it won**, **Fallbacks**, **Proven and argued**, **What the run left out**) so the calling skill can find each part.
+
 It picks each subagent's model by the `use-premium-models-efficiently` skill when that is installed, and by a short built-in guide when it is not. It names no tool, model, or feature of one agent harness as a requirement, so it works in any agent that can run subagents.
 
 ## Install
