@@ -5,7 +5,8 @@
  * The Claude Code and Codex marketplaces must list the same plugins in the
  * same order, except the Claude-only `all` bundle. The bundle's dependencies
  * must name every other Claude Code plugin, so a new plugin cannot be left out
- * of "install everything".
+ * of "install everything". Each plugin's two manifests must carry the same
+ * name, version, description, author, homepage, license, and keywords.
  *
  * Usage: node scripts/check-marketplaces.mjs
  */
@@ -45,8 +46,25 @@ if (unknown.length) {
   errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json depends on plugins not in the marketplace: ${unknown.join(", ")}`);
 }
 
+const SHARED = ["name", "version", "description", "author", "homepage", "license", "keywords"];
+for (const n of plugins) {
+  const manifests = {};
+  for (const dir of [".claude-plugin", ".codex-plugin"]) {
+    const rel = `plugins/${n}/${dir}/plugin.json`;
+    if (fs.existsSync(path.join(REPO, rel))) manifests[dir] = readJSON(rel);
+    else errors.push(`${rel} is missing`);
+  }
+  const [a, b] = [manifests[".claude-plugin"], manifests[".codex-plugin"]];
+  if (!a || !b) continue;
+  for (const field of SHARED) {
+    if (JSON.stringify(a[field]) !== JSON.stringify(b[field])) {
+      errors.push(`plugin "${n}": ${field} differs between .claude-plugin/plugin.json and .codex-plugin/plugin.json`);
+    }
+  }
+}
+
 if (errors.length) {
   for (const e of errors) console.error(`error: ${e}`);
   process.exit(1);
 }
-console.log(`ok: ${plugins.length} plugins in both marketplaces, all listed in the "${BUNDLE}" bundle`);
+console.log(`ok: ${plugins.length} plugins in both marketplaces, all listed in the "${BUNDLE}" bundle, manifests agree`);

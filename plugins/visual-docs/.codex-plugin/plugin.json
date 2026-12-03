@@ -1,11 +1,11 @@
 {
   "name": "visual-docs",
-  "version": "1.12.8",
-  "description": "Fully local visual plans and recaps with diagrams, rich diffs, live reload, and a browser feedback loop.",
+  "version": "1.12.9",
+  "description": "Fully local visual plans and recaps — the agent writes markdown, a bundled zero-dependency server renders it in your browser with Mermaid diagrams, rich diffs, styled DB migrations, API call cards, and a read-only OpenAPI view. Live reload plus a comment box that feeds your feedback back to the agent. No remote services, no accounts.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/visual-docs",
   "license": "MIT",
-  "keywords": ["visual-plan", "visual-recap", "markdown", "mermaid", "planning"],
+  "keywords": ["visual-plan", "visual-recap", "markdown", "mermaid", "diff", "local-server", "planning"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Visual Docs",
