@@ -11,6 +11,62 @@ import { fileURLToPath } from 'node:url';
 
 const RECORD = 'chief-of-staff-record.md';
 
+// hooks.json gives the whole hook 10 seconds; every git call shares this budget.
+const deadline = Date.now() + 7000;
+
+function git(cwd, args) {
+  const left = Math.min(3000, deadline - Date.now());
+  if (left <= 0) throw new Error('out of time');
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: left,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+  }).trim();
+}
+
+function commitOf(cwd, name) {
+  return git(cwd, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`]);
+}
+
+// Text for the end of the line, or '' whenever the record's lines 2 to 4 or git do not support it.
+function draft(cwd, file) {
+  try {
+    const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+    const name = /^[^\s`-]\S*$/;
+    const branch = /^Branch: (\S+)$/.exec(lines[1])?.[1];
+    const leading = /^Leading branch: (\S+)$/.exec(lines[2])?.[1];
+    const start = /^Starting commit: ([0-9a-f]{40}|[0-9a-f]{64})$/.exec(lines[3])?.[1];
+    if (!name.test(branch) || !name.test(leading) || !start) return '';
+    if (git(cwd, ['symbolic-ref', '--short', '--quiet', 'HEAD']) !== branch) return '';
+
+    const head = commitOf(cwd, 'HEAD');
+    const leadingSha = commitOf(cwd, leading);
+    const startSha = commitOf(cwd, start);
+    // `origin/main` stands for `main` only while both name the same commit.
+    const onLeading = leading === branch || (leading.endsWith(`/${branch}`) && leadingSha === head);
+    const count = Number(git(cwd, ['rev-list', '--count', `${onLeading ? startSha : leadingSha}..${head}`]));
+    const dirty = git(cwd, ['status', '--porcelain']) !== '';
+    if (!Number.isInteger(count) || (count === 0 && !dirty)) return '';
+
+    const short = start.slice(0, 7);
+    const commits = `${count} commit${count === 1 ? '' : 's'}`;
+    const plus = dirty ? ', plus uncommitted changes' : '';
+    const tail = 'an unreleased draft, free to change, no compatibility needed.';
+    if (onLeading) {
+      return count === 0
+        ? ` Branch \`${branch}\` has uncommitted changes since \`${short}\`, where the record's notes start: ${tail}`
+        : ` Branch \`${branch}\` has ${commits} since \`${short}\`, where the record's notes start${plus}: ${tail}`;
+    }
+    return count === 0
+      ? ` Branch \`${branch}\` has uncommitted changes not on \`${leading}\`: ${tail} The record's notes start at \`${short}\`.`
+      : ` Branch \`${branch}\` has ${commits} not on \`${leading}\`${plus}: ${tail} The record's notes start at \`${short}\`.`;
+  } catch {
+    return '';
+  }
+}
+
 function workTreeRoot(cwd) {
   try {
     return execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -33,15 +89,16 @@ try {
   const scratchpad = input.scratchpad_dir
     || (input.transcript_path && input.session_id
       && join(tmpdir(), `claude-${userInfo().uid}`, basename(dirname(input.transcript_path)), input.session_id, 'scratchpad'));
+  const cwd = input.cwd || process.cwd();
   const own = scratchpad && join(scratchpad, RECORD);
-  const shared = join(tmpdir(), `chief-of-staff-${basename(workTreeRoot(input.cwd || process.cwd()))}`, RECORD);
+  const shared = join(tmpdir(), `chief-of-staff-${basename(workTreeRoot(cwd))}`, RECORD);
 
   if (own && existsSync(own)) {
     // A scratchpad belongs to one session, so a record in it is this session's.
-    console.log(`This session is in chief-of-staff mode and its record is at ${own}. Now ${read}`);
+    console.log(`This session is in chief-of-staff mode and its record is at ${own}. Now ${read}${draft(cwd, own)}`);
   } else if (existsSync(shared)) {
     // This place is shared by every session in the work tree, so the record may be an older session's.
-    console.log(`A chief-of-staff record exists at ${shared}. If this session is in chief-of-staff mode, ${read} If it is not, ignore this line.`);
+    console.log(`A chief-of-staff record exists at ${shared}. If this session is in chief-of-staff mode, ${read}${draft(cwd, shared)} If it is not, ignore this line.`);
   }
 } catch {
   // Stay silent.
