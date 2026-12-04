@@ -428,7 +428,7 @@ A question to the user is a decision that changes what users or consumers get, o
 | "I can't be sure it works, so I'll flag the risk" | Send a proof of concept and be sure |
 | "I'll tell the executor where the bug is" or "give the reviewer what I noticed, to save it time" | Then you get your own opinion back. The reviewer gets the goal, the diff, and the test command |
 | "It's my own subagent, on my harness, and the report is thorough" | Same harness, same blind spots. A thorough report is well written, not checked. Read the diff and run the tests |
-| "The report quotes the tests passing" | A quote is typing. Run them, or report them as unchecked |
+| "The report quotes the tests passing" | A quote is typing. Run them before the work is called done; until then they are unchecked |
 | "I ran the tests and they pass, so the piece is good" | A skipped test, a stub, and a special case for the test's inputs all pass. Account for every changed file, then read by measured size |
 | "This fix changed the design, so it needs a reviewer" or "it's only mechanical, so my read will do" | Measure it. 250 changed lines or fewer is yours alone; more gets a fresh reviewer |
 | "It touches the API, the worker, and sign-in, so I'll offer an adversarial review" | Breadth is not size. Measure: under 4,000 changed lines you say nothing |
