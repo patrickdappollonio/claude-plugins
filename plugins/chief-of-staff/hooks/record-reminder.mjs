@@ -44,8 +44,8 @@ function draft(cwd, file) {
     const head = commitOf(cwd, 'HEAD');
     const leadingSha = commitOf(cwd, leading);
     const startSha = commitOf(cwd, start);
-    // `origin/main` stands for `main` only while both name the same commit.
-    const onLeading = leading === branch || (leading.endsWith(`/${branch}`) && leadingSha === head);
+    // A remote-tracking ref such as `origin/main` can hold commits already released, so only the same name counts.
+    const onLeading = leading === branch;
     const count = Number(git(cwd, ['rev-list', '--count', `${onLeading ? startSha : leadingSha}..${head}`]));
     const dirty = git(cwd, ['status', '--porcelain']) !== '';
     if (!Number.isInteger(count) || (count === 0 && !dirty)) return '';

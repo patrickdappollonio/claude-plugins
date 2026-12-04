@@ -124,13 +124,14 @@ test('session on the leading branch: singular and uncommitted only', () => {
   assert.equal(run(w2), `${own(w2)} Branch \`main\` has uncommitted changes since \`${w2.base.slice(0, 7)}\`, where the record's notes start: ${tail}\n`);
 });
 
-test('main with origin/main at the same commit counts as the leading branch', () => {
+test('main whose commits were all pushed to origin/main prints today\'s line, then counts only new work', () => {
   const w = world();
-  git(w.repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  commit(w.repo, 'a.txt');
+  for (const f of ['a.txt', 'b.txt', 'c.txt']) commit(w.repo, f);
   git(w.repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeRecord(w.scratchpad, recordLines('main', 'origin/main', w.base));
-  assert.equal(run(w), `${own(w)} Branch \`main\` has 1 commit since \`${w.base.slice(0, 7)}\`, where the record's notes start: ${tail}\n`);
+  assert.equal(run(w), `${own(w)}\n`);
+  writeFileSync(join(w.repo, 'u.txt'), 'x');
+  assert.equal(run(w), `${own(w)} Branch \`main\` has uncommitted changes not on \`origin/main\`: ${tail} The record's notes start at \`${w.base.slice(0, 7)}\`.\n`);
 });
 
 test('main ahead of origin/main is compared with origin/main', () => {
