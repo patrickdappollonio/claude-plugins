@@ -4,7 +4,7 @@
 // the session falls back to the re-read rule inside the skill.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ const RECORD = 'chief-of-staff-record.md';
 // hooks.json gives the whole hook 10 seconds; every git call shares this budget.
 const deadline = Date.now() + 7000;
 
-function git(cwd, args) {
+function git(cwd, args, { maxBuffer, env } = {}) {
   const left = Math.min(3000, deadline - Date.now());
   if (left <= 0) throw new Error('out of time');
   return execFileSync('git', args, {
@@ -22,19 +22,50 @@ function git(cwd, args) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
     timeout: left,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    maxBuffer,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env },
   }).trim();
 }
 
-function commitOf(cwd, name) {
-  return git(cwd, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`]);
+function commitOf(cwd, ref) {
+  return git(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+}
+
+// A local branch or a remote-tracking branch; a tag, a commit id, or a revision expression never matches.
+function branchTip(cwd, name) {
+  for (const prefix of ['refs/heads/', 'refs/remotes/']) {
+    try {
+      return commitOf(cwd, prefix + name);
+    } catch {
+      // try the next namespace
+    }
+  }
+  throw new Error('not a branch');
+}
+
+// Merging HEAD into the leading branch changes nothing: a squash merge leaves no ancestry to see, so compare trees.
+// The merge writes its trees into a throwaway object directory, never into the repository.
+function holdsAll(cwd, leadingSha, head) {
+  const objects = git(cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'objects']);
+  const scratch = mkdtempSync(join(tmpdir(), 'chief-of-staff-objects-'));
+  try {
+    const merged = git(cwd, ['merge-tree', '--write-tree', leadingSha, head], {
+      env: { GIT_OBJECT_DIRECTORY: scratch, GIT_ALTERNATE_OBJECT_DIRECTORIES: objects },
+    });
+    return merged.split('\n')[0] === git(cwd, ['rev-parse', `${leadingSha}^{tree}`]);
+  } catch (error) {
+    if (error.status === 1) return false;
+    throw error;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 // Text for the end of the line, or '' whenever the record's lines 2 to 4 or git do not support it.
 function draft(cwd, file) {
   try {
     const lines = readFileSync(file, 'utf8').split(/\r?\n/);
-    const name = /^[^\s`-]\S*$/;
+    const name = /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/;
     const branch = /^Branch: (\S+)$/.exec(lines[1])?.[1];
     const leading = /^Leading branch: (\S+)$/.exec(lines[2])?.[1];
     const start = /^Starting commit: ([0-9a-f]{40}|[0-9a-f]{64})$/.exec(lines[3])?.[1];
@@ -42,12 +73,30 @@ function draft(cwd, file) {
     if (git(cwd, ['symbolic-ref', '--short', '--quiet', 'HEAD']) !== branch) return '';
 
     const head = commitOf(cwd, 'HEAD');
-    const leadingSha = commitOf(cwd, leading);
+    const leadingSha = branchTip(cwd, leading);
     const startSha = commitOf(cwd, start);
     // A remote-tracking ref such as `origin/main` can hold commits already released, so only the same name counts.
     const onLeading = leading === branch;
-    const count = Number(git(cwd, ['rev-list', '--count', `${onLeading ? startSha : leadingSha}..${head}`]));
-    const dirty = git(cwd, ['status', '--porcelain']) !== '';
+    let count;
+    if (onLeading) {
+      try {
+        git(cwd, ['merge-base', '--is-ancestor', startSha, head]);
+      } catch {
+        return '';
+      }
+      count = Number(git(cwd, ['rev-list', '--count', '--no-merges', `${startSha}..${head}`]));
+    } else {
+      count = holdsAll(cwd, leadingSha, head)
+        ? 0
+        : Number(git(cwd, ['rev-list', '--count', '--no-merges', '--cherry-pick', '--right-only', `${leadingSha}...${head}`]));
+    }
+    let dirty;
+    try {
+      dirty = git(cwd, ['status', '--porcelain'], { maxBuffer: 64 }) !== '';
+    } catch (error) {
+      if (error.code !== 'ENOBUFS') throw error;
+      dirty = true;
+    }
     if (!Number.isInteger(count) || (count === 0 && !dirty)) return '';
 
     const short = start.slice(0, 7);
