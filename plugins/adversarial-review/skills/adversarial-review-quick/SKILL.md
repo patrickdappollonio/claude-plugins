@@ -163,7 +163,7 @@ Do **not** add your own framing, hypotheses, or reassurances. The isolation is t
 
 ### 6. Verify every finding (standalone)
 
-Collect all findings, then dispatch **one separate verifier subagent** — the *False-Positive Filter*, charter in `gate-charters.md`, also `model: "sonnet"`. Give it every finding, the brief (including the approved artifact — it cannot check a conformance finding without it), the diff, and the changed files. It returns **confirmed / not-confirmed** with a one-line reason. Fresh and standalone, so it inherits no reviewer's enthusiasm; its prompt ends with the same single-task line the reviewers get.
+Collect all findings, then dispatch **one separate verifier subagent** — the *False-Positive Filter*, re-read `gate-charters.md` and hand it the Verifier charter alone, verbatim, also `model: "sonnet"`. Give it every finding, the brief (including the approved artifact — it cannot check a conformance finding without it), the diff, and the changed files. It returns **confirmed / not-confirmed** with a one-line reason. Fresh and standalone, so it inherits no reviewer's enthusiasm; its prompt ends with the same single-task line the reviewers get.
 
 Only **confirmed** findings reach the user. Keep the rest in case the user asks.
 
@@ -173,7 +173,7 @@ Only **confirmed** findings reach the user. Keep the rest in case the user asks.
 
    Three rules bind fixes. A fix must **stay inside the brief** — if the only real fix breaks an agreed constraint or builds a declared non-goal, present it as a decision, not a patch. A fix for a **conformance** finding is *restore what was approved*, not a third design. A fix for a **`design_is_wrong`** finding is the exception: the agreed design is the defect, so the fix necessarily leaves the brief. Draft it anyway, as small as it can be, and carry it as a **design decision to make**. Never water it down to fit the old design — a fix that stays inside a broken design keeps the bug. And no fix widens what the change does: one that adds a field, a permission, an alert, or a feature the brief never named is not the smallest fix — find the smaller one, or present the addition as a decision.
 
-2. **Validate every fix** with one standalone *Solution Validator* subagent (charter in `gate-charters.md`, `model: "sonnet"`). Give it the brief, the confirmed findings, the drafted fixes, the diff, and the changed files. It returns **valid / invalid** with a one-line reason and modifies nothing. Its prompt ends with the same single-task line the reviewers get.
+2. **Validate every fix** with one standalone *Solution Validator* subagent (re-read `gate-charters.md` and hand it the Solution Validator charter alone, verbatim, `model: "sonnet"`). Give it the brief, the confirmed findings, the drafted fixes, the diff, and the changed files. It returns **valid / invalid** with a one-line reason and modifies nothing. Its prompt ends with the same single-task line the reviewers get.
 
 3. **Revise and re-validate** anything rejected — with a **new** *Solution Validator* subagent each round, given the brief, the finding, the revised fix, the previous validator's reason, the diff, and the changed files; never the earlier validator resumed. If a fix still can't be validated, **say so plainly** — "no confirmed fix yet" beats shipping a guess.
 
@@ -430,9 +430,9 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 
 # The two gates — summaries (full charters in `gate-charters.md`)
 
-**Verifier (the False-Positive Filter).** One fresh, standalone subagent that runs after the reviewers, re-checks every finding against the actual code, and returns **confirmed / not-confirmed** with a one-line reason. It is strict: it confirms only what it can point at in the code. The exceptions are a conformance finding and a `design_is_wrong` finding, which it lets through when in doubt and says so, because only the user can settle them. Hand it the charter verbatim from `gate-charters.md`.
+**Verifier (the False-Positive Filter).** One fresh, standalone subagent that runs after the reviewers, re-checks every finding against the actual code, and returns **confirmed / not-confirmed** with a one-line reason. It is strict: it confirms only what it can point at in the code or, for a conformance finding, in the approved design, and it passes an `out_of_scope_by_design` finding through with its flag intact. The exceptions are a conformance finding and a `design_is_wrong` finding, which it lets through when in doubt and says so, because only the user can settle them. Hand it the charter verbatim from `gate-charters.md`.
 
-**Solution Validator.** One fresh, standalone subagent that runs after fixes are drafted, tries to prove each fix wrong, and returns **valid / invalid** with a one-line reason. It is strict: when in doubt, invalid. It marks a fix that needs a choice only the user can make `requires_design_decision`. Hand it the charter verbatim from `gate-charters.md`.
+**Solution Validator.** One fresh, standalone subagent that runs after fixes are drafted, tries to prove each fix wrong, and returns **valid / invalid** with a one-line reason. It is strict: when in doubt, invalid. It marks a valid fix for a `design_is_wrong` finding `requires_design_decision`; any other fix that leaves the brief is invalid. Hand it the charter verbatim from `gate-charters.md`.
 
 ---
 
