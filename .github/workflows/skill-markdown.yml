@@ -8,6 +8,7 @@ on:
       - "plugins/*/skills/**"
       - "scripts/lint-markdown-wrap.mjs"
       - "scripts/lint-skill-descriptions.mjs"
+      - "scripts/lint-skill-descriptions.test.mjs"
       - "package.json"
       - "package-lock.json"
       - "schemas/skill-frontmatter.schema.json"
@@ -18,6 +19,7 @@ on:
       - "plugins/*/skills/**"
       - "scripts/lint-markdown-wrap.mjs"
       - "scripts/lint-skill-descriptions.mjs"
+      - "scripts/lint-skill-descriptions.test.mjs"
       - "package.json"
       - "package-lock.json"
       - "schemas/skill-frontmatter.schema.json"
@@ -43,6 +45,10 @@ jobs:
 
       - name: Lint skill Markdown
         run: npm run lint:skills
+
+      - name: Test the skill lint
+        if: ${{ !cancelled() }}
+        run: node --test scripts/
 
       - name: Check for hard-wrapped Markdown
         run: npm run lint:markdown
