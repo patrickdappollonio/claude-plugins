@@ -463,3 +463,31 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - **Applying fixes before the user chooses.** This skill produces a *review with proposed fixes*, not changes to the code. A confirmed finding with a validated fix — even an obvious one-liner — does not authorize editing. Stop at the report and put each finding to the user in the `question-format.md` shape, one per message, until every one is decided.
 - **Asking a finding through `AskUserQuestion`, several at once, or without the five parts.** The question tool holds one line per option and no flow; a menu of "explain / apply / triage" asks the user to decide about findings they cannot read away from the code. Every finding is one plain-text question — heading, situation, flow, fix, cost, your call — one per message. If you have not read `question-format.md` this session, you have skipped a step.
 - **Running reviewers sequentially.** Dispatch them in one batch so they run concurrently.
+
+## Red flags — stop and correct
+
+- Step 1 started before `question-format.md`, `review-snapshot.md`, and `gate-charters.md` were all read in full this session.
+- The verifier or the solution validator dispatched without re-reading `gate-charters.md` and handing it that gate's charter alone, verbatim.
+- A reviewer dispatched before the brief was assembled, or handed the brief paraphrased instead of verbatim.
+- A reviewer prompt that carries reassurance, a hypothesis, or framing of your own.
+- A reviewer skipped without its name and reason in the report, or the *Premise Auditor* skipped at all.
+- Reviewers dispatched one after another instead of in one batch, or on the expensive model in Claude Code.
+- A subagent resumed, messaged again, or left waiting for a next instruction instead of a fresh one dispatched.
+- A finding shown to the user that the verifier did not confirm, or a fix that the solution validator did not mark valid.
+- A `design_is_wrong` finding or a conformance finding dropped at a gate as "already agreed".
+- A report that is not the six parts of step 7 in order, or with symbol names outside the `Where` field.
+- Code edited, or a validated fix applied, before the user answered every finding.
+- Findings put to the user through `AskUserQuestion`, several in one message, or without the five parts of `question-format.md`.
+
+## Checklist
+
+- [ ] `question-format.md`, `review-snapshot.md`, and `gate-charters.md` read in full before step 1, and each re-read at its step
+- [ ] Scope determined, and the snapshot taken as `review-snapshot.md` says
+- [ ] Brief assembled, quoted and cited: goals, non-goals and deferrals, agreed constraints with house rules, announced deviations; or its absence asked about and stated
+- [ ] All 17 standing reviewers picked, or the user's subset; each skip named with its reason; the *Premise Auditor* on
+- [ ] Reviewers dispatched in one batch as fresh `sonnet` subagents, each prompt holding only the six parts, the single-task line last
+- [ ] Every finding through one fresh verifier, handed the Verifier charter from `gate-charters.md` verbatim
+- [ ] Every confirmed finding has the smallest root-cause fix, checked by a fresh Solution Validator with its charter verbatim, a new one each round; or "no confirmed fix yet"
+- [ ] Report in the six parts of step 7, `design_is_wrong` and conformance groups first, ending with the `Last adversarial review:` line
+- [ ] Findings asked one per message in the `question-format.md` shape, nothing changed until the last answer; or, when another skill started the review, the findings handed back to it
+- [ ] One short summary of every answer sent before any code changes, then only the accepted fixes and approved design changes applied

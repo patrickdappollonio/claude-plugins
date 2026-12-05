@@ -458,3 +458,32 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - **Running reviewers sequentially.** Dispatch them in one batch so they run concurrently.
 - **Using the expensive model for subagents in Claude Code.** Use `sonnet`.
 - **Resuming a subagent instead of dispatching a new one.** Sending a rejected fix back to the same validator, asking a reviewer a follow-up, or keeping any agent waiting for the next instruction. Its cache expires while it idles, so every later message pays for its whole history again, and it is no longer fresh. One task per subagent; more work means a new one.
+
+## Red flags — stop and correct
+
+- Step 1 started before `question-format.md`, `review-snapshot.md`, and `gate-charters.md` were all read in full this session.
+- The verifier or the solution validator dispatched without re-reading `gate-charters.md` and handing it that gate's charter alone, verbatim.
+- A reviewer dispatched before the brief was assembled, or handed the brief paraphrased instead of verbatim.
+- A reviewer on the proposal whose trigger you cannot point at in the diff or the brief.
+- A reviewer dispatched before the user confirmed or edited the roster, or one added or dropped that the user did not name.
+- A reviewer prompt that carries reassurance, a hypothesis, or framing of your own.
+- Reviewers dispatched one after another instead of in one batch, or a subagent resumed, messaged again, or left waiting instead of a fresh one dispatched.
+- The verifier or the solution validator skipped to save tokens, or a finding or fix shown to the user that its gate did not pass.
+- A `design_is_wrong` finding or a conformance finding dropped at a gate as "already agreed".
+- A report that is not the six parts of step 8 in order, or whose close does not name every reviewer that did not run and why.
+- Code edited, or a validated fix applied, before the user answered every finding.
+- Findings put to the user through the question tool, several in one message, or without the five parts of `question-format.md`.
+
+## Checklist
+
+- [ ] `question-format.md`, `review-snapshot.md`, and `gate-charters.md` read in full before step 1, and each re-read at its step
+- [ ] Scope determined, and the snapshot taken as `review-snapshot.md` says
+- [ ] Brief assembled, quoted and cited: goals, non-goals and deferrals, agreed constraints with house rules, announced deviations; or its absence asked about and stated
+- [ ] Roster built from zero: the *Premise Auditor* always, every other reviewer only with a trigger, one line for each reviewer on and off
+- [ ] Proposed, not proposed, and the pointer shown; the roster confirmed or edited by the user before anything is dispatched
+- [ ] Exactly the confirmed reviewers dispatched in one batch as fresh `sonnet` subagents, each prompt holding only the six parts, the single-task line last
+- [ ] Every finding through one fresh verifier, handed the Verifier charter from `gate-charters.md` verbatim
+- [ ] Every confirmed finding has the smallest root-cause fix, checked by a fresh Solution Validator with its charter verbatim, a new one each round; or "no confirmed fix yet"
+- [ ] Report in the six parts of step 8, `design_is_wrong` and conformance groups first, the close naming every reviewer that did not run, ending with the `Last adversarial review:` line
+- [ ] Findings asked one per message in the `question-format.md` shape, nothing changed until the last answer; or, when another skill started the review, the findings handed back to it
+- [ ] The wider review offered in one line once the last finding is decided, or right after a report with no findings
