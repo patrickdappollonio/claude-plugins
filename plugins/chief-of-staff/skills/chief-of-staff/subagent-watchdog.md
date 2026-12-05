@@ -23,7 +23,7 @@ Also check the `dispatched_at` timestamps of every other running subagent in `ch
 
 Do not rely on messaging a slow subagent to ask how it is doing: when a subagent is blocked inside a hung shell command, a message queues behind the blocked tool call and is never read. Inspect external evidence first:
 
-1. **Harness task status and output:** check the harness's non-blocking subagent list, task status, or output/transcript tail to see what tool call is active and when the last model turn or tool event happened.
+1. **Harness task status and output:** check the harness's non-blocking subagent list, task status, or output/transcript tail to see what tool call is active and when the last model turn or tool event happened. A run of an outside agent command-line tool you started by command (such as OpenCode or the Codex CLI) has no harness task: its status and output are its log and its recorded PID. Check the log's size and last lines, whether it shows `EXIT=`, and whether the PID is still alive (`kill -0 <literal-pid>`, or `ps -o pid=,etime=,args= -p <literal-pid>`). A log with `EXIT=` is a finished run; a PID that is gone with no `EXIT=` line is a run that died, handled as stuck.
 2. **Workspace activity:** in the subagent's worktree, check `git status --short`, `git log -1 --oneline`, and recently modified files or command logs (size and last lines).
 3. **Process state:** when a command is running inside that worktree, check `ps` for its process tree, CPU activity, and elapsed time.
 
@@ -52,8 +52,8 @@ Before running **any** destructive or irreversible command — `kill`, `rm`, `gi
 
 When a subagent is confirmed stuck or looping:
 
-1. **Stop the subagent** with the harness's stop/kill tool.
+1. **Stop the subagent** with the harness's stop/kill tool. For a run of an outside agent command-line tool, stop its recorded PID: inspect that exact target first as *Pre-validating destructive commands* says, confirm it is the tool's command in the expected working copy, then `kill -TERM` the verified literal PID.
 2. **Clean up only its own verified leftovers:** follow *Pre-validating destructive commands* above before stopping any orphaned process or removing any stale `.git/index.lock` in its worktree. Never kill processes you did not verify belong to that subagent — especially any running dev server, database, or session service.
 3. **Salvage and diagnose before re-dispatching:** read the last log lines, tool output, and `git status` / `git diff` / `git log` in its worktree so you keep any valid commits or partial progress and identify *why* it hung (watch mode, missing non-interactive flag, stdin wait, port conflict, deadlocked test, environment failure).
-4. **Retry at most once with the diagnosis:** send a **new** one-shot subagent (never resume the stopped one) whose packet carries the worktree's current commits, the exact cause of the hang, and the concrete adjustment (such as `--run`, `CI=true`, `< /dev/null`, or a narrower test filter).
+4. **Retry at most once with the diagnosis:** send a **new** one-shot subagent (never resume the stopped one) whose packet carries the worktree's current commits, the exact cause of the hang, and the concrete adjustment (such as `--run`, `CI=true`, `< /dev/null`, or a narrower test filter). For an outside agent command-line tool, the replacement is a new run of the tool, started in the log-and-`EXIT=` form with a full packet carrying the same diagnosis, never a continued session of the stopped run.
 5. **Escalate on repeat or environment failure:** if the same command hangs a second time, or the cause is outside the task (broken local runtime, missing service, permissions), stop retrying and report the blocker to the user with the command, elapsed time, and the tail of the log.
