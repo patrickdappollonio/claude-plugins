@@ -470,13 +470,13 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - The verifier or the solution validator dispatched without re-reading `gate-charters.md` and handing it that gate's charter alone, verbatim.
 - A reviewer dispatched before the brief was assembled, or handed the brief paraphrased instead of verbatim.
 - A reviewer prompt that carries reassurance, a hypothesis, or framing of your own.
-- A reviewer skipped without its name and reason in the report, or the *Premise Auditor* skipped at all.
+- A reviewer skipped without its name and reason in the report, or the *Premise Auditor* skipped when the user did not choose the reviewers.
 - Reviewers dispatched one after another instead of in one batch, or on the expensive model in Claude Code.
 - A subagent resumed, messaged again, or left waiting for a next instruction instead of a fresh one dispatched.
 - A finding shown to the user that the verifier did not confirm, or a fix that the solution validator did not mark valid.
 - A `design_is_wrong` finding or a conformance finding dropped at a gate as "already agreed".
 - A report that is not the six parts of step 7 in order, or with symbol names outside the `Where` field.
-- Code edited, or a validated fix applied, before the user answered every finding.
+- Code edited, or a validated fix applied, while a finding the house rules do not settle still waits for the user's answer.
 - Findings put to the user through `AskUserQuestion`, several in one message, or without the five parts of `question-format.md`.
 
 ## Checklist
@@ -484,8 +484,8 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - [ ] `question-format.md`, `review-snapshot.md`, and `gate-charters.md` read in full before step 1, and each re-read at its step
 - [ ] Scope determined, and the snapshot taken as `review-snapshot.md` says
 - [ ] Brief assembled, quoted and cited: goals, non-goals and deferrals, agreed constraints with house rules, announced deviations; or its absence asked about and stated
-- [ ] All 17 standing reviewers picked, or the user's subset; each skip named with its reason; the *Premise Auditor* on
-- [ ] Reviewers dispatched in one batch as fresh `sonnet` subagents, each prompt holding only the six parts, the single-task line last
+- [ ] All 17 standing reviewers picked, or the user's subset; each skip named with its reason; the *Premise Auditor* on unless the user's subset leaves it out
+- [ ] Reviewers dispatched in one batch as fresh subagents (`sonnet` in Claude Code), each prompt holding only the six parts, the single-task line last
 - [ ] Every finding through one fresh verifier, handed the Verifier charter from `gate-charters.md` verbatim
 - [ ] Every confirmed finding has the smallest root-cause fix, checked by a fresh Solution Validator with its charter verbatim, a new one each round; or "no confirmed fix yet"
 - [ ] Report in the six parts of step 7, `design_is_wrong` and conformance groups first, ending with the `Last adversarial review:` line

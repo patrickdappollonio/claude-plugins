@@ -471,7 +471,7 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - The verifier or the solution validator skipped to save tokens, or a finding or fix shown to the user that its gate did not pass.
 - A `design_is_wrong` finding or a conformance finding dropped at a gate as "already agreed".
 - A report that is not the six parts of step 8 in order, or whose close does not name every reviewer that did not run and why.
-- Code edited, or a validated fix applied, before the user answered every finding.
+- Code edited, or a validated fix applied, while a finding the house rules do not settle still waits for the user's answer.
 - Findings put to the user through the question tool, several in one message, or without the five parts of `question-format.md`.
 
 ## Checklist
@@ -481,9 +481,9 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - [ ] Brief assembled, quoted and cited: goals, non-goals and deferrals, agreed constraints with house rules, announced deviations; or its absence asked about and stated
 - [ ] Roster built from zero: the *Premise Auditor* always, every other reviewer only with a trigger, one line for each reviewer on and off
 - [ ] Proposed, not proposed, and the pointer shown; the roster confirmed or edited by the user before anything is dispatched
-- [ ] Exactly the confirmed reviewers dispatched in one batch as fresh `sonnet` subagents, each prompt holding only the six parts, the single-task line last
+- [ ] Exactly the confirmed reviewers dispatched in one batch as fresh subagents (`sonnet` in Claude Code), each prompt holding only the six parts, the single-task line last
 - [ ] Every finding through one fresh verifier, handed the Verifier charter from `gate-charters.md` verbatim
 - [ ] Every confirmed finding has the smallest root-cause fix, checked by a fresh Solution Validator with its charter verbatim, a new one each round; or "no confirmed fix yet"
 - [ ] Report in the six parts of step 8, `design_is_wrong` and conformance groups first, the close naming every reviewer that did not run, ending with the `Last adversarial review:` line
-- [ ] Findings asked one per message in the `question-format.md` shape, nothing changed until the last answer; or, when another skill started the review, the findings handed back to it
+- [ ] Findings asked one per message in the `question-format.md` shape, nothing changed until the last answer and the one short summary of every answer; or, when another skill started the review, the findings handed back to it
 - [ ] The wider review offered in one line once the last finding is decided, or right after a report with no findings
