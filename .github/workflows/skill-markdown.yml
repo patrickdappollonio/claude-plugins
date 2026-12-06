@@ -48,7 +48,7 @@ jobs:
 
       - name: Test the skill lint
         if: ${{ !cancelled() }}
-        run: node --test scripts/
+        run: node --test 'scripts/*.test.mjs'
 
       - name: Check for hard-wrapped Markdown
         run: npm run lint:markdown
