@@ -87,7 +87,8 @@ user ruled it out, or the ask did. Do not add it back to this plan.>
 
 <Every question the user has not yet answered, each in the shape from
 `question-format.md`: an `### Question <N> of <M> — <claim>` heading, then
-**The situation.**, **The flow.**, **The fix.**, **Cost.**, **Your call:**.
+**The situation.**, **The flow.**, **The fix.**, **What changes.**, **Cost.**,
+**Your call:**.
 Frontier first; a blocked one says what it waits on. Delete each when
 answered; its answer becomes a decision. When empty: "No open questions.">
 
@@ -118,7 +119,7 @@ Every rung you climb past is a decisions entry (rung 5 excepted — it is a ques
 
 A part that exists to prevent a failure is walked like any other, with one more thought first: how real is the failure? `SKILL.md` step 4 has the reasoning. An example to think with, not a template:
 
-A reviewer reports that the endpoints behind a staff-only reporting page have no time limit, so a request can hang forever. Each one waits on a single key read from the cache (Valkey). How real is it? It needs the cache to take more than 30 seconds to answer one key read, and only signed-in staff can reach these endpoints: very unlikely. The tempting plan sorts the endpoints into three groups — one that keeps extending its limit, one that waits up to 120 seconds, one on a new 30-second default — which is three behaviors to build, test, and explain against something that almost never happens. The plan instead sets one 30-second limit everywhere; on the rare day it is hit, the request fails with a "try again" answer and the caller retries. The open question recommends that, names the three-group design as the other way with its cost, and a one-word yes accepts it. The contrast: if the same rare stall could make an endpoint return another customer's data, or drop a write it reported as saved, the plan carries the real fix, and the question still asks, recommending it and saying how rare the stall is.
+A reviewer reports that the export buttons on the account-admin settings page call the billing service with no time limit, so a request can hang forever. Each call is one lookup of the account's plan. How real is it? It needs the billing service to take more than 20 seconds over a single lookup, and only signed-in account admins can press these buttons: very unlikely. The tempting plan adds a background job queue, a retry with back-off for each export, and a progress screen, which is three moving parts to build, test, and explain against something that almost never happens. The plan instead sets one 20-second limit on the lookup; on the rare day it is hit, the export fails with a "try again in a minute" message and the admin presses the button again. The open question recommends that, names the queue design as the other way with its cost, and a one-word yes accepts it. Had the lookup already failed with an error the admin could see and retry, the plan would leave it as it is. The contrast: if the same rare stall could export another account's invoices, or mark an export as sent when it never left, the plan carries the real fix, and the question still asks, recommending it and saying how rare the stall is.
 
 ## The technical context contract
 
