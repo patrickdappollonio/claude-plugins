@@ -114,6 +114,12 @@ Every rung you climb past is a decisions entry (rung 5 excepted — it is a ques
 
 **Never on the chopping block:** validation at a trust boundary, handling that prevents data loss, security, and accessibility. The ladder cuts code volume, never correctness.
 
+### Weighing a failure
+
+A part that exists to prevent a failure is walked like any other, with one more thought first: how real is the failure? `SKILL.md` step 4 has the reasoning. An example to think with, not a template:
+
+A reviewer reports that the endpoints behind a staff-only reporting page have no time limit, so a request can hang forever. Each one waits on a single key read from the cache (Valkey). How real is it? It needs the cache to take more than 30 seconds to answer one key read, and only signed-in staff can reach these endpoints: very unlikely. The tempting plan sorts the endpoints into three groups — one that keeps extending its limit, one that waits up to 120 seconds, one on a new 30-second default — which is three behaviors to build, test, and explain against something that almost never happens. The plan instead sets one 30-second limit everywhere; on the rare day it is hit, the request fails with a "try again" answer and the caller retries. The open question recommends that, names the three-group design as the other way with its cost, and a one-word yes accepts it. The contrast: if the same rare stall could make an endpoint return another customer's data, or drop a write it reported as saved, the plan carries the real fix, and the question still asks, recommending it and saying how rare the stall is.
+
 ## The technical context contract
 
 The *Technical context* section is written for an implementer who has the plan and nothing else: no conversation, no exploration notes, and no time to explore. The test is a sentence: **an implementer who reads only this plan can start work without opening a file they were not told about, and finds nothing there that the plan did not say.** The cold implementer check in `plan-review.md` measures this, and a plan fails it more often than any other check.

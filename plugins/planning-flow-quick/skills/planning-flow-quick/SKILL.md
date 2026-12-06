@@ -125,9 +125,11 @@ Every unknown goes through rule 6 as you write it: read `verification.md`, then 
 
 Then walk the plan once with the ladder in `plan-template.md`: for each part, would the goal still be met without it? If yes, cut it; if no, put it on the lowest rung that holds. Log every cut.
 
+**Weigh a failure before a part grows to prevent it.** A guard (a time limit, a retry, a lock, a fallback) is worth what the failure is worth, so first work out from the code, the config, and the installed version's docs what has to be true for the failure to happen and who can make it happen: anyone, only signed-in users, only staff, or nobody, because it needs a dependency to misbehave by itself. A failure the code or the platform already prevents is not one: say so in a line and cut the part. One ordinary use hits gets the best real fix, usually at the cause. One that needs a rare stall or a rare coincidence is often better left to fail well: the operation fails, the failure ends, and the caller is told it failed and what to do next (try again, or what to check). That is code, not a note, and it keeps the system simple; a mechanism built against what almost never happens is more to build, test, and get wrong. Plan the error handling and ask the fuller fix as the other way, recommending the error handling. Rarity never excuses harm the caller cannot see or undo — lost or corrupted data, a security or access gap, a wrong result with no error: plan the real fix and still ask, saying how rare it is. A smaller fix, or a design that makes the failure impossible, beats both when you find one. `plan-template.md` has an example.
+
 ### 4. Ask what only the user can answer
 
-Read `question-format.md`. Remove from the question list anything the user's own messages already answer (decide it their way and log it), anything the code or a check can answer (it is a fact; find it), and anything technical (decide it and log it). If nothing remains, say so in one line and go on.
+Read `question-format.md`. Remove from the question list anything the user's own messages already answer (decide it their way and log it), anything the code or a check can answer (it is a fact; find it), and anything technical (decide it and log it), except how to meet an unlikely failure, which step 3 asks. If nothing remains, say so in one line and go on.
 
 Write every remaining question into the plan's *Open questions* section in the one shape: `### Question <N> of <M> — <the claim>`, **The situation.**, **The flow.** (numbered steps to the consequence someone would notice), **The fix.**, **Cost.**, *Your call*, prose at most 200 words. Check each question's facts and fix before asking. Before writing **The fix.**, compare at least two candidates in your notes — always including the fix where the thing is first decided, held against the rules the system states for itself — and recommend the most correct, not the first that works; the strongest competitor goes in *Your call*. Ask **in chat, one per message**, word for word from the file, never through the harness's question tool, and never two at once. Open your reply to each answer by saying back, in one plain sentence, what it means for the plan, then your take when it was not your recommendation; say it before any command, file read, or edit, and say what a check is about before you run it, because harnesses fold tool calls into one line and a turn that opens with tools looks like silence. A concern is checked first, as far as `verification.md` allows without a yes; when it holds, it keeps the question open with a short *Your call* aimed at solving it. Raise it once; after that the user's word stands. No labels such as "My take:". Then fold the answer in as a decision (theirs), rewrite the sections it touches, delete the question, and check the signs again before asking the next one. Only a direct accept, reject, or different direction closes a question.
 
@@ -135,7 +137,7 @@ Write every remaining question into the plan's *Open questions* section in the o
 
 Read `plan-check.md`. **No check runs while a pending check could change the ticket**: wait for it, or for the user's answer to its permission request. Then dispatch **one** fresh subagent, on a different model family from yours when the harness offers one and on the most capable tier otherwise, with only: *The ask* section, the plan file, the repository path, and the decisions you made on the user's behalf (each with its alternative, and no argument for it), told to ignore the plan folder. It reads the plan cold first (could it start building from the text alone, and what would it still have to go and find?), then opens the repository and tries to prove the plan wrong: false claims about the code, missing cases, a pattern the plan does not follow, a test it should extend, and any decision you logged that changes what a user would notice.
 
-Fold the result in. A fix that keeps the plan doing what the ask wants is yours: rewrite it in and log it. A finding that changes what a user or consumer would notice goes on the question list (step 4). A gap that would change what gets built is filled with the exact value. When a gap was filled or a fact corrected, run the check **once more** with a new subagent given the rewritten plan. If that second check still finds a gap that would change what gets built, the plan does not converge: that is a sign (*Too big for a quick plan*).
+Fold the result in. Weigh each finding about a failure first, as step 3 weighs a part: one that cannot happen is dropped with the reason logged, and an unlikely one is handled as step 3 sets, asked and never fixed in full or dropped in silence. For the rest, a fix that keeps the plan doing what the ask wants is yours: rewrite it in and log it. A finding that changes what a user or consumer would notice goes on the question list (step 4). A gap that would change what gets built is filled with the exact value. When a gap was filled or a fact corrected, run the check **once more** with a new subagent given the rewritten plan. If that second check still finds a gap that would change what gets built, the plan does not converge: that is a sign (*Too big for a quick plan*).
 
 ### 6. Present the plan
 
@@ -195,6 +197,7 @@ Add `with implement-plan` after the path only when it is installed. The goal nam
 | "The user is away, so I'll take my recommendation" | A question put to the user is answered by the user. |
 | "A fast review is cheap, I'll run it without asking" | Offer fast or none in one line; run it only on a yes. |
 | "I remember this skill, no need to open the companion files" | The summaries are reminders. Read the files. |
+| "The check found the request can hang, so I'll plan a limit for each kind of call" | First find what triggers it and who can reach it. A rare stall only staff can reach gets one time limit and a "try again" answer, recommended in a question with the bigger design as the other way. Lost data, an access gap, or a silent wrong result gets the real fix, still asked |
 
 ## Red Flags — Stop and Re-read the Step
 
@@ -220,6 +223,7 @@ Add `with implement-plan` after the path only when it is installed. The goal nam
 - A plan review run without the user choosing it, or a second one
 - A heading or sentence that describes an earlier draft ("revised", "updated", "after the check")
 - A file other than the plan left behind: a probe, a mockup, a scaffold
+- A guard or a fix against a failure with no trigger worked out; an unlikely, recoverable failure guarded in full or dropped without a question; harm the caller cannot see or undo left to error handling alone
 - A plan file whose first line is not `<!-- planning-flow-quick -->`
 - Reaching the closing without having read the companion files this session
 
@@ -234,7 +238,7 @@ Create a todo per item.
 - [ ] Signs from *Too big for a quick plan* judged by what the change alters, after exploration (request and code only), after the questions, and after the plan check; each one either judged to fit (one line with the reason) or offered as a switch, at most once per session and never after the user's no; every sign listed under *Gotchas and caveats*
 - [ ] Draft written to the short skeleton, first line `<!-- planning-flow-quick -->`; every acceptance criterion names the test it extends or says why it needs a new one
 - [ ] Every unknown that would change the plan checked when found, or asked for in the `verification.md` shape; nothing left behind but the plan
-- [ ] Ladder walked once over the draft; every cut logged
+- [ ] Ladder walked once over the draft; every cut logged; every guard and every finding about a failure weighed by its trigger, an unlikely one planned as error handling with the fuller fix asked
 - [ ] Questions filtered, written in the `question-format.md` shape with each fix the most correct of the candidates compared, and asked one per message until none is open
 - [ ] One fresh plan check run with the ask, the plan, and the repository; findings folded in; at most one re-check, by a new subagent
 - [ ] Every subagent one-shot, every prompt ending with the single-task, bounded-command, and state-checking heartbeat line; one batch watchdog armed while subagents run without touching unrelated session services
