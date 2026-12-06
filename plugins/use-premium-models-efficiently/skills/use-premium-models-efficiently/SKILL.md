@@ -38,18 +38,18 @@ Reasoning effort, how long a model thinks before it answers, drives cost alongsi
 | Hard or coupled work, a subtle bug | One tier below the orchestrator | High |
 | Review or second opinion | One tier below the orchestrator, or another model family | High |
 
-**Set the reasoning effort on every subagent you start, and name it beside the model when you dispatch** ("Sonnet, medium effort"). Never leave it unset: with nothing set, some harnesses pass your own effort down to the cheap subagent (the Codex CLI does) and others fall back to that model's default (Claude Code does for a subagent on another model than the session), so an unset effort is never the cheap choice by accident. Do what the harness allows:
+**Set the reasoning effort on every subagent you start, and name it beside the model when you dispatch** ("Sonnet, medium effort"). Never leave it unset: with nothing set, a harness may pass your own effort down to the cheap subagent or fall back to that model's default, so an unset effort is never the cheap choice by accident. Do what the harness allows:
 
-- **Effort can be set on each subagent you start** (Claude Code takes an effort value on each subagent it starts; the Codex CLI takes one when you start a subagent): set it, every time.
-- **Effort lives only in predefined agent definitions** (OpenCode): pick the definition whose model and effort fit the piece, or tell the user none does.
-- **The harness has no setting** (Gemini CLI, Antigravity): say so in the same sentence that names the model, and do not claim an effort you did not set.
+- **Effort can be set on each subagent you start:** set it, every time.
+- **Effort lives only in predefined agent definitions:** pick the definition whose model and effort fit the piece, or tell the user none does.
+- **The harness has no setting:** say so in the same sentence that names the model, and do not claim an effort you did not set.
 
 A model that accepts no effort setting runs without one; say so where you name it.
 
 - **Levels are relative.** Low, medium, and high map to whatever the harness calls its levels. Any level above high, whatever its name, is never a starting point: use it only for a piece that already failed at high.
 - **The vendor's starting point wins.** When a vendor's documentation gives a different starting effort for a specific model, start there instead of at the table's level.
-- **Retry one effort level up before one tier up.** A piece that comes back wrong goes to a new subagent on the same model at the next effort level, with the earlier report in its packet. It moves up a model tier only when the higher effort also fails.
-- **Your own effort is advice only.** You cannot change your session's setting, so tell the user in one line what effort suits this session and why (for example, high, because the work is hard and coupled and every judgment rests on you).
+- **Retry one effort level up before one tier up.** A piece that comes back wrong goes to a new subagent on the same model at the next effort level, with the earlier report in its packet. It moves up a model tier only when the higher effort also fails, or at once when the model accepts no effort setting or the piece already ran at the harness's top level. A subagent the provider refused to start beside a running one is not a piece that came back wrong; it is started again alone once the running one reports (see *One model stream at a time*).
+- **Your own effort is advice only.** You cannot change your session's setting, so tell the user once, when the work is first split or the first subagent goes out, in one line, what effort suits this session and why (for example, high, because the work is hard and coupled and every judgment rests on you).
 
 ## Keep with the Premium Model
 
@@ -68,6 +68,10 @@ A model that accepts no effort setting runs without one; say so where you name i
 5. Spend premium tokens on the decision layer: compare results, resolve conflicts, choose the implementation path, review the final patch.
 
 Prefer parallel subagents when slices don't depend on each other. Keep blocking or highly coupled work local.
+
+### One model stream at a time
+
+Some providers allow only one model stream at a time, so an error from opening a second subagent while one is running is read first as needing less parallelism, not as a failure. When a subagent started beside a running one fails at once, or fails with a provider error before doing any work (refused connection, rate or concurrency limit, "overloaded", "already in progress", empty or aborted response): do not count it as a failed piece, do not retry it beside the running one, do not send it up an effort level or a model tier, and do not escalate. Wait until the running one reports, then start the failed piece again as a new subagent with the same prompt, alone. If it runs alone, the provider does not support that much parallelism: run at the level that worked for the rest of the session, queue the rest, note it, tell the user once in one line, and do not probe higher unless the user asks. If it fails alone too, it is a real failure, handled as any other; this check does not count as a retry.
 
 ## Handoff Packets
 

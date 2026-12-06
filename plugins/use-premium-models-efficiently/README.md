@@ -19,7 +19,7 @@ flowchart TB
 
 - Splits large work into research, coding, and testing lanes run by cheaper subagents, while the premium model chooses the strategy, the validation direction, and the review bar.
 - Requires **self-contained handoff packets** for every delegation: repo path, exact objective, in-scope and out-of-scope surfaces, the evidence format to return, verification commands, and explicit stop conditions — so a lighter agent stops and reports instead of improvising when reality doesn't match the prompt.
-- Gives every subagent a **reasoning effort** as well as a model, chosen by how much the piece must work out for itself: low for searches, inventories, and test runs; medium for bounded edits; high for hard or coupled work and reviews. It sets the effort on each subagent where the harness allows and names it beside the model, retries a wrong result one effort level up before moving up a model tier, and tells you what effort suits the orchestrating session.
+- Gives every subagent a **reasoning effort** as well as a model, chosen by how much the piece must work out for itself: low for searches, inventories, and test runs; medium for bounded edits; high for hard or coupled work and reviews. It sets the effort on each subagent where the harness allows and names it beside the model, retries a wrong result one effort level up before moving up a model tier (and starts a subagent the provider refused beside a running one again alone, not as a failure), and tells you what effort suits the orchestrating session.
 - Treats subagent reports as **leads, not facts**: before acting on a high-impact finding, opening a PR, or declaring work done, the premium model reopens the cited files and confirms the evidence itself.
 
 ## When to use it

@@ -26,8 +26,8 @@ Reasoning effort drives cost alongside the model. Pick it by how much the piece 
 
 - **Set the reasoning effort on every subagent you start, and name it beside the model.** With nothing set, some harnesses pass your own effort down to the cheap subagent and others fall back to that model's default, so an unset effort is never the cheap choice by accident. Where the harness sets effort on each subagent, set it; where effort lives only in predefined agent definitions, pick the definition that fits or tell the user none does; where the harness has no setting, or the model accepts none, say so in the sentence that names the model.
 - **Low, medium, and high are relative**, mapped to whatever the harness calls its levels. A level above high is never a starting point; it is only for a piece that already failed at high. When a vendor's documentation gives a different starting effort for a specific model, start there.
-- **A piece that comes back wrong is retried one effort level up** on a new subagent, with the earlier output in its prompt. It moves up a model tier only when the higher effort also fails.
-- **Your own effort is advice only.** You cannot change the session's setting; tell the user in one line what effort suits this session and why.
+- **A piece that comes back wrong is retried one effort level up** on a new subagent, with the earlier output in its prompt. It moves up a model tier only when the higher effort also fails, or at once when the model accepts no effort setting or the piece already ran at the harness's top level. A subagent the provider refused to start beside a running one is not a piece that came back wrong; it is started again alone once the running one reports.
+- **Your own effort is advice only.** You cannot change the session's setting; tell the user once, when the work is first split or the first subagent goes out, in one line what effort suits this session and why.
 
 Never put the pick, the graft, or the report on a cheaper model. The judge's scores and the prover's verdict are leads you check, not the decision.
 

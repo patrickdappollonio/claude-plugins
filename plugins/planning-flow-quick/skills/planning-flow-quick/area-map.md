@@ -13,7 +13,7 @@ The `planning-flow` skill keeps a map of the whole repository in `codebase-map.m
 
 ## The two scoped explorers
 
-Dispatch both on the cheaper tier (Claude Sonnet or Haiku; GPT Terra or Luna), in one message. When the harness cannot choose a model, run them on the session model and say so once. Each gets the ask, the files you already know the change touches (or the words to search for when you do not), and its prompt below. Each returns facts with `path:line` evidence; you read the evidence, not its conclusions, and ask for the line when a fact you need has none. Their reports arrive on their own: never loop, sleep, or poll while you wait.
+Dispatch both on the cheaper tier (Claude Sonnet or Haiku; GPT Terra or Luna) at low reasoning effort, in one message. When the harness cannot choose a model, run them on the session model and say so once; when it cannot set effort, say that too. Each gets the ask, the files you already know the change touches (or the words to search for when you do not), and its prompt below. Each returns facts with `path:line` evidence; you read the evidence, not its conclusions, and ask for the line when a fact you need has none. Their reports arrive on their own: never loop, sleep, or poll while you wait.
 
 ### Where an explorer reads, and where it stops
 

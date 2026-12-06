@@ -29,7 +29,7 @@ Then act on it: the executor's report is a lead, never the review.
 |---|---|---|---|
 | Split, packets, conformance review, authority decisions, recap | premium | the session's own | judgment |
 | Implementing a slice with TDD | cheap | medium; high for a hard or coupled slice | bounded, fully specified by the packet |
-| Adversarial reviewers, verifier, validator | cheap (the review skills already do this) | high | narrow charters; fresh context is the value, not the model |
+| Adversarial reviewers, verifier, validator | cheap | high; an installed review skill runs as written, and where it names no effort, high | narrow charters; fresh context is the value, not the model |
 | Applying validated review fixes | cheap | medium | bounded — but the conformance re-check is premium |
 | Second opinion on your own decisions (step 9) | a different model family when offered, else cheap | high | another model catches what the author's model shares; one subagent per batch |
 | Tiny or tightly coupled work | premium, locally | the session's own | coordination would cost more than delegation saves |
@@ -40,8 +40,8 @@ Reasoning effort drives cost alongside the model. Pick it by how much the piece 
 
 - **Set the reasoning effort on every subagent you start, and name it beside the model.** With nothing set, some harnesses pass your own effort down to the cheap subagent and others fall back to that model's default, so an unset effort is never the cheap choice by accident. Where the harness sets effort on each subagent, set it; where effort lives only in predefined agent definitions, pick the definition that fits or tell the user none does; where the harness has no setting, or the model accepts none, say so in the sentence that names the model.
 - **Low, medium, and high are relative**, mapped to whatever the harness calls its levels. A level above high is never a starting point; it is only for a piece that already failed at high. When a vendor's documentation gives a different starting effort for a specific model, start there.
-- **A piece that comes back wrong is retried one effort level up** on a new subagent, with the earlier report in its packet. It moves up a model tier only when the higher effort also fails.
-- **Your own effort is advice only.** You cannot change the session's setting; tell the user in one line what effort suits this session and why.
+- **A piece that comes back wrong is retried one effort level up** on a new subagent, with the earlier report in its packet. It moves up a model tier only when the higher effort also fails, or at once when the model accepts no effort setting or the piece already ran at the harness's top level. A subagent the provider refused to start beside a running one is not a piece that came back wrong; it is started again alone once the running one reports.
+- **Your own effort is advice only.** You cannot change the session's setting; tell the user once, when the work is first split or the first subagent goes out, in one line what effort suits this session and why.
 
 ## If this session is not on a premium model
 
