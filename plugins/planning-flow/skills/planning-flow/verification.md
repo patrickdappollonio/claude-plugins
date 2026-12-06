@@ -46,6 +46,7 @@ A permission request is a question, in the shape of `question-format.md`, counte
   - what it writes or changes, and how that is cleaned up;
   - which credential it uses and how. The command reads the credential from where it already lives; you never read, print, or copy it.
 - **The fix.** — run them now, and what each possible result does to the plan.
+- **What changes.** — one sentence: what the checks leave changed outside the plan (often nothing), and one thing they do not touch.
 - **Cost.** — time, money, anything left behind, or `None`.
 - **Your call:** — run all; run some (name them); later, with the plan; or skip (the plan assumes the untested answer and keeps a spike ticket).
 
