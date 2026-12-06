@@ -137,7 +137,7 @@ Why: a subagent's prompt cache expires within minutes of going idle, so a later 
 
 ## Model choice
 
-When `use-premium-models-efficiently` is installed, follow it. Otherwise follow `model-routing.md`. In short: you keep the frame, your own scores, the pick, the graft, and the report; candidates run a tier below you; the judge runs on another model family when one is offered, otherwise a tier below you and never the cheapest; the prover runs a tier below you. Spread the candidates across model families only when the harness offers more than one.
+When `use-premium-models-efficiently` is installed, follow it. Otherwise follow `model-routing.md`. In short: you keep the frame, your own scores, the pick, the graft, and the report; candidates run a tier below you; the judge runs on another model family when one is offered, otherwise a tier below you and never the cheapest; the prover runs a tier below you. Every one of them runs at high reasoning effort, set on the subagent and named beside its model; a part that comes back wrong is retried one effort level up before it moves up a tier. Spread the candidates across model families only when the harness offers more than one.
 
 ## The pull you will feel
 

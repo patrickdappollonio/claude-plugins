@@ -91,17 +91,17 @@ Why: a subagent's prompt cache expires within minutes of going idle, so a later 
 
 ## Who executes
 
-You are the judgment layer; executors run on cheaper models. When `use-premium-models-efficiently` is installed, follow it. Otherwise rank the models you can dispatch by price (Anthropic: Fable, Opus, Sonnet, Haiku; OpenAI: GPT-5.6 Sol, Terra, Luna; names go stale, the ranking is what counts) and count tiers down from your own:
+You are the judgment layer; executors run on cheaper models. When `use-premium-models-efficiently` is installed, follow it. Otherwise rank the models you can dispatch by price (Anthropic: Fable, Opus, Sonnet, Haiku; OpenAI: GPT Sol, Terra, Luna; names go stale, the ranking is what counts) and count tiers down from your own. Pick the reasoning effort by how much the piece must work out for itself, not by how important it is, and set it on every subagent you start: with nothing set, some harnesses pass your own effort down and others fall back to the model's default, so unset is never the cheap choice by accident. Where effort lives only in predefined agent definitions, pick the one that fits or tell the user none does; where the harness or the model has no setting, say so in the sentence that names the model:
 
-| The piece | Executor |
-|---|---|
-| Hard or coupled: a design inside the change, several subsystems, concurrency, a subtle bug | One tier below you |
-| Bounded and fully specified by the packet; a proof of concept; the simplification pass; a merge with large conflicts | Two tiers below you |
+| The piece | Executor | Effort |
+|---|---|---|
+| Hard or coupled: a design inside the change, several subsystems, concurrency, a subtle bug | One tier below you | High |
+| Bounded and fully specified by the packet; a proof of concept; the simplification pass; a merge with large conflicts | Two tiers below you | Medium |
 | An investigation that works out a cause or compares solutions | One tier below you, never the cheapest tier |
-| No code written: a search, an inventory, finding or sorting comments, running tests and reducing the output | The cheapest tier |
-| Second opinion | One tier below you, or another model family when offered |
+| No code written: a search, an inventory, finding or sorting comments, running tests and reducing the output | The cheapest tier | Low |
+| Second opinion | One tier below you, or another model family when offered | High |
 
-Code is never written on the cheapest tier. Splitting, review, decisions, and the report never go down a tier: a cheaper executor makes more mistakes, and your review is what makes that acceptable. An executor that came back wrong twice on the same piece goes up a tier, with both reports in the packet.
+Code is never written on the cheapest tier. Splitting, review, decisions, and the report never go down a tier: a cheaper executor makes more mistakes, and your review is what makes that acceptable. A piece that comes back wrong goes to a new executor one reasoning effort level up, with the earlier reports in the packet, and up a tier only when the higher effort also fails. Low, medium, and high map to whatever the harness calls its levels; a level above high is only for a piece that already failed at high, and a vendor's documented starting effort for a model wins over the table. Your own effort is advice only: you cannot change it, so tell the user in one line what effort suits this session and why.
 
 ## Working in parallel
 
@@ -124,7 +124,7 @@ Code is never written on the cheapest tier. Splitting, review, decisions, and th
 
 ## The packet
 
-A subagent starts with nothing but its packet. Write it for a reader who has never seen this repository or this conversation. A `<slot>` you cannot fill is something you have not understood yet: read the source before you send. Every packet but the reviewer's (*Second opinion*) is this skeleton, its *Starting point* included, with the role's lines from *Packets by role*. The *Anything else* part and the closing paragraph go in every packet, word for word. Name the model tier when you dispatch.
+A subagent starts with nothing but its packet. Write it for a reader who has never seen this repository or this conversation. A `<slot>` you cannot fill is something you have not understood yet: read the source before you send. Every packet but the reviewer's (*Second opinion*) is this skeleton, its *Starting point* included, with the role's lines from *Packets by role*. The *Anything else* part and the closing paragraph go in every packet, word for word. Name the model tier and the reasoning effort when you dispatch.
 
 ```text
 <The role's opening line.> The repository is <path>, on <branch or worktree>.

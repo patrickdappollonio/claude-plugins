@@ -1,6 +1,6 @@
 ---
 name: use-premium-models-efficiently
-description: Use when running a premium model (Claude Fable, Claude Opus, GPT-5.6 Sol, or similar) on codebase-heavy or token-heavy work and the user wants it to orchestrate research, coding, and testing while cheaper subagents (Sonnet, Haiku, Terra, Luna, or similar) do bounded heavy lifting.
+description: Use when running a premium model (Claude Fable, Claude Opus, GPT Sol, or similar) on codebase-heavy or token-heavy work and the user wants it to orchestrate research, coding, and testing while cheaper subagents (Sonnet, Haiku, Terra, Luna, or similar) do bounded heavy lifting.
 ---
 
 # Use Premium Models Efficiently
@@ -18,14 +18,38 @@ flowchart TB
 
 ## Which Models Are Which
 
-The split is by relative cost within whatever provider you're running, not by brand. As of mid-2026:
+The split is by relative cost within whatever provider you're running, not by brand:
 
 | Provider | Premium (orchestrator + judge) | Cheaper (subagents) |
 |---|---|---|
 | Anthropic | Claude Fable, Claude Opus | Claude Sonnet, Claude Haiku |
-| OpenAI | GPT-5.6 Sol | GPT-5.6 Terra, GPT-5.6 Luna |
+| OpenAI | GPT Sol | GPT Terra, GPT Luna |
 
 Model families evolve; when these names are stale, apply the same rule — the most expensive available model takes the judgment seat, the cheaper tiers take the bounded heavy lifting.
+
+## Model and Reasoning Effort
+
+Reasoning effort, how long a model thinks before it answers, drives cost alongside the model. Pick both for each piece of work. Choose the effort by how much the piece must work out for itself, not by how important it is:
+
+| Work | Model tier | Reasoning effort |
+|---|---|---|
+| Search, inventory, running tests, reducing logs | Cheapest tier | Low |
+| A bounded edit the packet fully specifies | Cheaper tier | Medium |
+| Hard or coupled work, a subtle bug | One tier below the orchestrator | High |
+| Review or second opinion | One tier below the orchestrator, or another model family | High |
+
+**Set the reasoning effort on every subagent you start, and name it beside the model when you dispatch** ("Sonnet, medium effort"). Never leave it unset: with nothing set, some harnesses pass your own effort down to the cheap subagent (the Codex CLI does) and others fall back to that model's default (Claude Code does for a subagent on another model than the session), so an unset effort is never the cheap choice by accident. Do what the harness allows:
+
+- **Effort can be set on each subagent you start** (Claude Code takes an effort value on each subagent it starts; the Codex CLI takes one when you start a subagent): set it, every time.
+- **Effort lives only in predefined agent definitions** (OpenCode): pick the definition whose model and effort fit the piece, or tell the user none does.
+- **The harness has no setting** (Gemini CLI, Antigravity): say so in the same sentence that names the model, and do not claim an effort you did not set.
+
+A model that accepts no effort setting runs without one; say so where you name it.
+
+- **Levels are relative.** Low, medium, and high map to whatever the harness calls its levels. Any level above high, whatever its name, is never a starting point: use it only for a piece that already failed at high.
+- **The vendor's starting point wins.** When a vendor's documentation gives a different starting effort for a specific model, start there instead of at the table's level.
+- **Retry one effort level up before one tier up.** A piece that comes back wrong goes to a new subagent on the same model at the next effort level, with the earlier report in its packet. It moves up a model tier only when the higher effort also fails.
+- **Your own effort is advice only.** You cannot change your session's setting, so tell the user in one line what effort suits this session and why (for example, high, because the work is hard and coupled and every judgment rests on you).
 
 ## Keep with the Premium Model
 
@@ -39,7 +63,7 @@ Model families evolve; when these names are stale, apply the same rule — the m
 
 1. Spot the heavy lifting — you can't predict token counts, but you can recognize the shapes that always burn them: large repo search, long logs, broad docs, repetitive edits.
 2. Split independent work into subagents **before** reading everything yourself.
-3. Use cheaper models for research scans, inventory, search summaries, narrow bug hunts, browser/testing passes, test-output reduction, and bounded code edits.
+3. Use cheaper models for research scans, inventory, search summaries, narrow bug hunts, browser/testing passes, test-output reduction, and bounded code edits, each at the tier and reasoning effort *Model and Reasoning Effort* gives.
 4. Ask subagents for concise evidence: files, line references, commands run, diffs, uncertainties, and stop conditions they hit.
 5. Spend premium tokens on the decision layer: compare results, resolve conflicts, choose the implementation path, review the final patch.
 

@@ -141,9 +141,9 @@
     {
       "name": "use-premium-models-efficiently",
       "source": "./plugins/use-premium-models-efficiently",
-      "description": "Run expensive top-tier models (Claude Fable/Opus, GPT-5.6 Sol, or similar) efficiently — the premium model keeps judgment, architecture, synthesis, and final review, while cheaper subagents (Sonnet, Haiku, Terra, Luna) do bounded token-heavy research, coding, and testing with self-contained handoffs and verified results.",
+      "description": "Run expensive top-tier models (Claude Fable/Opus, GPT Sol, or similar) efficiently — the premium model keeps judgment, architecture, synthesis, and final review, while cheaper subagents (Sonnet, Haiku, Terra, Luna) at a reasoning effort matched to each piece do bounded token-heavy research, coding, and testing with self-contained handoffs and verified results.",
       "category": "orchestration",
-      "keywords": ["orchestration", "subagents", "delegation", "cost-efficiency", "claude-fable", "gpt-5.6"],
+      "keywords": ["orchestration", "subagents", "delegation", "cost-efficiency", "claude-fable", "gpt"],
       "author": {
         "name": "Patrick D'appollonio"
       },
