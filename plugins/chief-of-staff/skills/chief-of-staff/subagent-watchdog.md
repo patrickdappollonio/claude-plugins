@@ -50,6 +50,8 @@ Before running **any** destructive or irreversible command — `kill`, `rm`, `gi
 
 ## Stopping and recovering
 
+A subagent that failed at once while another was running, or with a provider error before it did any work (a refused or dropped connection, a rate or concurrency limit, an "overloaded" or "already in progress" error, an empty or aborted response), is not stuck: first read it as too much parallelism. Do not retry it beside the running ones or send it up a tier. Wait until the running subagents report, then start it again alone as a new subagent with the same packet. If it runs, the provider allows only that much at once: keep to that level for the rest of the session, note it in the record, and tell the user once. If it fails alone too, it is a real failure and the steps below apply; the run made as the check is not the one retry.
+
 When a subagent is confirmed stuck or looping:
 
 1. **Stop the subagent** with the harness's stop/kill tool. For a run of an outside agent command-line tool, stop its recorded PID: inspect that exact target first as *Pre-validating destructive commands* says, confirm it is the tool's command in the expected working copy, then `kill -TERM` the verified literal PID.

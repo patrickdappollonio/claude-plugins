@@ -126,7 +126,7 @@ Then ask. With a question tool, the options are **run as proposed**, **add revie
 
 ### 5. Dispatch (parallel, isolated, cheap model)
 
-Each reviewer is its **own subagent**, all dispatched in **one message** so they run concurrently.
+Each reviewer is its **own subagent**, all dispatched in **one message** so they run concurrently. If the provider refuses a second stream (a reviewer started beside a running one fails at once, or with a provider error before any work: a refused or dropped connection, a rate or concurrency limit, an "overloaded" or "already in progress" error, an empty or aborted response), that is a need for less parallelism, not a failed reviewer: do not retry it beside the running ones, send it up a tier, or report it as failed. Wait until the running reviewers report, then run it again alone as a new fresh subagent with the same prompt. If it runs, send the remaining reviewers one after another, each still fresh and told nothing of the others' findings, and tell the user once in one line ("This provider allows one subagent at a time here, so the rest run one after another."); that is not the one-after-another mistake the red flags name. If it fails alone too, it is a real failure.
 
 **Claude Code:** `Agent` tool, `subagent_type: "general-purpose"`, **`model: "sonnet"`** for every reviewer. The *Fact-Checker* additionally needs `WebSearch`/`WebFetch` — general-purpose has them.
 
@@ -460,7 +460,7 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - **Skipping the verifier or the validator to save tokens.** They are what makes the output trustworthy. The panel is where this skill economizes, not the gates.
 - **Applying fixes before the user chooses.** This produces a *review with proposed fixes*, not changes to the code. Stop at the report and put each finding to the user in the `question-format.md` shape, one per message, until every one is decided.
 - **Asking a finding through the question tool, several at once, or without the six parts.** The tool holds one line per option and no flow; a menu of "explain / apply / triage" asks the user to decide about findings they cannot read away from the code. Heading, situation, flow, fix, what changes, cost, your call — one finding per message. If you have not read `question-format.md` this session, you have skipped a step.
-- **Running reviewers sequentially.** Dispatch them in one batch so they run concurrently.
+- **Running reviewers sequentially.** Dispatch them in one batch so they run concurrently, unless the provider refuses a second stream.
 - **Using the expensive model for subagents in Claude Code.** Use `sonnet`.
 - **Resuming a subagent instead of dispatching a new one.** Sending a rejected fix back to the same validator, asking a reviewer a follow-up, or keeping any agent waiting for the next instruction. Its cache expires while it idles, so every later message pays for its whole history again, and it is no longer fresh. One task per subagent; more work means a new one.
 
@@ -472,7 +472,7 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - A reviewer on the proposal whose trigger you cannot point at in the diff or the brief.
 - A reviewer dispatched before the user confirmed or edited the roster, or one added or dropped that the user did not name.
 - A reviewer prompt that carries reassurance, a hypothesis, or framing of your own.
-- Reviewers dispatched one after another instead of in one batch, or a subagent resumed, messaged again, or left waiting instead of a fresh one dispatched.
+- Reviewers dispatched one after another instead of in one batch (unless the provider refused a second stream), a refused reviewer retried beside the running ones or sent up a tier, or a subagent resumed, messaged again, or left waiting instead of a fresh one dispatched.
 - The verifier or the solution validator skipped to save tokens, or a finding or fix shown to the user that its gate did not pass.
 - A `design_is_wrong` finding or a conformance finding dropped at a gate as "already agreed".
 - A confirmed finding with no plain *how likely*, or its rarity folded into severity; a rare failure the caller can recover from given a complex fix with no cheap way weighed against it; a cheap way recommended for a finding ordinary use hits, or for lost data, an access gap, or a silent wrong result; "leave it" recommended with nobody having checked what the caller gets today when it fails.
@@ -487,7 +487,7 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 - [ ] Brief assembled, quoted and cited: goals, non-goals and deferrals, agreed constraints with house rules, announced deviations; or its absence asked about and stated
 - [ ] Roster built from zero: the *Premise Auditor* always, every other reviewer only with a trigger, one line for each reviewer on and off
 - [ ] Proposed, not proposed, and the pointer shown; the roster confirmed or edited by the user before anything is dispatched
-- [ ] Exactly the confirmed reviewers dispatched in one batch as fresh subagents (`sonnet` in Claude Code), each prompt holding only the six parts, the single-task line last
+- [ ] Exactly the confirmed reviewers dispatched in one batch (one after another only when the provider refuses a second stream) as fresh subagents (`sonnet` in Claude Code), each prompt holding only the six parts, the single-task line last
 - [ ] Every finding through one fresh verifier, handed the Verifier charter from `gate-charters.md` verbatim; each confirmed one says how likely it is, in plain words
 - [ ] Every confirmed finding has the smallest root-cause fix, weighed against the one cheap way (leave it, or the smallest error handling) only when it is unlikely, checked by a fresh Solution Validator with its charter verbatim, a new one each round; or "no confirmed fix yet"
 - [ ] Report in the six parts of step 8, `design_is_wrong` and conformance groups first, the close naming every reviewer that did not run, ending with the `Last adversarial review:` line
