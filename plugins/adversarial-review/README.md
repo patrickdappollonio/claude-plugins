@@ -21,7 +21,7 @@ This plugin ships **three skills** — the same method at three sizes. Pick by h
 
 ## The quick panel
 
-**`adversarial-review-quick`** — **as few reviewers as the change strictly needs**, same brief, same scope rule, same standalone False-Positive Filter and Solution Validator. Ask for *"a smaller adversarial review"* and your agent picks this one.
+**`adversarial-review-quick`** — **as few reviewers as the change strictly needs**, same brief, same scope rule, same standalone False-Positive Filter and Solution Validator (charters in `gate-charters.md`). Ask for *"a smaller adversarial review"* and your agent picks this one.
 
 It starts from an empty roster and adds a reviewer only when it can point at that reviewer's trigger in the diff or the brief: a test was added, an error is swallowed, a query changed, an existing caller's contract moved. The Premise Auditor is always proposed, because a design can be wrong with or without a brief. Then, **before anything runs, it shows you the proposal and the full roster of 18**, each left-off reviewer with the reason it is off, and you add or drop whatever you like. It runs exactly what you confirm.
 

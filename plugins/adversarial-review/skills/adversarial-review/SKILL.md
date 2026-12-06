@@ -16,7 +16,7 @@ Run a panel of **independent, hostile reviewers** against a change. Each reviewe
 
 ### Companion files — read them first
 
-`question-format.md` sits next to this file and defines the one shape every end-of-review question takes: the template, what goes in each part, the word cap, the alternatives, and the one-per-message rule. `review-snapshot.md` sits beside it and defines how to record the state this review looked at, so a later `adversarial-review-fast` run can review only what changed since. **Read both in full the first time this skill runs in a session, before step 1**; read `review-snapshot.md` again at step 1 and `question-format.md` again at the STOP step. The summaries in those steps are reminders of text you have already read, never a substitute for it.
+`question-format.md` sits next to this file and defines the one shape every end-of-review question takes: the template, what goes in each part, the word cap, the alternatives, and the one-per-message rule. `review-snapshot.md` sits beside it and defines how to record the state this review looked at, so a later `adversarial-review-fast` run can review only what changed since. `gate-charters.md` holds the full charters of the verifier and the solution validator, the two gate subagents. **Read all three in full the first time this skill runs in a session, before step 1**; read `review-snapshot.md` again at step 1, `gate-charters.md` again at the verify step and at the validate step, and `question-format.md` again at the STOP step. The summaries in those steps are reminders of text you have already read, never a substitute for it.
 
 ### The one thing reviewers must know: what was agreed
 
@@ -165,7 +165,7 @@ Do **not** add your own framing, hypotheses, or reassurances. The brief says wha
 
 ### 5. Verify every finding (standalone)
 
-Collect all findings from all reviewers. Then dispatch **one separate verifier subagent** (the *False-Positive Filter*, charter below) — also `model: "sonnet"` in Claude Code. Give it the full list of findings plus the brief — including the approved design artifact itself, when one exists, since it cannot check a conformance finding without it — the diff, and the changed files. It re-checks each finding against the actual code and returns a verdict: **confirmed / not-confirmed**, with a one-line reason. This agent must be fresh and standalone so it does not inherit any reviewer's enthusiasm, and its prompt ends with the same single-task line the reviewers get.
+Collect all findings from all reviewers. Then dispatch **one separate verifier subagent** (the *False-Positive Filter*, re-read `gate-charters.md` and hand it the Verifier charter alone, verbatim) — also `model: "sonnet"` in Claude Code. Give it the full list of findings plus the brief — including the approved design artifact itself, when one exists, since it cannot check a conformance finding without it — the diff, and the changed files. It re-checks each finding against the actual code and returns a verdict: **confirmed / not-confirmed**, with a one-line reason. This agent must be fresh and standalone so it does not inherit any reviewer's enthusiasm, and its prompt ends with the same single-task line the reviewers get.
 
 Only **confirmed** findings reach the user. Keep the not-confirmed ones available in case the user asks.
 
@@ -176,7 +176,7 @@ Every confirmed finding gets a fix, and **no fix reaches the user until a separa
 1. **Draft a fix** for each confirmed finding: the *smallest* change that resolves the **root cause**, not just the symptom. Small and root-cause are not opposites — reach the actual source of the bug, but with the minimal change that does it. This is the same Simplicity-First, Surgical-Changes discipline the *Karpathy Minimalist* reviews for: no refactoring, no cleaning up adjacent code, no new abstraction, no guarding impossible cases. When the same defect lives in sibling paths or parallel call sites (the *Incomplete-Fix Prosecutor*'s territory), each site is its own finding with its own minimal fix — never a reason to balloon one fix into a sweeping rewrite. Make it specific enough to act on — what to change and where — but only describe it. Do not edit any code. Small is not the same as first: compare the fix with at least one other candidate, always including the fix where the faulty thing is first decided (when the data is written, at its source), and hold each against the rules the system states for itself (history is never rewritten, one source of truth). A fix that only documents the gap, or works the answer out where the symptom shows, usually leaves the cause in place.
 
    Three scope rules bind the fixes as well. A fix must **stay inside the brief**: it may not implement something the brief declares a non-goal, and it may not break an agreed constraint — if the only real fix does either, say so and present it as a decision for the user rather than a fix to apply. A fix for a **conformance** finding is *restore what was approved*: bring the change back to the agreed design, rather than inventing a third design that is neither. And a fix for a **`design_is_wrong`** finding is the deliberate exception to the first rule: the agreed design is the defect, so the fix necessarily leaves the brief. Draft it anyway, as small as it can be, and carry it to the user as a **design decision to make** rather than a patch to apply — describe what the design would become and what it costs, and let them choose. Do not water it down into something that fits the old design; a fix that stays inside a broken design keeps the bug. And no fix widens what the change does: one that adds a field, a permission, an alert, or a feature the brief never named is not the smallest fix — find the smaller one, or present the addition as a decision.
-2. **Validate every fix with one standalone *Solution Validator* subagent** (charter below; `model: "sonnet"` in Claude Code). Give it the brief (with the approved design artifact, when one exists), the confirmed findings, the drafted fixes, the diff, and the changed files. It is a fresh, hostile checker that owes the fixes nothing: for each one it tries to prove the fix wrong — does it address the real cause, does every API/method/field it names actually exist, does it leave the same bug standing in sibling paths, does it break anything nearby? It returns **valid / invalid** with a one-line reason, and it does not modify code. Its prompt ends with the same single-task line the reviewers get.
+2. **Validate every fix with one standalone *Solution Validator* subagent** (re-read `gate-charters.md` and hand it the Solution Validator charter alone, verbatim; `model: "sonnet"` in Claude Code). Give it the brief (with the approved design artifact, when one exists), the confirmed findings, the drafted fixes, the diff, and the changed files. It is a fresh, hostile checker that owes the fixes nothing: for each one it tries to prove the fix wrong — does it address the real cause, does every API/method/field it names actually exist, does it leave the same bug standing in sibling paths, does it break anything nearby? It returns **valid / invalid** with a one-line reason, and it does not modify code. Its prompt ends with the same single-task line the reviewers get.
 3. **Revise and re-validate** any fix the validator rejects, then send it back through — to a **new** *Solution Validator* subagent each round, given the brief, the finding, the revised fix, the previous validator's reason, the diff, and the changed files; never the earlier validator resumed. Loop until valid. If a fix still can't be validated, **say so plainly** — present the problem with "no confirmed fix yet" rather than shipping a guess.
 
 Only **validated** fixes appear in the report.
@@ -431,59 +431,17 @@ Assume this change treats a symptom, not the disease — a fast, local patch tha
 
 ---
 
-# Verifier — The False-Positive Filter (standalone, runs after the reviewers)
+# The two gates — summaries (full charters in `gate-charters.md`)
 
-You receive the full list of findings from all reviewers, plus the brief (what the change was agreed to do and not do), the diff, and the list of changed files. You did not produce any of these findings and you owe them no loyalty. For each finding:
+**Verifier (the False-Positive Filter).** One fresh, standalone subagent that runs after the reviewers, re-checks every finding against the actual code, and returns **confirmed / not-confirmed** with a one-line reason. It is strict: it confirms only what it can point at in the code or, for a conformance finding, in the approved design, and it passes an `out_of_scope_by_design` finding through with its flag intact. The exceptions are a conformance finding and a `design_is_wrong` finding, which it lets through when in doubt and says so, because only the user can settle them. Hand it the charter verbatim from `gate-charters.md`.
 
-1. Open the actual code at the cited location and surrounding context.
-2. Decide whether the finding is **real, reproducible, and material** — not speculation, not already handled elsewhere, not a misreading, not a style nitpick dressed up as a bug.
-3. **Never reject a finding on the grounds that the brief sanctioned the behaviour.** For any finding flagged `design_is_wrong`, the standard is the real-world consequence, not the agreed design. "The plan says to do this" is a reason the finding exists, not a reason to dismiss it — the whole point of the flag is that the implementation is faithful and the plan is the problem. Confirm it if the consequence is real and the case that triggers it can actually occur; reject it only if the case cannot occur, if the code does not in fact behave that way, or if the finding is a preference about design style with no concrete failure behind it.
-4. **Never reject a finding that the change reached past a decision's subject** — another subsystem, another kind of item, a shared helper's other callers — on the grounds that the decision's wording could cover it. A decision covers what it was made about, read with the ticket or question it answered; whether it should reach further is the user's call, so confirm the finding when the code really does change that behavior.
-5. **Reject a finding whose only harm needs a house rule in the brief to be false** — a rollback path when the team only rolls forward, two versions side by side when it deploys with full downtime. **Reject findings that are only the absence of a declared non-goal.** If the brief says a thing was deliberately left out or deferred, "it's missing" is not a defect. Reject it with that reason — unless the reviewer marked it `out_of_scope_by_design`, in which case pass it through with that flag intact so it can be reported separately.
-6. For *Fact-Checker* findings, sanity-check that the cited source genuinely contradicts the claim (re-fetch if needed).
-7. For *Spec Conformance Auditor* findings, the standard is **the approved design, not the code.** Verify against the artifact: does it really promise this element, and does the implementation really not deliver it? Do not reject a conformance finding on the grounds that the code is coherent, that the current behaviour is reasonable, or that the difference looks cosmetic — coherent-but-not-what-was-approved is exactly the defect being reported. Reject it only if the artifact does not actually promise what the finding claims, if the change does deliver it, or if the brief lists it as an announced deviation.
-
-Return, for each finding, the original finding plus:
-
-```json
-{ "confirmed": true | false, "reason": "one line: why it stands or why it's rejected" }
-```
-
-Be strict. A finding survives only if you can point at the specific code — or, for conformance findings, the specific part of the approved design — that makes it true. When in doubt, mark it not-confirmed with a reason: a missed nitpick is cheaper than a false alarm presented to the user as fact.
-
-**Two exceptions, both about the design rather than the code.** For a *conformance* finding, when in doubt about whether the change matches what was approved, let it through and say the doubt out loud — the user is the only one who can settle what they signed off on. For a `design_is_wrong` finding, when in doubt about whether the design's consequence is acceptable, let it through the same way. In both cases the question is one only the user can answer, and in both cases you are the last gate that would silence it.
-
----
-
-# Solution Validator — proves each proposed fix is real (standalone, runs after fixes are drafted)
-
-You receive the brief (what the change was agreed to do and not do), the confirmed findings, the fix drafted for each, the diff, and the list of changed files. You did not write these fixes and you owe them nothing. **Assume each fix is wrong until you can show it is right.** You do not modify any code — you reason against what is actually there. For each fix:
-
-1. Does it resolve the **root cause**, or only hide the symptom the finding pointed at? Compare it with the fix where the faulty thing is first decided: when that one exists and breaks no rule the system states for itself, a fix that documents the gap or patches where the symptom shows is invalid, and the reason names the better candidate.
-2. Does every API, method, field, import, flag, or config key it names **actually exist** and behave as assumed, in the versions in use? A fix that calls something imaginary is invalid.
-3. Does it reach the **layer where the bug originates**, or patch a downstream symptom and leave the source broken? (The same defect in *sibling* paths or parallel call sites is a separate finding with its own fix — this fix only needs to be complete for the finding it belongs to, not sweep every site.)
-4. Does it **break anything nearby** — a contract a caller relies on, an assumption elsewhere in the code, a test that currently passes?
-5. Is it the **minimal** change that does the job? A fix that overreaches — refactoring, cleaning up adjacent code, adding abstraction the finding didn't call for, or adding a field, permission, alert, or feature the brief never named — is invalid as drafted; the smaller change that still resolves the root cause is the valid one.
-6. Does it **stay inside the brief**? A fix that builds something the brief declares a non-goal, or that breaks an agreed constraint, is invalid — the user agreed to a scope and a fix doesn't get to renegotiate it silently.
-7. For a **conformance** finding, does the fix restore *what was approved*, or does it invent a third design that matches neither the approved artifact nor the current code? Only the first is valid.
-8. **`design_is_wrong` findings are the exception to rule 6, and you must not apply that rule to them.** When the agreed design is the defect, a fix that leaves the brief is not overreach — it is the only kind of fix that can exist, because staying inside the brief means keeping the bug. Judge these fixes on whether they actually resolve the consequence, whether everything they name exists, and whether they break something else. Then mark the valid ones `"requires_design_decision": true` instead of quietly passing them: the user approved the old design and is the only person who can approve a different one. Never return `invalid` with the reason "this departs from the agreed scope" on a `design_is_wrong` finding — that reason is circular, and it is the exact failure this flag was added to prevent.
-
-Return, for each fix:
-
-```json
-{
-  "valid": true | false,
-  "requires_design_decision": false,
-  "reason": "one line: why it holds, or exactly what's wrong with it"
-}
-```
-
-Be strict. A fix is valid only if you can point at the specific code that makes it correct and complete. When in doubt, mark it invalid with the reason — handing the user a broken fix costs them far more than asking the orchestrator to try again.
+**Solution Validator.** One fresh, standalone subagent that runs after fixes are drafted, tries to prove each fix wrong, and returns **valid / invalid** with a one-line reason. It is strict: when in doubt, invalid. It marks a valid fix for a `design_is_wrong` finding `requires_design_decision`; any other fix that leaves the brief is invalid. Hand it the charter verbatim from `gate-charters.md`.
 
 ---
 
 ## Common Mistakes
 
+- **Dispatching the verifier or the solution validator without its charter.** A gate agent given only the summary or a paraphrase loses the rules that make it strict. Read `gate-charters.md` and hand the charter to the subagent verbatim.
 - **Reviewing without the brief.** The most expensive failure this skill has had: reviewers hunted bugs well, found none, and the change shipped visibly wrong because it wasn't what had been approved and nobody was checking. Assemble the brief before dispatching anyone.
 - **Leaking assessments into reviewer prompts.** "The author says this is safe," "Y is already handled," "I think the bug is in the parser" all poison the review. Never include them. The brief is different: it states what the assignment was, not how well it was met — pass it, and pass it verbatim.
 - **Inventing a non-goal to explain a gap.** A non-goal is something that was actually agreed to be left out. Guessing that an omission was probably intentional turns the brief into a shield and hands the reviewers the wrong standard. When you don't know, say nothing and let the reviewer flag it.
@@ -505,3 +463,31 @@ Be strict. A fix is valid only if you can point at the specific code that makes 
 - **Applying fixes before the user chooses.** This skill produces a *review with proposed fixes*, not changes to the code. A confirmed finding with a validated fix — even an obvious one-liner — does not authorize editing. Stop at the report and put each finding to the user in the `question-format.md` shape, one per message, until every one is decided.
 - **Asking a finding through `AskUserQuestion`, several at once, or without the five parts.** The question tool holds one line per option and no flow; a menu of "explain / apply / triage" asks the user to decide about findings they cannot read away from the code. Every finding is one plain-text question — heading, situation, flow, fix, cost, your call — one per message. If you have not read `question-format.md` this session, you have skipped a step.
 - **Running reviewers sequentially.** Dispatch them in one batch so they run concurrently.
+
+## Red flags — stop and correct
+
+- Step 1 started before `question-format.md`, `review-snapshot.md`, and `gate-charters.md` were all read in full this session.
+- The verifier or the solution validator dispatched without re-reading `gate-charters.md` and handing it that gate's charter alone, verbatim.
+- A reviewer dispatched before the brief was assembled, or handed the brief paraphrased instead of verbatim.
+- A reviewer prompt that carries reassurance, a hypothesis, or framing of your own.
+- A reviewer skipped without its name and reason in the report, or the *Premise Auditor* skipped when the user did not choose the reviewers.
+- Reviewers dispatched one after another instead of in one batch, or on the expensive model in Claude Code.
+- A subagent resumed, messaged again, or left waiting for a next instruction instead of a fresh one dispatched.
+- A finding shown to the user that the verifier did not confirm, or a fix that the solution validator did not mark valid.
+- A `design_is_wrong` finding or a conformance finding dropped at a gate as "already agreed".
+- A report that is not the six parts of step 7 in order, or with symbol names outside the `Where` field.
+- Code edited, or a validated fix applied, while a finding the house rules do not settle still waits for the user's answer.
+- Findings put to the user through `AskUserQuestion`, several in one message, or without the five parts of `question-format.md`.
+
+## Checklist
+
+- [ ] `question-format.md`, `review-snapshot.md`, and `gate-charters.md` read in full before step 1, and each re-read at its step
+- [ ] Scope determined, and the snapshot taken as `review-snapshot.md` says
+- [ ] Brief assembled, quoted and cited: goals, non-goals and deferrals, agreed constraints with house rules, announced deviations; or its absence asked about and stated
+- [ ] All 17 standing reviewers picked, or the user's subset; each skip named with its reason; the *Premise Auditor* on unless the user's subset leaves it out
+- [ ] Reviewers dispatched in one batch as fresh subagents (`sonnet` in Claude Code), each prompt holding only the six parts, the single-task line last
+- [ ] Every finding through one fresh verifier, handed the Verifier charter from `gate-charters.md` verbatim
+- [ ] Every confirmed finding has the smallest root-cause fix, checked by a fresh Solution Validator with its charter verbatim, a new one each round; or "no confirmed fix yet"
+- [ ] Report in the six parts of step 7, `design_is_wrong` and conformance groups first, ending with the `Last adversarial review:` line
+- [ ] Findings asked one per message in the `question-format.md` shape, nothing changed until the last answer; or, when another skill started the review, the findings handed back to it
+- [ ] One short summary of every answer sent before any code changes, then only the accepted fixes and approved design changes applied
