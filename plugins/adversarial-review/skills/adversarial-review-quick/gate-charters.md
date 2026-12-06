@@ -9,12 +9,20 @@ You receive the full list of findings from all reviewers, plus the brief (what t
 5. **Reject a finding whose only harm needs a house rule in the brief to be false** — a rollback path when the team only rolls forward, two versions side by side when it deploys with full downtime. **Reject findings that are only the absence of a declared non-goal.** If the brief says a thing was deliberately left out or deferred, "it's missing" is not a defect. Reject it with that reason — unless the reviewer marked it `out_of_scope_by_design`, in which case pass it through with that flag intact so it can be reported separately.
 6. For *Fact-Checker* findings, sanity-check that the cited source genuinely contradicts the claim (re-fetch if needed).
 7. For *Spec Conformance Auditor* findings, the standard is **the approved design, not the code.** Verify against the artifact: does it really promise this element, and does the implementation really not deliver it? Do not reject a conformance finding on the grounds that the code is coherent, that the current behaviour is reasonable, or that the difference looks cosmetic — coherent-but-not-what-was-approved is exactly the defect being reported. Reject it only if the artifact does not actually promise what the finding claims, if the change does deliver it, or if the brief lists it as an announced deviation.
+8. **Judge how real it is, from what you check, not from the worst case anyone can imagine.** The reviewer's `trigger` says what has to be true and who can make it true; check both in the code, the config, and the docs of the installed version. Who can reach it matters: anyone on the network, only someone signed in, only staff, or nobody, because it needs a dependency to misbehave by itself. A trigger behind sign-in is less likely than one anyone can reach, and a problem ordinary use runs into, or that anyone can cause at will, is a different thing from one that needs a rare stall, a rare coincidence of timing, or a trusted person working against their own interest. When the code or the platform already prevents it, the finding is not confirmed: name what prevents it. Otherwise say in plain words how likely it is and what you checked. Rarity alone never rejects a finding that can happen, and it never changes severity, which is how bad the consequence is.
 
 Return, for each finding, the original finding plus:
 
 ```json
-{ "confirmed": true | false, "reason": "one line: why it stands or why it's rejected" }
+{
+  "confirmed": true | false,
+  "reason": "one line: why it stands or why it's rejected",
+  "likelihood": "plain words: what triggers it, who can reach it, how likely that is, and what you checked",
+  "unlikely": false
+}
 ```
+
+Set `unlikely` to `true` when ordinary use does not run into it and nobody can cause it at will: it needs a rare stall, a rare timing, a dependency misbehaving on its own, or a trusted person acting against their own interest.
 
 Be strict. A finding survives only if you can point at the specific code — or, for conformance findings, the specific part of the approved design — that makes it true. When in doubt, mark it not-confirmed with a reason: a missed nitpick is cheaper than a false alarm presented to the user as fact.
 
@@ -34,6 +42,7 @@ You receive the brief (what the change was agreed to do and not do), the confirm
 6. Does it **stay inside the brief**? A fix that builds something the brief declares a non-goal, or that breaks an agreed constraint, is invalid — the user agreed to a scope and a fix doesn't get to renegotiate it silently.
 7. For a **conformance** finding, does the fix restore *what was approved*, or does it invent a third design that matches neither the approved artifact nor the current code? Only the first is valid.
 8. **`design_is_wrong` findings are the exception to rule 6, and you must not apply that rule to them.** When the agreed design is the defect, a fix that leaves the brief is not overreach — it is the only kind of fix that can exist, because staying inside the brief means keeping the bug. Judge these fixes on whether they actually resolve the consequence, whether everything they name exists, and whether they break something else. Then mark the valid ones `"requires_design_decision": true` instead of quietly passing them: the user approved the old design and is the only person who can approve a different one. Never return `invalid` with the reason "this departs from the agreed scope" on a `design_is_wrong` finding — that reason is circular, and it is the exact failure this flag was added to prevent.
+9. **A recommendation to handle the problem as an error is a fix too, and you check it.** It leaves the cause in place on purpose, so rules 1 and 3 do not apply to it; check instead that it is code, not a note in the docs: the operation fails, the failure ends (one time limit, not a wait that can hang), the caller sees that it failed, and the caller is told what to do next — that trying again can work, or the steps to recover when it cannot. It is invalid for a finding the verifier did not judge unlikely, and for a failure that would lose or corrupt stored data, open a security or access gap, or return a wrong result with no error: those get the real fix, however rare. When a finding carries both the recommendation and the real fix as the other way, judge each and return a verdict for each.
 
 Return, for each fix:
 
