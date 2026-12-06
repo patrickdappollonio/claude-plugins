@@ -70,7 +70,7 @@ Every stop ends the same way, so resuming costs the user a short reply in their 
 **Done:** <slices merged, reviews run>.
 **Pending:** <worktrees alive, parked decisions>.
 **Needed from you:** <the one decision you are asking now, in full, in the
-`question-format.md` shape — heading, situation, flow, fix, cost, your call —
+`question-format.md` shape — heading, situation, flow, fix, what changes, cost, your call —
 word for word as it stands in the plan's decisions log; how many more wait
 there, with the file's path (and URL when served); every command or file
 you need, written out in full>.

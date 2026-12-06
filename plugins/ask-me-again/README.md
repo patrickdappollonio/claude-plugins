@@ -17,6 +17,7 @@ Say `/ask-me-again` (or "ask me again", "one question at a time"). The agent the
    - **The situation.** What exists, what is unsettled, and why the code cannot settle it.
    - **The flow.** A numbered walk through what the user of the code does and what they hit, ending at the consequence they would notice. Three to five steps; one or two when that is the whole story, more only when absolutely needed.
    - **The fix.** The one path the agent recommends.
+   - **What changes.** Where it is, what it does today, and what it does after the fix.
    - **Cost.** What that fix costs, or `None`.
    - **Your call:** the question in a few words, with up to four alternatives.
 4. **Closes a question only on a direct answer**: apply, reject, or a different direction. After a doubtful or vague reply ("fine, I guess"), the agent says what it could not tell and asks the same **Your call** again. It builds nothing until the last question is closed.
