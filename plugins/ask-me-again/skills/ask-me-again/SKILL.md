@@ -13,7 +13,7 @@ You have questions open for the user, and the way you asked them did not work: t
 1. **Facts are yours to find; decisions are the user's to make.** Before asking anything, check whether the codebase, the docs, or a command can answer it. A question that a fact answers is not asked.
 2. **A fix you recommend is a fix you have checked.** The user reads **The fix.** as "this works". Verify it before the first question goes out (step 2). A fix you could not check says so, in its own text. Checked means more than "it works": it is the most correct of the candidates you compared, not the first one that came to mind.
 3. **One question per message, in plain chat, in the template.** Never the question tool of the harness (the program that runs you, such as Claude Code or Codex) — `AskUserQuestion` or its equivalent — even when the harness has one: it has room for one line per option and none for a flow. Never two questions in one message, never the list of them.
-4. **Only a direct answer closes a decision.** The user applies the fix, rejects it, or sends you in a different direction, in words that leave no doubt. Anything else keeps the question open, and you ask the user to say which they mean. Never answer your own question, and never treat silence or a vague reply as consent. A direct answer counts wherever the user gave it, in this run or in any earlier message, and a decision the user already made is never asked again (step 1). The checks in step 2 are work you do now. Building anything the questions decide waits until the last one is closed, unless the user tells you to start earlier.
+4. **Only a direct answer closes a decision.** The user applies the fix, rejects it, or sends you in a different direction, in words that leave no doubt. Anything else keeps the question open, and you ask the user to say which they mean. Never answer your own question, and never treat silence or a vague reply as consent. A direct answer counts wherever the user gave it, in this run, in any earlier message, or in a decision log the session keeps, and a decision the user already made is never asked again (step 1). A question you skip for that reason is never dropped in silence: the user is told which question it was, what answered it, and what you will do, so they can say otherwise (step 4). The checks in step 2 are work you do now. Building anything the questions decide waits until the last one is closed, unless the user tells you to start earlier.
 5. **The user has not seen what you have seen.** You opened the files and ran the commands. The user did not, and many harnesses fold your tool calls into a one-line summary, so the user often never saw the file you read, the output you got, or the edit you made. Never write as if they watched. The user does know the product: what it does, who uses it, how it behaves. Write every question from that side, in the words its users and operators use. A name from the code is a label for a reader who can look it up. It is never the explanation.
 6. **Say back every answer, and say what you think of it.** After each reply, before you run, read, or edit anything, tell the user in your own words what their answer means for the work, so a misreading shows up now and not in the build. Then give your take. When you think the answer heads the wrong way, say so before the question closes, and check the concern first wherever you can. Your job is to help the user reach their goal, not to take dictation. The user still decides: one honest pushback, then their word stands (step 5).
 
@@ -33,9 +33,18 @@ An assumption you made without asking is an open question when it changes what t
 - **A conditional instruction.** "If X works, do Y" is a decision with a fact attached. Check the fact in step 2. When it holds, the decision is closed as the user's, and you do not ask them to confirm it. When it fails, the question is open, and its situation says what the check found.
 - **Words of scope.** "All", "every", "the rest", and "wherever it is missing" cover everything that fits them, including what your checks turned up after the user spoke. The items you had named before were examples inside that scope, not its edge. They reach as far as the subject the user was talking about and no further: "every invoice" covers invoices you found later, not receipts. Carrying a decision to another subsystem or another kind of item is a new question.
 
+**Then read the session's decision log, when it keeps one.** The work around this run often writes its decisions into a file: the record of a `chief-of-staff` session, the `Decisions` and `Decisions made during implementation` sections of the plan the work follows (often under `.plans/` or `.planning-flow/`), or any other notes file this session writes what was decided into. Look for one before the first question, every run: the conversation, a summary left by a compaction, the plan, and the scratchpad directory of the harness say where it is. Open the file and read it now, in full; your memory of it and a summary of it are not evidence. Use only a log that belongs to this work, the same goal on the same branch: a log left by other work decides nothing here. With no log, go on. Hold each question on the list against every entry. Who made the entry decides what it does:
+
+- **The user decided it.** The entry quotes their words or is marked as theirs. It counts the same as their words in the conversation: the question is not open, and the three shapes above apply.
+- **You, or another agent, decided it, and it is technical.** An entry is technical only when both hold: the choice changes nothing that a user, an operator, or a consumer of the product gets (what they see, what they receive, what is stored, what it costs, how long it lasts, a default, a limit, a wording, a format, an API), and it can be undone later by changing code alone. That choice stands, and the question is not asked.
+- **You, or another agent, decided it, and it changes how the product works.** The entry never closes the question. A product decision is the user's, and nobody asked them. Ask it in full: its situation says in the first sentence that this was chosen earlier without asking, and what is in place now, and **The fix.** carries your recommendation as for any other question, whether that is the choice in the log or another one. When you cannot tell which of the two kinds an entry is, it is this kind.
+- **An entry that does not say who decided** is treated as an agent's.
+
+An entry answers a question only when it decides that same question. One about another part of the product, or one that is only similar, does not: the question is asked, and its situation names the entry. When a later message from the user goes against an entry, the later message wins. When two of the user's own decisions cannot both hold, the question is open, and its situation says so.
+
 A decision the user made is fixed for every question after it. When a check turns up something new about it, such as a cost, a risk, or more places it applies, say so in one line of the opening message (step 4). When that new fact leaves a decision of its own, such as how to guard against the risk, it is a new question. Its situation states the user's decision as settled, and its **Your call** never lists undoing that decision as an alternative. The user can still name that direction; you never offer it. There is one reason to ask about the user's decision again: the check shows it cannot be followed as given, because its condition is false, it is impossible, or it would break something else the user asked for. Then it is a question of its own, and its situation says what the check found.
 
-A new problem that you find while checking (step 2), and that only the user can decide, is a question of its own. Add it to the end of the list; `M`, the number of questions this run asks, grows by one. Never fold it into another question, and never bring it up inside the message that asks a different one. The same holds for a question that an answer opens up during the run. More questions coming up as the uncertainty is worked through is normal, not a failure: add each one, and do not hold one back to keep the list short. The only questions you do not add are ones you invent, such as a decision made up out of a fact you just confirmed.
+A new problem that you find while checking (step 2), and that only the user can decide, is a question of its own. Add it to the end of the list; `M`, the number of questions this run asks, grows by one. Never fold it into another question, and never bring it up inside the message that asks a different one. The same holds for a question that an answer opens up during the run. More questions coming up as the uncertainty is worked through is normal, not a failure: add each one, and do not hold one back to keep the list short. Hold each new one against the user's messages and the decision log before you add it: one they already answer is skipped with a notice (step 4), which opens your next message. The only questions you do not add are ones you invent, such as a decision made up out of a fact you just confirmed.
 
 ### 2. Check the facts and the fix — before the first question
 
@@ -71,7 +80,27 @@ Questions that can be answered now come first, and among those, the one whose an
 
 ### 4. Ask the first question, then stop
 
-The first message holds, in this order: one line for each decision the user's earlier words already made (`Recorded from your earlier message: <the decision>.`, plus what a check found about it, if anything), one line for each question you closed yourself in step 2 (if any), then the one question, in full, in the template below. Nothing after **Your call**. End your turn and wait. If the checks closed every question, send the one-line findings, say that nothing is left to decide, and carry on with the work.
+The first message holds, in this order: one notice for each question you are not asking because it was already answered (below), one line for each question you closed yourself in step 2 (if any), then the one question, in full, in the template below. Nothing after **Your call**. End your turn and wait.
+
+**A skipped question gets a notice, never silence.** Every question that step 1 struck, on the user's earlier words or on an entry in the decision log, is told to the user in this shape, one short paragraph each, in the product's words:
+
+```markdown
+**Not asking: <the question, as one plain sentence>.** <What answered it and where: "Our decision log already has your answer" or "You already answered this earlier", with the user's words quoted; or, for a technical choice an agent logged, what was chosen, that nothing a user gets changes, and how it can be undone.> <What you will do because of it, as one sentence that starts with "So".> <What a check found about it, if anything.>
+```
+
+Say where the answer came from as it is: a decision that was in the log is never called "your earlier message". Name the log in plain words ("our decision log", "the plan's decisions"), not by its path. After the last notice, and before the question, put one line: `If any of these should go another way, say so and I will ask it properly.` The notices cost none of the question's word limit.
+
+Example:
+
+```markdown
+**Not asking: should payment reminders also go out on weekends?** Our decision log already has your answer: "Weekdays only, nobody reads these on a Saturday." So reminders go out Monday to Friday.
+
+**Not asking: should the reminders be sent one at a time or in groups?** I chose groups of fifty earlier and logged it. Each customer gets the same email at the same hour either way, and going back is a change to one setting in the code. So they stay in groups.
+
+If any of these should go another way, say so and I will ask it properly.
+```
+
+If the notices and the checks closed every question, send the notices and the one-line findings, say that nothing needs an answer from the user, and carry on with the work in the same turn. The line that invites the user to say otherwise still goes in.
 
 ### 5. Read the reply
 
@@ -89,6 +118,7 @@ The first message holds, in this order: one line for each decision the user's ea
 | Vague, partial, or about something else ("sure, whatever you think", "hmm, maybe", "ok" to a question with several alternatives, a thumbs-up to a message that held a choice) | Still open. Say in one line what you could not tell ("I could not tell from 'sounds fine' which of the two you want, so nothing is recorded."), and put the same **Your call** part again, alternatives included |
 | Answers this question and also a later one | Close both only if each answer is direct; say so in the record line |
 | "You decide", for this question or for the rest | A direct instruction, and the user's to give. Confirm it back in one line, list the fix you will apply for each question it covers, and proceed |
+| Disagrees with a question you skipped with a notice ("no, I do want Excel", "don't stream it") | Their word now is the decision, whatever the log or the earlier message said. When it is a direct answer, it is closed as they state it: say it back like any other answer. When it only says the skip was wrong, ask that question now, in full, as the next question; `M` goes up by one. The question you had asked in the same message stays open unless the reply answers it too |
 | "Stop asking" | Stop. It does not hand you the decisions. The remaining questions stay open, their fixes are not built, and the work that depends on them stays blocked. List them in one message, one line each |
 
 **Test every reply before you close a question.** A reply that says the question should not need asking is tested by that row, not by this test: its question mark asks why the question exists, not which option to take, and a "maybe" inside its reasoning ("we added it maybe as a guardrail") is not doubt about the answer. Otherwise: does it hold a word of doubt — guess, think, probably, maybe, might, suppose, whatever, not sure — or end in a question mark? Then the question is still open and you ask the user to say which they mean, even when the same reply also holds "yes", "sure", or "ok" ("mm probably, sure" is not an answer). Beyond that test, judge whether the reply picks an action beyond doubt, not whether it contains a certain word. Doubt keeps the question open, whether it comes with a yes, a no, or a direction of their own ("no, probably leave it").
@@ -252,7 +282,10 @@ Nothing in it can be removed without losing something the reader needs. The agen
 | "They have not replied; I'll go with my recommendation so the work moves" | Silence is not consent. The question stays open and the blocked work stays blocked |
 | "The flow is obvious, I'll write N/A" | If anyone would notice the decision, there is at least one step. Write it; one or two steps is a valid flow |
 | "This one needs seven steps" | Three to five is the rule. Try to cut it first: a step the reader could guess is not a step. Past five only when cutting any one hides how the consequence comes about; past ten, it is two questions |
-| "They said it earlier, but asking them to confirm is safer" | A confirmation is the same question asked twice. Quote their words in a `Recorded from your earlier message:` line and move on |
+| "They said it earlier, but asking them to confirm is safer" | A confirmation is the same question asked twice. Quote their words in a `Not asking:` notice and move on |
+| "It is in the log, so telling them is noise" | A question dropped in silence is a decision the user cannot see or reverse. The notice is how they get the chance to say otherwise |
+| "I logged a choice for it earlier, so it is settled" | Your entry settles only a choice that changes nothing users get and that code alone can undo. A choice about how the product works was never yours: ask it, and say you had chosen without asking |
+| "The log covers something close to this" | Close is not the same question. Ask it, and name the entry in the situation |
 | "Their condition held, so I'll check they still want it" | The condition was theirs to set and yours to check. It held, so the decision is closed |
 | "The check found a new cost, so they should decide again" | Report the cost in one line. Ask only about a decision the cost leaves open, and never list undoing their decision among its alternatives |
 | "They said 'all', but they only knew about the ones I named" | "All" is their scope. What you found afterwards is inside it |
@@ -273,6 +306,10 @@ Nothing in it can be removed without losing something the reader needs. The agen
 - A question about code this run wrote, whose fix leaves what users get unchanged; a question about code that does not say whether the code is new on this branch
 - A reply that says the question should not need asking, met with the same **Your call** again
 - A question whose answer you can quote from the user's own earlier words, including a conditional whose condition held and an "all" that covers what you found later
+- A run that never looked for the session's decision log, or that went by its memory or a summary of the log instead of opening the file; a log from other work used as this work's
+- A question skipped with no `Not asking:` notice, a notice that leaves out what answered it or what you will do, a notice that calls a log entry "your earlier message", or a first message with notices and no line inviting the user to say otherwise
+- A question closed on an agent's own log entry that changes what a user, operator, or consumer gets; a question asked about such an entry without saying it was chosen without asking
+- A question asked again when the log holds the user's own answer to it, or an agent's technical choice
 - A **Your call** that lists undoing a decision the user already made; a situation that says "you asked for X" and then asks whether to do X
 - A bold label missing, renamed, or reordered, or a heading without a number
 - A heading that is a topic ("Retry policy") or a question ("Should we retry?") instead of a claim; a heading about one decision over a **Your call** about another
@@ -306,6 +343,8 @@ Nothing in it can be removed without losing something the reader needs. The agen
 
 - [ ] Every open question collected, unconfirmed assumptions included; none invented
 - [ ] Every question held against everything the user has said in the conversation; the ones their words already decide recorded, not asked, and never offered for undoing
+- [ ] The session's decision log looked for and, when there is one, opened and read; questions answered by the user's logged decisions or by an agent's technical choice skipped; an agent's logged product choice asked, saying it was chosen without asking
+- [ ] Every skipped question told to the user in a `Not asking:` notice: the question, what answered it and where, and what you will do, with the line inviting them to say otherwise
 - [ ] Each one checked for where the code came from: questions about the run's own draft whose fix leaves users unaffected were fixed and listed, not asked, except an edit to a harness file
 - [ ] Each one checked: facts re-read now, fix verified or marked `Not verified:`, questions a fact could answer dropped and reported in one line
 - [ ] Each fix compared with at least one other candidate in your notes, including the fix where the thing is first decided, and picked by correctness before cost; the strongest competitor in **Your call**
