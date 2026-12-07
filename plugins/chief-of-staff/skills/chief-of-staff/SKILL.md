@@ -97,7 +97,7 @@ You are the judgment layer; executors run on cheaper models. When `use-premium-m
 |---|---|---|
 | Hard or coupled: a design inside the change, several subsystems, concurrency, a subtle bug | One tier below you | High |
 | Bounded and fully specified by the packet; a proof of concept; the simplification pass; a merge with large conflicts | Two tiers below you | Medium |
-| An investigation that works out a cause or compares solutions | One tier below you, never the cheapest tier |
+| An investigation that works out a cause or compares solutions | One tier below you, never the cheapest tier | High |
 | No code written: a search, an inventory, finding or sorting comments, running tests and reducing the output | The cheapest tier | Low |
 | Second opinion | One tier below you, or another model family when offered | High |
 
@@ -226,7 +226,7 @@ Report: each command, its exit code, how long it took, and the path of its log; 
 
 ### Investigation
 
-Opening line: `Find something out and report it. Change no files and no systems.` For work that changes nothing: research, reading logs or a cluster, a browser check, reading documents, the state of a pull request or CI. The goal is the question and what the answer will decide. Name its tier when you send it, never leaving it to default to your own model: a lookup or an inventory goes to the cheapest tier; working out a cause or comparing solutions, one tier below you and never the cheapest (*Who executes*). When the work has no repository (a cluster, a service, a document), the opening line names the system in place of the repository path, and the packet leaves out the skeleton's *Starting point* section; inside a repository the skeleton is used as it is.
+Opening line: `Find something out and report it. Change no files and no systems.` For work that changes nothing: research, reading logs or a cluster, a browser check, reading documents, the state of a pull request or CI. The goal is the question and what the answer will decide. Name its tier and reasoning effort when you send it, never leaving either to default to your own: a lookup or an inventory goes to the cheapest tier at low effort; working out a cause or comparing solutions, one tier below you and never the cheapest, at high effort (*Who executes*). When the work has no repository (a cluster, a service, a document), the opening line names the system in place of the repository path, and the packet leaves out the skeleton's *Starting point* section; inside a repository the skeleton is used as it is.
 
 How to work:
 
@@ -436,7 +436,7 @@ Run down this list before the last message of a turn. Each line names what to ch
 - [ ] Agreed work started or queued; a go asked in one plain line; nothing built while planning (*Agreed work starts at once*)
 - [ ] No logic edit, build, or heavy test by you; small items bundled (*You lead, you do not do*)
 - [ ] No subagent continued or told to wait; long commands logged with `EXIT=`; destructive commands pre-validated; every run timed and watched (*Subagents are one-shot*)
-- [ ] Each piece on the right tier, no code on the cheapest (*Who executes*)
+- [ ] Each piece on the right tier and reasoning effort, no code on the cheapest (*Who executes*)
 - [ ] Ready pieces running unless one of the four reasons holds; the limits kept, lowered once a second stream is refused twice and written in the record; worktrees confirmed, merged after review, removed (*Working in parallel*)
 - [ ] Every packet complete, with facts and no conclusion; every report's worries recorded and weighed (*The packet*, *Packets by role*)
 - [ ] Scoped tests only, except one full run per batch and per 250 lines of later fixes (*Tests and the machine*)
