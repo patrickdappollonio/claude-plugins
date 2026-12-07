@@ -87,7 +87,7 @@ The first domain is **always on**. Add one or two more from the table, each with
 
 ### 4. Dispatch one reviewer
 
-One subagent. **Claude Code:** `Agent` tool, `subagent_type: "general-purpose"`, **`model: "sonnet"`** — it has `WebSearch` and `WebFetch` for outside claims. Elsewhere, the harness's cheaper model tier, with web access when the harness offers it.
+One subagent. **Claude Code:** `Agent` tool, `subagent_type: "general-purpose"`, **`model: "sonnet"`, `effort: "high"`** — it has `WebSearch` and `WebFetch` for outside claims. Elsewhere, the harness's cheaper model tier at high reasoning effort, with web access when the harness offers it; where the harness or model has no effort setting, say so.
 
 The prompt contains, and only contains, in this order:
 
@@ -208,7 +208,7 @@ Re-read `question-format.md`. **A checked fix is not permission to apply it.** W
 
 ## Sanity check — one claim, no report
 
-For the mid-task check described above. One subagent, `model: "sonnet"` (elsewhere, the cheaper tier), with this prompt and nothing else:
+For the mid-task check described above. One subagent, `model: "sonnet"`, `effort: "high"` (elsewhere, the cheaper tier at high reasoning effort), with this prompt and nothing else:
 
 > **The claim:** <the understanding you are about to rely on, stated as a plain claim — not why you believe it>
 >
@@ -241,7 +241,7 @@ Then use the verdict. *False* or *can't tell* → stop building on the claim and
 - [ ] Size checked; over the fast line → one line recommending quick, then run anyway if the user chose fast
 - [ ] Brief assembled, or its absence stated
 - [ ] Two or three domains, the ask-and-claims domain first, each with its trigger
-- [ ] One reviewer, `sonnet`, prompt holding only the six parts, single-task line last
+- [ ] One reviewer, `sonnet` at `effort: "high"`, prompt holding only the six parts, single-task line last
 - [ ] Receipts checked; no fix edited
 - [ ] Report in the four parts, each finding with its severity and its plain *how likely*; the close says one reviewer checked its own work
 - [ ] `Last adversarial review:` line said, and written to the scratchpad when there is one

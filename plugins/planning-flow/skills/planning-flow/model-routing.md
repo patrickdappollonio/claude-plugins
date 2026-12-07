@@ -24,6 +24,7 @@ Model names change over time. The rule is about relative cost inside whichever p
 | Exploration subagents (one bounded question each, in parallel) | cheap | low | the question is narrow, and the answer comes back with evidence |
 | Zero-context reviewer | most capable available | high | judgment with no context is the whole point |
 | Second opinion on your own decisions (step 11) | a different model family when offered, else cheap | high | fresh eyes from another model catch what the author's model shares; one subagent per batch |
+| Cold implementer (step 5) | a different model family when offered, else cheap | high | it must not share the author's assumptions about what is obvious |
 | Checks and spikes (`verification.md`) | cheap | low; medium for a spike that writes code | one measurable question each, with the exact commands and targets allowed |
 | On-the-spot review panel and its verifier | cheap | high | narrow charters; fresh context is the value |
 | Installed `adversarial-review` skills | as the skill decides | as the skill decides, else high | run them as written |

@@ -1,7 +1,7 @@
 {
   "name": "adversarial-review",
   "description": "Hostile, bias-free review using independent reviewers, false-positive verification, and validated fixes.",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

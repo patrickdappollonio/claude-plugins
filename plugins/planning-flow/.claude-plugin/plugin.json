@@ -1,7 +1,7 @@
 {
   "name": "planning-flow",
   "description": "Build one clean coding plan: map the codebase, explore in parallel, review the draft against the ask, batch the questions, write tickets and resolve spikes, log every decision, then hand off to implementation.",
-  "version": "1.23.0",
+  "version": "1.23.1",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

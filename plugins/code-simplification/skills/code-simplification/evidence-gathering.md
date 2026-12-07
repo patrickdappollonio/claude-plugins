@@ -6,14 +6,16 @@ A simplification pass has two kinds of work with very different token costs: **f
 
 **Route by task, not by habit:**
 
-| Task | Tier | Anthropic harness | OpenAI harness |
-|---|---|---|---|
-| Pattern finding: complexity counts, same-shape candidates, call sites, narrating-comment grep | Cheap | Haiku, Sonnet | Luna |
-| Bounded reading: summarize one function's branches, list its callers with context | Mid | Sonnet | Terra (low) |
-| Comprehension and judgment: is this pair equivalent, does this split preserve behavior, what is this fence for | Premium | Opus, Fable | Sol (any reasoning level), Terra (medium–max) |
-| Making and verifying the change | Premium — the model running this skill | | |
+| Task | Tier | Reasoning effort | Anthropic harness | OpenAI harness |
+|---|---|---|---|---|
+| Pattern finding: complexity counts, same-shape candidates, call sites, narrating-comment grep | Cheap | low | Haiku, Sonnet | Luna |
+| Bounded reading: summarize one function's branches, list its callers with context | Mid | low | Sonnet | Terra |
+| Comprehension and judgment: is this pair equivalent, does this split preserve behavior, what is this fence for | Premium | high | Opus, Fable | Sol, Terra |
+| Making and verifying the change | Premium — the model running this skill | the session's own | | |
 
 The split is by relative cost within whatever provider you are running, not by brand; when these names are stale, apply the same rule — the most expensive model takes the judgment seat, the cheaper tiers take the bounded heavy lifting. Cheap models find, premium models decide.
+
+**Set the reasoning effort on every subagent and name it beside the model.** Low, medium, and high map to whatever the harness calls its levels; a level above high is only for a piece that already failed at high. A wrong result is retried one effort level up before a tier up, or a tier up at once when no higher effort exists. Where the harness or the model has no effort setting, say so.
 
 **Keep with the premium model:** deciding which functions are worth splitting or merging, judging whether two functions are equivalent, reading conflicting finder reports and deciding what matters, making the change, running the pinning tests, and writing the user-facing summary.
 
