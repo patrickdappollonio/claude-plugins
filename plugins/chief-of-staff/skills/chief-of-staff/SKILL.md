@@ -91,17 +91,17 @@ Why: a subagent's prompt cache expires within minutes of going idle, so a later 
 
 ## Who executes
 
-You are the judgment layer; executors run on cheaper models. When `use-premium-models-efficiently` is installed, follow it. Otherwise rank the models you can dispatch by price (Anthropic: Fable, Opus, Sonnet, Haiku; OpenAI: GPT-5.6 Sol, Terra, Luna; names go stale, the ranking is what counts) and count tiers down from your own:
+You are the judgment layer; executors run on cheaper models. When `use-premium-models-efficiently` is installed, follow it. Otherwise rank the models you can dispatch by price (Anthropic: Fable, Opus, Sonnet, Haiku; OpenAI: GPT Sol, Terra, Luna; names go stale, the ranking is what counts) and count tiers down from your own. Pick the reasoning effort by how much the piece must work out for itself, not by how important it is, and set it on every subagent you start: with nothing set, some harnesses pass your own effort down and others fall back to the model's default, so unset is never the cheap choice by accident. Where effort lives only in predefined agent definitions, pick the one that fits or tell the user none does; where the harness or the model has no setting, say so when you dispatch, and tell the user once:
 
-| The piece | Executor |
-|---|---|
-| Hard or coupled: a design inside the change, several subsystems, concurrency, a subtle bug | One tier below you |
-| Bounded and fully specified by the packet; a proof of concept; the simplification pass; a merge with large conflicts | Two tiers below you |
-| An investigation that works out a cause or compares solutions | One tier below you, never the cheapest tier |
-| No code written: a search, an inventory, finding or sorting comments, running tests and reducing the output | The cheapest tier |
-| Second opinion | One tier below you, or another model family when offered |
+| The piece | Executor | Effort |
+|---|---|---|
+| Hard or coupled: a design inside the change, several subsystems, concurrency, a subtle bug | One tier below you | High |
+| Bounded and fully specified by the packet; a proof of concept; the simplification pass; a merge with large conflicts | Two tiers below you | Medium |
+| An investigation that works out a cause or compares solutions | One tier below you, never the cheapest tier | High |
+| No code written: a search, an inventory, finding or sorting comments, running tests and reducing the output | The cheapest tier | Low |
+| Second opinion | One tier below you, or another model family when offered | High |
 
-Code is never written on the cheapest tier. Splitting, review, decisions, and the report never go down a tier: a cheaper executor makes more mistakes, and your review is what makes that acceptable. An executor that came back wrong twice on the same piece goes up a tier, with both reports in the packet.
+Code is never written on the cheapest tier. Splitting, review, decisions, and the report never go down a tier: a cheaper executor makes more mistakes, and your review is what makes that acceptable. A piece that comes back wrong goes to a new executor one reasoning effort level up, with the earlier reports in the packet, and up a tier only when the higher effort also fails, or at once when the model accepts no effort setting or the piece already ran at the top level. Low, medium, and high map to whatever the harness calls its levels; a level above high is only for a piece that already failed at high, and a vendor's documented starting effort for a model wins over the table. Your own effort is advice only: you cannot change it, so tell the user once, when the work is first split or the first subagent goes out, in one line what effort suits this session and why.
 
 ## Working in parallel
 
@@ -120,11 +120,11 @@ Code is never written on the cheapest tier. Splitting, review, decisions, and th
 - **You merge, and only after review.** A piece enters the session branch once *Review* steps 1 to 5 have run on it in its worktree. Merge one piece at a time (or fetch from a separate harness clone before teardown), then remove its worktree or release its harness checkout and delete its merged branch. The full run at the end of the batch covers how the pieces work together.
 - **A small conflict is yours.** When you can read every conflicted hunk and settle it by keeping lines one side or the other already wrote, resolve it and commit the merge. This is the one edit to logic you make yourself.
 - **A large conflict goes to a merge subagent** (*Packets by role*), two tiers below you and never the cheapest: a wrong merge costs the whole round again. It merges the session branch into the piece's branch, inside the piece's worktree, and decides only what is kept and what is removed. Nothing else is merged until it reports.
-- **A subagent's merge is checked before it lands.** Read every hunk it resolved against both sides, confirm nothing either piece needed was dropped and nothing new was written unreported, and see the scoped tests of both sides pass. Only then bring the session branch up to the merged branch. A wrong merge is undone and sent to a new merge subagent one tier up.
+- **A subagent's merge is checked before it lands.** Read every hunk it resolved against both sides, confirm nothing either piece needed was dropped and nothing new was written unreported, and see the scoped tests of both sides pass. Only then bring the session branch up to the merged branch. A wrong merge is undone and sent to a new merge subagent one effort level up, and one tier up only when that also fails.
 
 ## The packet
 
-A subagent starts with nothing but its packet. Write it for a reader who has never seen this repository or this conversation. A `<slot>` you cannot fill is something you have not understood yet: read the source before you send. Every packet but the reviewer's (*Second opinion*) is this skeleton, its *Starting point* included, with the role's lines from *Packets by role*. The *Anything else* part and the closing paragraph go in every packet, word for word. Name the model tier when you dispatch.
+A subagent starts with nothing but its packet. Write it for a reader who has never seen this repository or this conversation. A `<slot>` you cannot fill is something you have not understood yet: read the source before you send. Every packet but the reviewer's (*Second opinion*) is this skeleton, its *Starting point* included, with the role's lines from *Packets by role*. The *Anything else* part and the closing paragraph go in every packet, word for word. Name the model tier and the reasoning effort when you dispatch.
 
 ```text
 <The role's opening line.> The repository is <path>, on <branch or worktree>.
@@ -226,7 +226,7 @@ Report: each command, its exit code, how long it took, and the path of its log; 
 
 ### Investigation
 
-Opening line: `Find something out and report it. Change no files and no systems.` For work that changes nothing: research, reading logs or a cluster, a browser check, reading documents, the state of a pull request or CI. The goal is the question and what the answer will decide. Name its tier when you send it, never leaving it to default to your own model: a lookup or an inventory goes to the cheapest tier; working out a cause or comparing solutions, one tier below you and never the cheapest (*Who executes*). When the work has no repository (a cluster, a service, a document), the opening line names the system in place of the repository path, and the packet leaves out the skeleton's *Starting point* section; inside a repository the skeleton is used as it is.
+Opening line: `Find something out and report it. Change no files and no systems.` For work that changes nothing: research, reading logs or a cluster, a browser check, reading documents, the state of a pull request or CI. The goal is the question and what the answer will decide. Name its tier and reasoning effort when you send it, never leaving either to default to your own: a lookup or an inventory goes to the cheapest tier at low effort; working out a cause or comparing solutions, one tier below you and never the cheapest, at high effort (*Who executes*). When the work has no repository (a cluster, a service, a document), the opening line names the system in place of the repository path, and the packet leaves out the skeleton's *Starting point* section; inside a repository the skeleton is used as it is.
 
 How to work:
 
@@ -436,7 +436,7 @@ Run down this list before the last message of a turn. Each line names what to ch
 - [ ] Agreed work started or queued; a go asked in one plain line; nothing built while planning (*Agreed work starts at once*)
 - [ ] No logic edit, build, or heavy test by you; small items bundled (*You lead, you do not do*)
 - [ ] No subagent continued or told to wait; long commands logged with `EXIT=`; destructive commands pre-validated; every run timed and watched (*Subagents are one-shot*)
-- [ ] Each piece on the right tier, no code on the cheapest (*Who executes*)
+- [ ] Each piece on the right tier and reasoning effort, no code on the cheapest (*Who executes*)
 - [ ] Ready pieces running unless one of the four reasons holds; the limits kept, lowered once a second stream is refused twice and written in the record; worktrees confirmed, merged after review, removed (*Working in parallel*)
 - [ ] Every packet complete, with facts and no conclusion; every report's worries recorded and weighed (*The packet*, *Packets by role*)
 - [ ] Scoped tests only, except one full run per batch and per 250 lines of later fixes (*Tests and the machine*)
