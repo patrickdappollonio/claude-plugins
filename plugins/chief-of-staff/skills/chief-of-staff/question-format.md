@@ -30,7 +30,7 @@ When every line the fix touches is new, the problem is one ordinary use hits, an
 ```markdown
 ### Question <N> of <M> — <the claim, as one plain sentence>
 
-**The situation.** <For code, where it comes from, as its own short sentence. Then what exists, what is unsettled, and why the code cannot settle it, in two or three sentences.>
+**The situation.** <For code, where it comes from, as its own short sentence, then "Waits on ..." when it applies, then the sentence that you chose it earlier without asking when you did. Then what exists, what is unsettled, and why the code cannot settle it, in two or three sentences.>
 
 **The flow.**
 
@@ -72,7 +72,7 @@ A decision takes three lines instead whenever every one of these holds; read the
 ```markdown
 ### Question <N> of <M> — <the claim, as one plain sentence>
 
-<The context line, two sentences at most: what the thing is and where a person meets it, and why it is asked now, including whether it is new on this branch or was already there.>
+<The context line, two sentences at most: what the thing is and where a person meets it, and why it is asked now, including, for a question about code or behaviour, whether it is new on this branch or was already there; a question about a changed goal or a preference says why it is asked now and leaves that out.>
 
 **The trade-off.** <What the way you recommend gains and what it costs, in one sentence.>
 
@@ -86,8 +86,8 @@ A question about an unlikely problem still says, in its context line, what trigg
 
 ## Where it goes
 
-- **One question asked whole per message**, at the end of the last message, under *Pending for you*, and with it open the message is mostly the question: what comes above it is one or two lines.
-- **Every appearance of a question can be answered by someone who has read nothing else in the conversation.** An open question is in every last message until the user answers it, whole or as a name. Whole is the context line (two sentences at most: what the thing is and where a person meets it, and why it is asked now, including whether it is new on this branch or was already there) with the options. A name is one line with no options ("Still with you: what a new contract copies"). The option block never appears alone.
+- **One question asked in full per message** (the full form or the short form), at the end of the last message above the goal line when there is one, under *Pending for you*. With it open the message is mostly the question: **Done** and **Next** shrink to one line each, while each decision made this turn (one line with its reversal), anything unverified or failing, and the question never shrink away.
+- **Every appearance of a question can be answered by someone who has read nothing else in the conversation.** An open question is in every last message until the user answers it, whole or as a name. Whole is the context line (two sentences at most: what the thing is and where a person meets it, and why it is asked now, including, for a question about code or behaviour, whether it is new on this branch or was already there) with the options. A name is one line with no options ("Still with you: what a new contract copies"). The option block never appears alone.
 - **An open question blocks only the work that depends on it.**
 - Asking whether to continue, or whether to start building, is not a question in this format. It is one plain line, with no number, no recap, and no options.
 
