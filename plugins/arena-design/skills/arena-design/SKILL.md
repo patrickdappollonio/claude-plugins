@@ -47,7 +47,7 @@ Show the user the problem, the constraints, the rubric, the number of candidates
 
 Re-read the candidate prompt in `prompts.md`. Dispatch one subagent per candidate, all at once, in the background where the harness allows.
 
-- **At most 7 run at once.** More candidates than that run in a later wave, and only when the user asked for more than 7. The user can set a lower limit; follow it. A limit below the candidate count, the user's or one another skill passed, never cuts the count: the candidates run in waves of at most that many, and these waves need no ask.
+- **At most 7 run at once.** More candidates than that run in a later wave, and only when the user asked for more than 7. The user can set a lower limit; follow it. A limit below the candidate count, the user's or one another skill passed, never cuts the count: the candidates run in waves of at most that many, and these waves need no ask. The provider may allow fewer at once than that. A subagent that fails at once beside a running one, or with a provider error before any work (a refused or dropped connection, a rate or concurrency limit, an "overloaded" or "already in progress" error, an empty or aborted response), first means less parallelism is needed, not a failed task: do not retry it beside the running ones, send it up a tier, or report it as failed. Wait until the running subagents report, then start it again alone as a new subagent with the same prompt; the next time two or more are ready, start them side by side once more. If a subagent is refused again the same way, the level is how many were running when it was refused (one, when beside a single running subagent): run waves of that size for the rest of the run, keep it in your notes, and tell the user once in one line ("This provider allows <n> subagents at a time here, so the rest run <n> at a time."); this is not a cut to the candidate count. A refusal that does not repeat changes nothing and is not mentioned. If it fails alone too, it is a real failure. A subagent that fails after real work, or for a cause in the task itself (a bad prompt, a missing file, a lock held, a failing test), is an ordinary failure, not this case.
 - **Each candidate gets the problem, the hard constraints, the relevant files, and its angle.** It never sees the rubric, so it solves the problem instead of writing to the score. It never sees another candidate's work.
 - **Each candidate reads the code and writes a proposal.** It changes no file, creates no worktree, and writes no production code. A short sketch of an interface or a data shape inside the proposal is fine.
 - **Mixing model families is a bonus.** When the harness offers more than one model family, spread the candidates across them; when it offers one, use one. Variety comes first from the angles.
@@ -154,7 +154,7 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 ## Red flags — stop and correct
 
 - A subagent dispatched before the user saw the frame and said go, unless they had said in advance to skip the check; a go inferred from hurry, silence, or an earlier run; a run started on a go given in advance without the full frame shown in the same message.
-- More than 3 candidates without the user asking, more than 7 at once, or a second wave the user did not ask for.
+- More than 3 candidates without the user asking, more than 7 at once, or a second wave the user did not ask for (a wave the provider's settled level forces is not one).
 - A candidate given the rubric, another candidate's proposal, or a worktree; a candidate that wrote code or changed a file.
 - The judge shown an angle, a model name, or which subagent wrote which proposal.
 - Your own scores written after reading the judge's, or not written at all.
@@ -165,6 +165,7 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - A rubric criterion that measures a need the problem and the hard constraints do not state.
 - A run that ended with no design and no **No design chosen** at the start of its last message.
 - When another skill handed you the problem: the frame skipped because the user said yes to an arena, more agents at once than the limit it passed, candidates cut to fit that limit, or a proof that went past the limits it passed.
+- A subagent that failed at once beside a running one, or with a provider error before any work, retried beside it, sent up a tier, or reported as failed instead of run again alone once the others reported
 - A subagent resumed or messaged after it reported, or told to wait; an in-flight subagent left unchecked with no start time or check-in armed.
 - `prompts.md` not read this session; `model-routing.md` opened when `use-premium-models-efficiently` is installed.
 

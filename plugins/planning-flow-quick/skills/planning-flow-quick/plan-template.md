@@ -119,6 +119,8 @@ Walk the plan once, part by part. Stop at the first rung that holds:
 
 Every rung climbed past is a decisions entry (rung 5 is a question). Never cut validation at a trust boundary, data-loss handling, security, or accessibility.
 
+A part that guards against a failure is weighed first by how real the failure is (`SKILL.md` step 3). An example to think with, not a template: a check reports that the endpoints behind a staff-only page have no time limit and can hang. Each waits on one key read from the cache, so a hang needs the cache to stall past 30 seconds on one read, and only signed-in staff can reach it: very unlikely. Sorting the endpoints into groups with their own limits is several behaviors to build and test against something that almost never happens. The plan sets one 30-second limit; on the rare day it is hit, the request fails with a "try again" answer. The question recommends that, names the grouped design as the other way with its cost, and a one-word yes accepts it. Had the read already failed with an error the caller could retry, the plan would leave it as it is. If the same stall could return another customer's data or drop a write reported as saved, the plan carries the real fix and the question still asks, saying how rare it is.
+
 ## The timeless-prose rule
 
 Delete on every revision: "revisited", "updated", "revised", "corrected", "previously", "as discussed", "after the check", "Edit:", "Update:", struck text, a paragraph kept "for context", and a resolved spike left as a ticket. Read the changed section as someone opening the plan for the first time; delete any word that only makes sense to someone who saw an earlier draft.

@@ -2,7 +2,7 @@
 
 A simplification pass has two kinds of work with very different token costs: **finding** (which functions exceed the complexity threshold, which pairs share a shape, which comments narrate, who calls what) and **comprehending** (why the code is this way, whether a split preserves behavior, whether two functions are really equivalent). Spend accordingly.
 
-**Ask the user how much parallelism they want before fanning out.** One question, once: how many subagents may run at a time, and which model tiers are available. Parallel agents cost tokens the user is paying for and CPU on a machine they may be using; do not pick a number for them.
+**Ask the user how much parallelism they want before fanning out.** One question, once: how many subagents may run at a time, and which model tiers are available. Parallel agents cost tokens the user is paying for and CPU on a machine they may be using; do not pick a number for them. The provider may allow fewer at once than they gave: a finder that fails at once beside a running one, or with a provider error before any work (a refused or dropped connection, a rate or concurrency limit, an "overloaded" or "already in progress" error), is first too much parallelism, not a failed task. Wait until the running finders report, then start it again alone as a new finder with the same prompt, and the next time two or more are ready, start them side by side once more; if one is refused again the same way, hold the level that many were running at for the rest of the session and tell the user once in one line. A refusal that does not repeat changes nothing; a finder that fails after real work, or for a cause in the task itself, is an ordinary failure.
 
 **Route by task, not by habit:**
 
