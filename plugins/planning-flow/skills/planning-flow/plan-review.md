@@ -4,7 +4,7 @@ Four procedures. The first two always run, together. The third is offered. The f
 
 ## 1. The zero-context reviewer (always, one subagent)
 
-One reviewer, on the most capable tier your harness offers (see `model-routing.md`), dispatched after the first draft. It receives **exactly these things** and nothing else:
+One reviewer, on the most capable tier your harness offers at high reasoning effort (see `model-routing.md`), dispatched after the first draft. It receives **exactly these things** and nothing else:
 
 1. The plan's *The ask* section, as written: the task sentence and the user's quoted words, marked as the ask. Never the message that asked for a plan; if that is all the section holds, fix the section first (`SKILL.md` step 1).
 2. The plan file.

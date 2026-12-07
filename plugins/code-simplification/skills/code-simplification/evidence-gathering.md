@@ -15,7 +15,7 @@ A simplification pass has two kinds of work with very different token costs: **f
 
 The split is by relative cost within whatever provider you are running, not by brand; when these names are stale, apply the same rule — the most expensive model takes the judgment seat, the cheaper tiers take the bounded heavy lifting. Cheap models find, premium models decide.
 
-**Set the reasoning effort on every subagent and name it beside the model.** Low, medium, and high map to whatever levels the harness calls them; a level above high is only for a piece that already failed at high. A wrong result is retried one effort level up before a tier up, or a tier up at once when no higher effort exists. Where the harness or the model has no effort setting, say so.
+**Set the reasoning effort on every subagent and name it beside the model.** Low, medium, and high map to whatever the harness calls its levels; a level above high is only for a piece that already failed at high. A wrong result is retried one effort level up before a tier up, or a tier up at once when no higher effort exists. Where the harness or the model has no effort setting, say so.
 
 **Keep with the premium model:** deciding which functions are worth splitting or merging, judging whether two functions are equivalent, reading conflicting finder reports and deciding what matters, making the change, running the pinning tests, and writing the user-facing summary.
 
