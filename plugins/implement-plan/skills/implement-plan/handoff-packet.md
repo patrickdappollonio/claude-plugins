@@ -6,7 +6,7 @@ The prompt every executor receives. Executors have **no chat context**: nothing 
 
 ## What goes in, in this order
 
-1. **Repo path and branch.** The worktree path and the slice branch ("Work only inside this directory"), or, when the harness provisions the executor's own working copy at dispatch time, the starting commit to verify (`git log -1 --oneline`), the slice branch to work on, and an instruction to report its checkout path and branch back.
+1. **Repo path and branch.** The worktree path and the slice branch ("Work only inside this directory"), or, when the harness provisions the executor's own working copy at dispatch time, the starting commit to verify (`git log -1 --oneline`), the slice branch to work on, and an instruction to report its checkout path and branch back. Then the scratch folder you made for this executor (rule 8 in `SKILL.md`), by its full path: you create it before the dispatch and remove it when the executor reports, fails, or is stopped.
 2. **The plan section, verbatim.** Copy the slice's part of the plan word for word — never paraphrase, a paraphrase is where requirements drift. Include the plan's non-goals and any item marked *undecided by the user*, with the instruction: **do not decide undecided items; leave them out and report them.**
 3. **Scope.** Files and surfaces in scope; files explicitly out of scope (other slices' files, shared config the orchestrator owns).
 4. **Announced deviations** already agreed with the user, if any.
@@ -158,6 +158,7 @@ Stopping ends the run: commit what is done on the slice branch, return the evide
 ```
 You are implementing one slice of an agreed plan in <worktree path | the working copy assigned to you>, branch <slice-branch> (starting from <starting-commit>; confirm `git log -1 --oneline` matches before editing).
 Work only inside that directory. Do not push. Do not touch other branches.
+Your scratch folder is <full path of the folder made for this executor>. Everything you write outside the directory above goes there and nowhere else: logs, probes, copies of the code, and the build output and package caches that come with them. Do not remove it; the orchestrator does when you report. Stop every process you started before you report.
 This is a single run: when you finish or hit a stop condition, return your report and end. Nobody will reply to you.
 Run finite commands non-interactively (watch mode off, stdin closed); start long-lived services detached and check readiness with a bounded check instead of waiting for them to exit, and never kill an existing service you did not start. Before any destructive command (`kill`, `rm`, `git reset --hard`, `git clean`, etc.), inspect the exact target in a separate read-only check first and execute only with verified literal PIDs or paths — never inline `$(...)`, unverified `$VAR` interpolation, `pkill -f`, or `killall`. If a finite command may run longer than three minutes, run it in the background with its PID recorded and its output and exit code going to a log, and check it every three minutes at most — keep waiting while it is alive and making real progress, and stop only the verified literal PID(s) and report if it stalls, waits for input, loops, or dies without finishing.
 

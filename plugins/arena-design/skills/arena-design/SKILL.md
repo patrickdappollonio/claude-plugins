@@ -86,12 +86,12 @@ Re-read the judge prompt in `prompts.md`. Before the judge sees anything, **anon
 
 ### 5. Prove — a fresh subagent tries to break it
 
-Re-read the prover prompt in `prompts.md`. Dispatch one fresh subagent with the chosen design (graft included), the problem, the hard constraints, the rubric, a scratch directory path you choose, the code state to test against, and any limits on the proof named in the frame. Never give it your reasons for picking the design or your view that it works.
+Re-read the prover prompt in `prompts.md`. Dispatch one fresh subagent with the chosen design (graft included), the problem, the hard constraints, the rubric, the path of a scratch directory you made, the code state to test against, and any limits on the proof named in the frame. Never give it your reasons for picking the design or your view that it works.
 
-- **You choose the scratch directory.** Pick a path under the system temp directory that does not exist yet, write it into the prompt, and keep it: it is how you check on the prover while it runs.
+- **You make the scratch directory, and you remove it.** Create a new empty directory for this prover alone, in the scratch area your harness gives you or under the system temp directory, never inside the work tree. Write its full path into the prompt and keep it: it is how you check on the prover while it runs. When the prover reports, fails, or is stopped, read what you need from the directory, check its path with `realpath` and `ls`, and remove it by its literal path, before the next proof or the report. The prover never removes it: one that fails or is stopped would leave the copy of the code, its build output, and its package caches on disk. Each new proof gets a new directory. Remove only what this run created, never the user's own package or build caches.
 - **You name the code state.** A design that touches uncommitted work is tested against the working tree with those changes copied in. A clone holds committed files only, so use one only when the design is about committed code. The prover reports the commit (`git rev-parse HEAD`) and what `git status --short` showed, and the report says which state each proven result ran against.
 
-- **Where the design can be tried, it runs a small proof of concept** against the real code in a scratch directory outside the work tree: a fresh directory under the system temp directory or the harness's scratch area. It copies what it needs there (the files from the code state you named, or a local clone when that state is committed), installs nothing outside that directory, and never writes inside the work tree.
+- **Where the design can be tried, it runs a small proof of concept** against the real code in the scratch directory you made. It copies what it needs there (the files from the code state you named, or a local clone when that state is committed), installs nothing outside that directory, and never writes inside the work tree.
 - **Where it cannot be tried, it argues** against each hard constraint and each rubric criterion in turn, and looks for the input, the load, or the caller that would break the design.
 - **It labels every result** as proven by running (with the command and what it printed), argued (with the reasoning), or broken (with the evidence).
 
@@ -159,7 +159,7 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - The judge shown an angle, a model name, or which subagent wrote which proposal.
 - Your own scores written after reading the judge's, or not written at all.
 - A base picked that breaks a hard constraint, or the least-broken proposal picked when all of them break one; a graft that rebuilds the base.
-- A proof that wrote inside the work tree, or a scratch directory removed without checking its path first.
+- A proof that wrote inside the work tree, a scratch directory removed without checking its path first, one still on disk after its prover reported or was stopped, or one left to the prover to create or remove.
 - A third proof round instead of a report; a proof skipped without the user's word; a report that mixes proven and argued, calls anything formally verified, or presents a change made after the last proof as proven or argued; a proof run against committed files for a design about uncommitted work, with no note of it.
 - Production code written, or building started, after the report; a report part renamed, merged, or left out, so a calling skill cannot find it by name.
 - A rubric criterion that measures a need the problem and the hard constraints do not state.
@@ -179,6 +179,6 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - [ ] Proposals anonymised and shuffled before the judge saw them
 - [ ] Your own scores written before reading the judge's; differences of 2 or more resolved and noted
 - [ ] Base picked by score and the tie-break order; best ideas grafted; fallbacks ranked with when to switch
-- [ ] Fresh prover dispatched without your reasons, with a scratch path and a code state; proof run outside the work tree where possible; or the user waived the proof and the report says so
+- [ ] Fresh prover dispatched without your reasons, with a scratch directory you made and a code state; that directory removed once the prover reported or was stopped; proof run outside the work tree where possible; or the user waived the proof and the report says so
 - [ ] Report under the part names in step 6: **Chosen design**, **Why it won**, **Fallbacks** (each with `When to switch:`), **Proven and argued** with the code state, **What the run left out** (including any change after the last proof); nothing called formally verified; or, when no design was chosen, a last message that opens with **No design chosen**
 - [ ] Stopped after the report; no production code written

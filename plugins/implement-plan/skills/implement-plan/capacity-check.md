@@ -52,7 +52,7 @@ Claude Code and Codex both have `/goal`: it sets a session goal condition, and a
 or is waiting on a decision or an input only the user can provide; the
 conformance review passed item by item; the adversarial review ran and every
 confirmed finding is fixed and re-verified or parked as a user decision; the
-decisions log is appended to the plan; the worktree-deletion question was asked;
+decisions log is appended to the plan; the branch and worktree cleanup question was asked;
 and the resume block (where we are / done / pending / needed from you, with
 every command and the current question written out in full) was delivered.
 ```
@@ -68,7 +68,7 @@ Every stop ends the same way, so resuming costs the user a short reply in their 
 ```
 **Where we are:** phase <n> of 11 — <one line>. <k> of <m> slices merged (<p>%).
 **Done:** <slices merged, reviews run>.
-**Pending:** <worktrees alive, parked decisions>.
+**Pending:** <branches and unmerged worktrees alive, parked decisions>.
 **Needed from you:** <the one decision you are asking now, in full, in the
 `question-format.md` shape — heading, situation, flow, fix, what changes, cost, your call —
 word for word as it stands in the plan's decisions log; how many more wait

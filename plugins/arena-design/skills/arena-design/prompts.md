@@ -88,15 +88,15 @@ One fresh subagent per proof. Give it the chosen design and nothing about why it
 >
 > **Code state to test against:** <the commit, or the working tree including its uncommitted changes>
 >
-> **Scratch directory:** <the path you chose, under the system temp directory and not yet existing>
+> **Scratch directory:** <the full path of the directory you made for this prover>
 >
 > **Limits on the proof:** <what the proof may not do, as the frame named it (for example: no network, install nothing); leave this line out when the frame named none>. A check that needs more than these limits allow is argued instead, and listed under **Not checked** with what running it would need.
 >
-> **Where the design can be tried, try it.** Create the scratch directory above, never inside the repository, and keep your files and logs in it. Copy in what you need from the code state named above (the files, or a local clone only when that state is committed: a clone holds committed files only), and build the smallest proof of concept that tests the riskiest claim first. Install nothing outside that directory. Never write, commit, or change anything in the repository itself.
+> **Where the design can be tried, try it.** Work in the scratch directory above, which exists and is yours alone: keep your files, your logs, and the build output and package caches of anything you build in it and nowhere else. Copy in what you need from the code state named above (the files, or a local clone only when that state is committed: a clone holds committed files only), and build the smallest proof of concept that tests the riskiest claim first. Install nothing outside that directory. Never write, commit, or change anything in the repository itself.
 >
 > **Where it cannot be tried, argue against it**: go through each hard constraint and each rubric criterion in turn, and look for the input, the load, the failure, or the existing caller that breaks the design.
 >
-> Record the state you tested: the output of `git rev-parse HEAD` and `git status --short` in the repository, and whether uncommitted changes were copied in. When you are done, check the scratch directory's path with `realpath` and `ls`, then remove it, and report the path.
+> Record the state you tested: the output of `git rev-parse HEAD` and `git status --short` in the repository, and whether uncommitted changes were copied in. When you are done, stop every process you started. Do not remove the scratch directory: I remove it when you report.
 >
 > Return:
 >
@@ -107,6 +107,6 @@ One fresh subagent per proof. Give it the chosen design and nothing about why it
 >    - `broken` — what fails, the evidence (command output, or the lines of code), and the smallest change to the design that would fix it, or "the problem or a constraint is wrong" when no change to the design would.
 > 3. **Not checked**: anything you could not test or argue, and why.
 > 4. **The code state** you tested against, as recorded above.
-> 5. **The scratch directory** you used, and whether you removed it.
+> 5. **Any file in the scratch directory** I should keep before I remove it, or `none`.
 >
 > <the closing line>
