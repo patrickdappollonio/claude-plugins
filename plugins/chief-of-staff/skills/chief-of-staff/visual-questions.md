@@ -4,13 +4,15 @@ Some decisions are about something a person looks at. Words make the user imagin
 
 ## When a decision gets a page
 
-Make a page when the ways to go differ in **how something looks or is arranged**:
+Before a question is written, name what its ways to go differ in. Make a page when that is **something a person looks at, or how something is arranged**:
 
-- two or more screen layouts, or a before and after of something on screen
+- a screen or its layout, where a thing sits on a page, a chart or its type, a colour, a density, or a before and after of something on screen
 - a flow, a structure, or a path through the system that is clearer as a diagram
 - three or more options compared on several points, a table too wide for the chat
 
-Make no page when each way to go can be said in one line a person would recognise: a number, a wording, a yes or no, a default, a name. Most questions are of this kind and stay text-only.
+**How short the options are to say does not decide it.** "Bars or a line", "table or cards", and "sidebar or top bar" each fit one line, and each gets a page: the user knows the words and still has to picture the result.
+
+Make no page when the ways to go differ in nothing seen: a number, a rule, a wording, a yes or no, a default, a name.
 
 The same rule covers designs you show the user to choose between while planning.
 
@@ -36,7 +38,7 @@ Take the first one that exists and can draw the page. Check in this order, once 
 - **A title that names the decision**, and one line under it: `This page only shows the options. The question is in the chat.`
 - **Each option under its own heading**, with the same name the question uses for it, so "the pinned band" on the page is "the pinned band" in the chat.
 - **The drawing of each option:** a mock of the screen, a diagram, or a table. Give every option the same size and the same care, your recommendation included. A page that makes one option look better decides for the user.
-- **A mock of a screen is a sketch or it is faithful, and the page says which.** See *How close a mock is*.
+- **A mock of a screen is a wireframe or it is faithful, and the page says which.** See *How close a mock is*.
 - **Nothing to answer on the page.** No question, no form, no buttons to pick with, no "which do you prefer?". No recommendation either: that is in the chat, with its reason and its cost.
 - **Invented sample data only.** Never a real customer name, an email address, a key, a token, or a private path. Real data from the project is replaced with made-up data of the same shape.
 - **Plain words,** as in the question: no file or function name without what it is.
@@ -45,11 +47,11 @@ Take the first one that exists and can draw the page. Check in this order, once 
 
 A mock that is almost the real screen but not quite is the one that misleads: the user takes its spacing, its colours, its wording, and its steps as what they will get, and decides on details nobody chose. So a mock of a screen is one of two things, and never something between them.
 
-- **A sketch, which is the default.** It is plainly a drawing: grey boxes and lines, the system font, no logo, no brand colours, no real icons, no shadows or polish. Colour appears only where the options differ by it, such as the red bar the decision is about. It shows what is on the screen and where, and nothing else. Under each option's heading it carries the line `Sketch: shows what goes where, not the final look.`
-- **A faithful mock, only when it can be made from the real thing.** It is built from the product's own styles and markup, read from the repository, so what the user sees is what the screen will be, apart from the change being decided. Compare it with the real screen before the user sees it. Under each option's heading it carries the line `Built from the product's own styles.` When anything on it is a guess, it is not faithful: make a sketch.
-- **Choose once for the page.** Every option on a page is drawn the same way. Choose faithful only when the decision turns on the look itself, such as a colour, a density, or how it sits beside what is already there, and the real styles can be used. Otherwise sketch.
+- **A wireframe, which is the default.** It is plainly a drawing: grey boxes and lines, the system font, no logo, no brand colours, no real icons, no shadows or polish. Colour appears only where the options differ by it, such as the red bar the decision is about. It shows what is on the screen and where, and nothing else. Under each option's heading it carries the line `Wireframe: shows what goes where, not the final look.`
+- **A faithful mock, only when it can be made from the real thing.** It is built from the product's own styles and markup, read from the repository, so what the user sees is what the screen will be, apart from the change being decided. Compare it with the real screen before the user sees it. Under each option's heading it carries the line `Built from the product's own styles.` When anything on it is a guess, it is not faithful: draw a wireframe.
+- **Choose once for the page.** Every option on a page is drawn the same way. Choose faithful only when the decision turns on the look itself, such as a colour, a density, or how it sits beside what is already there, and the real styles can be used. Otherwise draw a wireframe.
 - **Never invent what the page cannot know.** A step, a screen, a label, or a state that is not decided or not in the product is left out or drawn as an empty box marked `not decided`. A flow shows only steps that exist or that the option adds.
-- **Say which it is in the chat too,** in the line that gives the address: "sketches of the two layouts" or "the two layouts, built from the product's own styles".
+- **Say which it is in the chat too,** in the line that gives the address: "wireframes of the two layouts" or "the two layouts, built from the product's own styles".
 
 ## Who builds it
 
@@ -60,8 +62,8 @@ Opening line: `I need one page that shows the options for a decision.`
 How to work:
 
 - Write the page to `<full path in the scratchpad>`, as `<one self-contained HTML file, with all styles and scripts inline and nothing loaded from the network | one markdown file for the visual-docs renderer>`. Change nothing in the repository.
-- The page shows these options, each under its own heading, with these exact names: `<names>`. Each one is drawn as `<sketch of a screen | faithful mock of a screen | diagram | table>`, at the same size and with the same care.
-- `<For a sketch: grey boxes and lines, the system font, no logo, brand colours, icons, or polish; colour only for <what the options differ by>. Under each heading, the line "Sketch: shows what goes where, not the final look.">`
+- The page shows these options, each under its own heading, with these exact names: `<names>`. Each one is drawn as `<wireframe of a screen | faithful mock of a screen | diagram | table>`, at the same size and with the same care.
+- `<For a wireframe: grey boxes and lines, the system font, no logo, brand colours, icons, or polish; colour only for <what the options differ by>. Under each heading, the line "Wireframe: shows what goes where, not the final look.">`
 - `<For a faithful mock: use the product's own styles and markup from <paths>, copied into the file. Change only <what the option changes>. Report anything you had to guess. Under each heading, the line "Built from the product's own styles.">`
 - Draw only what this packet names. A step, a screen, or a label it does not name is left out or drawn as an empty box marked "not decided".
 - The page asks nothing and recommends nothing: no question, no form, no buttons to choose with.
@@ -73,7 +75,7 @@ Report: the full path of the file, what each option's drawing shows, and anythin
 
 **You write the page yourself in one case:** a visual-docs page of diagrams or tables that is about 40 lines or fewer. It is a message, not code, and a subagent would cost more than the page.
 
-**Read the page before the user sees it.** Open the file. Check the names against the question, check that no option is favoured, and check that nothing on it asks for an answer or holds real data. For a screen, check it is clearly a sketch or matches the real screen, with its line saying which, and that nothing on it was invented. A faithful mock whose builder reported a guess is redrawn as a sketch.
+**Read the page before the user sees it.** Open the file. Check the names against the question, check that no option is favoured, and check that nothing on it asks for an answer or holds real data. For a screen, check it is clearly a wireframe or matches the real screen, with its line saying which, and that nothing on it was invented. A faithful mock whose builder reported a guess is redrawn as a wireframe.
 
 ## Renderer 1: the harness's artifact
 
@@ -128,7 +130,7 @@ A page served from this machine is reachable from this machine only. **Open it w
 The question is written exactly as it would be with no page: the full form or the short form, every part, under *Pending for you*. Add one line straight above the question's heading:
 
 ```markdown
-Sketches of the two layouts are here: <address> (private to you). The question is below; answer it here in the chat.
+Wireframes of the two layouts are here: <address> (private to you). The question is below; answer it here in the chat.
 ```
 
 - **The question never points at the page for its content.** A user who does not open the page can still decide from the text. "See the page for the options" is a question that was not asked.
