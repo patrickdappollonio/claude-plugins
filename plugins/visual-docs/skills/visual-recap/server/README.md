@@ -75,7 +75,7 @@ Try the kitchen-sink example: `visual-docs-server examples/`.
 | `GET /agent/comments.md[?path=<rel>]` | Open comments as a readable markdown digest |
 | `GET /files/<rel>` | Images referenced by documents (content-verified by magic bytes) |
 
-These endpoints exist for the browser client and direct use. **Agents should use the `--comments` / `--status` commands above instead** — they return formatted text, so there's no JSON to parse. Comments live in `<dir>/.visual-docs/comments.json` (lifecycle `new → acknowledged → resolved`; the legacy `"resolved": true` boolean is still honoured).
+These endpoints exist for the browser client and direct use. **Agents should use the `--comments` / `--status` commands above instead** — they return formatted text, so there's no JSON to parse. Comments live in `<dir>/.visual-docs/comments.json` (lifecycle `new → acknowledged → resolved`; the legacy `"resolved": true` boolean is still honored).
 
 ## Trash (recoverable delete)
 

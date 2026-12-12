@@ -1,6 +1,6 @@
 {
   "name": "arena-design",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "For a problem with several plausible solutions: a few subagents each propose a design from a different angle, a fresh judge scores them blind against a rubric you approve, the main agent picks a base and folds in the best ideas from the rest, and another fresh subagent tries to break the result. You get one chosen design, ranked fallbacks, and a plain split between what was proven by running something and what was only argued. It writes no production code.",
   "author": {
     "name": "Patrick D'appollonio",

@@ -4,7 +4,7 @@ Read this file on first use of the skill in a session, and again before keeping 
 
 ## An eight-line "list of rules" and its rewrite
 
-Tenet 1 defines a rule as a caller obligation or a guarantee, and lists what is not one: rationale, precedent, a comparison with no neighbour in the file, the body restated, the signature restated, an adjective. This is what that looks like on a real comment. Every sentence below was defended as "a rule the caller depends on".
+Tenet 1 defines a rule as a caller obligation or a guarantee, and lists what is not one: rationale, precedent, a comparison with no neighbor in the file, the body restated, the signature restated, an adjective. This is what that looks like on a real comment. Every sentence below was defended as "a rule the caller depends on".
 
 ```go
 // Bad — eight lines, each sentence defended as "a rule the caller depends on"
@@ -70,7 +70,7 @@ The same tests pass a table the body cannot show:
 // Transitions the claims table accepts; anything else is rejected by its
 // CHECK constraint, not by this code:
 //
-//   pending  → claimed, cancelled
+//   pending  → claimed, canceled
 //   claimed  → done, failed, pending
 //   failed   → pending
 func (s *Store) Transition(ctx context.Context, id string, to State) error {
@@ -90,7 +90,7 @@ Tenet 2's editor test: a comment that tells a future editor what to do or not do
 // from the portal. The SSN is regulated PII and the portal is served over a
 // CDN that caches responses, so it must never appear in any payload the
 // portal can receive. The risk score is an internal fraud signal and exposing
-// it would let a customer tune their behaviour against it. Do not add any of
+// it would let a customer tune their behavior against it. Do not add any of
 // these fields to CustomerView without a review from the privacy team.
 func BuildCustomerView(c Customer) CustomerView {
 
@@ -149,7 +149,7 @@ The consequence in Go and Rust: a non-doc comment over three lines is already ou
 
 ## A comment that names its own body
 
-Tenet 7 keeps the lock a caller must hold, the neighbour a comment differs from, and things in other files. The fields the body reads and the helpers it calls are the body restated, and each is a rename away from wrong.
+Tenet 7 keeps the lock a caller must hold, the neighbor a comment differs from, and things in other files. The fields the body reads and the helpers it calls are the body restated, and each is a rename away from wrong.
 
 ```go
 // Bad — four names from its own body; two renames away from lying
@@ -254,7 +254,7 @@ The exemption never covers *why*; reasons go to the doc or the handoff.
 
 - rationale: "because a manual batch reverts just as badly"
 - precedent: "X already does this for the same reason"
-- a comparison with no neighbour in the file: a counterfactual, or code elsewhere (a sibling difference in tenet 4's form is about shape and stays)
+- a comparison with no neighbor in the file: a counterfactual, or code elsewhere (a sibling difference in tenet 4's form is about shape and stays)
 - a description of the body: "reconciled, then marked confirmed"
 - a restatement of the signature: "returns the kept orders and the count dropped"
 - an adjective: "(conservative)", "(defensive)"
@@ -279,7 +279,7 @@ The verdict for an editor-addressed comment is a check plus one line, and the ch
 
 1. **Find or write the thing that fails.** A test assertion, a type that cannot hold the forbidden value, a validation, a lint rule. Prefer the one the project already uses for rules like it.
 2. **Put the assertion in the test that already runs the code.** List the setup and action steps the assertion needs (assertions are not steps). If an existing test on the same function or command already performs 60% or more of them, the assertion goes into that test, whatever its name, and however different its "subject" feels. "The negative space reads better as its own function" and "it asserts a different invariant" are the same setup copied twice. A step is a call made, not a value passed: an erroring job instead of a succeeding one, an empty list instead of three, a mixed-case address instead of a lower-case one is the same step with a different argument, and the existing test takes the new value as a case or a second call, not a second function. A new test function is written only when no existing test performs the steps, and then it is named after the invariant.
-3. **Put the why in the test or a doc.** Test files are where this skill allows length and history: the reasoning for the rule, the incident, the regulation, the CDN behaviour, goes above the assertion as a test comment, or in the package doc or ADR when one is in scope. Never in the code.
+3. **Put the why in the test or a doc.** Test files are where this skill allows length and history: the reasoning for the rule, the incident, the regulation, the CDN behavior, goes above the assertion as a test comment, or in the package doc or ADR when one is in scope. Never in the code.
 4. **Leave one line in the code, stated as a fact, not an instruction.** "Portal payloads never carry the SSN; pinned by TestBuildCustomerView" rather than "Never add the SSN to CustomerView". A fact describes the code; an instruction describes the editor. Naming the test is optional and only when it exists.
 
 Two shapes cannot be enforced by a test, and the answer is still not a comment. **A process** ("needs privacy-team sign-off", "ask security before changing") is a contribution rule and lives in CONTRIBUTING, a CODEOWNERS entry, a PR template, or the team's doc; the comment drops it entirely. **A value that must be kept in step with something else** is enforced by sharing the value (one constant, one config key both read) or by a test that reads both; when neither is possible the one line names the other place, and the ledger says the coupling is unenforced.
@@ -313,10 +313,10 @@ The long version defends the line's **existence**; the short one explains its **
 requestAnimationFrame(measure);
 ```
 
-**The sibling-difference form (tenet 4).** A comment on a line that differs from its siblings has three parts, in this order, and nothing else, in **two lines total**. Before writing it, point at the actual neighbour: the sibling route, branch, or call this one differs from. If you cannot name one in the file, do not use this form: a comment built on a counterfactual ("not only on failure", "unlike a naive version") is defending existence, not shape. The line may still earn a comment under tenet 3 for a constraint or invariant; it just has no sibling difference to explain.
+**The sibling-difference form (tenet 4).** A comment on a line that differs from its siblings has three parts, in this order, and nothing else, in **two lines total**. Before writing it, point at the actual neighbor: the sibling route, branch, or call this one differs from. If you cannot name one in the file, do not use this form: a comment built on a counterfactual ("not only on failure", "unlike a naive version") is defending existence, not shape. The line may still earn a comment under tenet 3 for a constraint or invariant; it just has no sibling difference to explain.
 
 1. **That the difference is deliberate** — one word or phrase: "Deliberately", "On purpose", "Unlike the routes above".
-2. **The one mechanical difference** — what this line does that the neighbours do not, named in the code's own terms (the wrapper, the label, the skipped step).
+2. **The one mechanical difference** — what this line does that the neighbors do not, named in the code's own terms (the wrapper, the label, the skipped step).
 3. **What breaks if it is normalized** — the observable consequence of "fixing" it to match.
 
 The form is for a difference the problem itself requires, such as a route that reports under its own metrics label. When normalizing would break something only because of a defect elsewhere in the project (this call must come first because the callee does not validate its input), the comment fails the removal test, and the fix belongs at the cause.

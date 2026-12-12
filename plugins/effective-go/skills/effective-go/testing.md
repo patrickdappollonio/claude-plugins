@@ -22,7 +22,7 @@ Unit tests prove functions; journey tests prove the product. A user journey is o
 
 When you add or change a feature:
 
-1. **Propose journeys to the user** — a short numbered list of the end-to-end paths a user would actually take through what you built, including the unhappy ones (insufficient funds, a duplicate transfer, a cancelled request). Ask which to add; do not write them all unasked, and do not skip proposing them.
+1. **Propose journeys to the user** — a short numbered list of the end-to-end paths a user would actually take through what you built, including the unhappy ones (insufficient funds, a duplicate transfer, a canceled request). Ask which to add; do not write them all unasked, and do not skip proposing them.
 2. Write each approved journey as one test that drives the system the way a user would — through the API, the CLI, or the top-level service — with real or in-memory dependencies, not mocks of the code under test.
 3. Name it after the journey: `TestJourney_TransferLandsInRecipientBalance`.
 4. Keep journeys in their own file with a build tag (`//go:build journey` or `e2e`) when they need infrastructure or take real time, so `go test ./...` stays fast and the journeys run on demand (`go test -tags journey ./...`).
@@ -49,7 +49,7 @@ One source file, one test file, is the steady state. A package with `foo_test.go
 - **Arrange / Act / Assert**, visibly separated by a blank line. Arrange belongs in the table where possible.
 - `Test<Func>` or `Test<Func>_<Scenario>` for names. Subtests carry the scenario when the table does.
 - `t.Parallel()` on tests and subtests that share no mutable fixture. Note `t.Setenv` and `t.Parallel` are mutually exclusive.
-- `t.Context()` for a context (Go 1.24+), never a bare `context.Background()` — it is cancelled when the (sub)test ends, so leaked goroutines die with the test. On a `go.mod` older than 1.24, the equivalent is `ctx, cancel := context.WithCancel(context.Background())` followed by `t.Cleanup(cancel)`.
+- `t.Context()` for a context (Go 1.24+), never a bare `context.Background()` — it is canceled when the (sub)test ends, so leaked goroutines die with the test. On a `go.mod` older than 1.24, the equivalent is `ctx, cancel := context.WithCancel(context.Background())` followed by `t.Cleanup(cancel)`.
 - `t.TempDir()`, `t.Setenv()`, `t.Cleanup()` over hand-rolled setup/teardown.
 - Helpers call `t.Helper()` first so failures point at the test, not the helper.
 - No global mutable state shared between tests; no test order dependence.

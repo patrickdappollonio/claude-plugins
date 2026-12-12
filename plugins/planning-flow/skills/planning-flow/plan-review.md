@@ -117,7 +117,7 @@ Dispatch **one** fresh subagent on the cheaper tier at high reasoning effort wit
 
 A finding ordinary use hits, inside the ask, is fixed, not asked:
 
-- Fix is technical or corrects a mistake, and the plan still does what the ask wants afterwards → rewrite the plan, log the decision with the reason and any drawback. Making the asked-for behavior actually happen counts: it is not a change in behavior.
+- Fix is technical or corrects a mistake, and the plan still does what the ask wants afterward → rewrite the plan, log the decision with the reason and any drawback. Making the asked-for behavior actually happen counts: it is not a change in behavior.
 - Fix changes how the product behaves beyond the ask or a decision the user made (the business process, what users see or get, an operational policy such as a threshold), is large (a new dependency, a schema, a public API), or reaches outside the ask → a question for the user, with the reviewer's suggested change as the recommendation.
 
 A `design_is_wrong` finding takes the same test.

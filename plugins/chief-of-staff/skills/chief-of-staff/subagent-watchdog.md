@@ -14,7 +14,7 @@ Before judging whether a running command or subagent is stuck, separate two kind
 Whenever one or more subagents are running, keep **one** check-in mechanism active for the whole batch — never foreground busy-polling (that blocks the chat) and never one timer per subagent:
 
 1. **Harness one-shot timer or wakeup first** (e.g., a scheduled timer that cancels early when a subagent completes, or a wakeup/monitor tool), set to roughly 10–15 minutes (or shorter when every running subagent is a quick check or proof of concept).
-2. **Expiring background reminder fallback** when the harness has no native timer: one lightweight background check command that exits after the check-in interval so the harness notifies you, cancelled as soon as the last subagent in the batch reports. Avoid a bare `sleep` where the harness refuses it.
+2. **Expiring background reminder fallback** when the harness has no native timer: one lightweight background check command that exits after the check-in interval so the harness notifies you, canceled as soon as the last subagent in the batch reports. Avoid a bare `sleep` where the harness refuses it.
 3. **Bounded `wait` timeout** in harnesses where background commands do not wake an ended turn: pass a finite timeout on the wait call itself instead of waiting indefinitely.
 
 Also check the `dispatched_at` timestamps of every other running subagent in `chief-of-staff-record.md` whenever *any* turn fires — another subagent finishing or a message from the user is a free check-in. Cancel the watchdog as soon as no subagent is running.

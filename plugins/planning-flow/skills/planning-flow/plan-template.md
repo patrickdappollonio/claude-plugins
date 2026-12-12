@@ -31,7 +31,7 @@ House rules:
 ## Summary
 
 <Two to four plain sentences: what is wrong or missing, what we will do about
-it, and what is true afterwards. No file, function, or symbol names.>
+it, and what is true afterward. No file, function, or symbol names.>
 
 ## The problem
 

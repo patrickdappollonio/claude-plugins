@@ -66,7 +66,7 @@ Recap the **whole** unit of work (all the thread's commits/changes), not just th
 
 The two documents share one skeleton but not one tense, and the heading of the change sections carries the difference:
 
-- **A plan uses `## Key changes`.** Each subsection has three parts, all in plain language: what is wrong or missing today, **what we will do about it**, and what is true afterwards that is not true now. The common failure is a subsection that diagnoses beautifully and then stops — the reader finishes it asking *"so what are we going to do?"* A one-sentence remedy is enough: "We fix this by requeuing the wallets to the pool when a sweep fails." It is a business-level statement, not a technical one; the CEO rule still applies.
+- **A plan uses `## Key changes`.** Each subsection has three parts, all in plain language: what is wrong or missing today, **what we will do about it**, and what is true afterward that is not true now. The common failure is a subsection that diagnoses beautifully and then stops — the reader finishes it asking *"so what are we going to do?"* A one-sentence remedy is enough: "We fix this by requeuing the wallets to the pool when a sweep fails." It is a business-level statement, not a technical one; the CEO rule still applies.
 - **A recap uses `## Key changes made`.** Each subsection says what changed and why it matters, in the past tense. No remedy sentence is needed — the change *is* the remedy.
 
 The linter reads the heading: under `## Key changes` it warns on any subsection that never states the fix. Do not rename the heading to dodge the warning; add the sentence.

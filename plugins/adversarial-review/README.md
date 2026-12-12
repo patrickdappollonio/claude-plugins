@@ -66,7 +66,7 @@ Some facts about how your team works hold for every change: you take the service
 
 ## The brief bounds scope. It never establishes correctness.
 
-There's a mirror image of that miss, and the panel is built to catch it too. Once a plan is written down and handed to reviewers, it starts to read as settled: a reviewer sees something wrong, checks the brief, finds the behaviour was agreed, and quietly files it under *out of scope* rather than *bug*. That's how a defect survives round after round while everybody works honestly — and it happens the same way every time, so re-running the review doesn't help.
+There's a mirror image of that miss, and the panel is built to catch it too. Once a plan is written down and handed to reviewers, it starts to read as settled: a reviewer sees something wrong, checks the brief, finds the behavior was agreed, and quietly files it under *out of scope* rather than *bug*. That's how a defect survives round after round while everybody works honestly — and it happens the same way every time, so re-running the review doesn't help.
 
 So the brief is allowed to tell reviewers what's in bounds, and never allowed to tell them what's correct. **"It was in the plan" is never a reason to withhold a defect.** Agreement moves the fault from the implementer to the design; it doesn't make the fault disappear. Two questions get answered separately, every run: *does this match what was agreed*, and *was what was agreed right*.
 

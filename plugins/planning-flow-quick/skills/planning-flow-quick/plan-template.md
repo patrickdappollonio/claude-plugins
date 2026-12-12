@@ -29,7 +29,7 @@ House rules:
 ## Summary
 
 <Two or three plain sentences: what is wrong or missing, what changes, and
-what is true afterwards. No file, function, or symbol names.>
+what is true afterward. No file, function, or symbol names.>
 
 ## Technical context
 
