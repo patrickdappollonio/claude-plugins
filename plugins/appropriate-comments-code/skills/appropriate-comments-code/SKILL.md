@@ -157,7 +157,7 @@ Above a declaration, one or two lines. Above a statement inside a body, one line
 
 **The one exemption** is a decision table, a state machine, or a one-rule-per-line list, and bullets do not grant it. It is earned by two tests run on every row before it is claimed, with both counts in the ledger: the **row test** (a row is a condition and its outcome, then it ends; a dash, a "because", a second sentence after the outcome is a gloss, and one glossed row makes the block prose) and the **body-match test** (a row whose condition and outcome both sit in the body below is the body restated; a table whose every row matches is deleted whatever its shape, and each unmatched row is named with the schema, config, or function that carries it).
 
-**A rule is a caller obligation or a guarantee**: a lock to take, an ordering to keep, what a return means on error. Rationale, precedent, a comparison with no neighbour in the file, the body restated, the signature restated, and adjectives are not rules; cut them first, and cutting them drops nothing. Rules that share a principle compress into the principle, stated once. Never drop a rule to hit the limit.
+**A rule is a caller obligation or a guarantee**: a lock to take, an ordering to keep, what a return means on error. Rationale, precedent, a comparison with no neighbor in the file, the body restated, the signature restated, and adjectives are not rules; cut them first, and cutting them drops nothing. Rules that share a principle compress into the principle, stated once. Never drop a rule to hit the limit.
 
 **A prose comment still over four lines is a question, not a keep** (three in Go and Rust): show the user the comment and a candidate home, leave one or two lines in the code, or move it to the handoff when nobody can be asked.
 
@@ -179,7 +179,7 @@ func (c *Client) Fetch(ctx context.Context, url string) (io.ReadCloser, error) {
 func (c *Client) Fetch(ctx context.Context, url string) (io.ReadCloser, error) {
 ```
 
-**A regression is documented by a test, not by a comment.** "Don't remove this check, it caused a double-charge" is an honour-system guardrail. Run the removal test on it first (*Defending comments*). Then write the test that fails when what a caller sees goes wrong, named after the invariant, not the incident: `TestRefundIsNotAppliedTwice`, not `TestBugFix1234`. Never write a test that pins how a quick fix works; when the comment is a root-cause candidate too big for the pass, it stays exactly as it is and no test is written to keep its quick fix in place.
+**A regression is documented by a test, not by a comment.** "Don't remove this check, it caused a double-charge" is an honor-system guardrail. Run the removal test on it first (*Defending comments*). Then write the test that fails when what a caller sees goes wrong, named after the invariant, not the incident: `TestRefundIsNotAppliedTwice`, not `TestBugFix1234`. Never write a test that pins how a quick fix works; when the comment is a root-cause candidate too big for the pass, it stays exactly as it is and no test is written to keep its quick fix in place.
 
 **A comment enforces nothing: the editor test.** Ask who the comment is addressed to. A **caller** obligation ("callers must hold mu", a unit, who owns the buffer) stays. An instruction to a **future editor** ("never send X", "always go through Y", "do not lower this to Debug", "keep both", "keep in step with Z", "needs review before changing") is a promise nothing checks, at ten lines or at two, present-tense or not, incident or none, and rewording it as a fact changes the sentence, not who can break the rule. Run the removal test first: an editor-addressed comment that defends a quick fix is a root-cause candidate, and when its real fix is too big it stays exactly as it is, with no assertion. For the rest, the verdict is written in this pass, never noted as a follow-up:
 
@@ -225,7 +225,7 @@ connection.open()
 
 **The subject test:** name the thing the comment is about. If it is a route, a feature, a customer, a policy, or a decision, and the code below is a call, a wrapper, a branch, or a registration, the comment is on the wrong subject. Ask instead: *what is non-obvious about how this line is built?* Comment that, or nothing.
 
-The most valuable answer is usually **why this line differs from its neighbours**, because the next reader will "fix" the difference back into line. That comment has three parts, in **two lines total**: that the difference is deliberate; the one mechanical difference, in the code's own terms; what breaks if it is normalized. Point at the actual neighbour in the file before writing it; a counterfactual ("unlike a naive version") is defending existence, not shape, and does not earn this form. The form is for a difference the problem itself requires; when normalizing would break something only because of a defect elsewhere in the project, the comment fails the removal test and is a root-cause candidate.
+The most valuable answer is usually **why this line differs from its neighbors**, because the next reader will "fix" the difference back into line. That comment has three parts, in **two lines total**: that the difference is deliberate; the one mechanical difference, in the code's own terms; what breaks if it is normalized. Point at the actual neighbor in the file before writing it; a counterfactual ("unlike a naive version") is defending existence, not shape, and does not earn this form. The form is for a difference the problem itself requires; when normalizing would break something only because of a defect elsewhere in the project, the comment fails the removal test and is a root-cause candidate.
 
 ```go
 // Deliberately its own With chain: this route reports under its own handler
@@ -261,7 +261,7 @@ A count in a comment is a tally of something that lives elsewhere: "the 7 tests"
 
 ### 7. Name nothing the body already uses
 
-Every identifier in a comment is a coupling nothing checks: rename the field or helper and the comment stays, confidently wrong. **The visibility test:** for each identifier the comment names other than its own subject, does the body below use it? If it does, that part is the body restated. Say it in words ("the recheck budget", not `s.recheckBudget`) or drop it. Name only what the reader cannot see below: the lock a caller must hold, the neighbour a tenet 4 comment differs from, a constraint in another file, an external system.
+Every identifier in a comment is a coupling nothing checks: rename the field or helper and the comment stays, confidently wrong. **The visibility test:** for each identifier the comment names other than its own subject, does the body below use it? If it does, that part is the body restated. Say it in words ("the recheck budget", not `s.recheckBudget`) or drop it. Name only what the reader cannot see below: the lock a caller must hold, the neighbor a tenet 4 comment differs from, a constraint in another file, an external system.
 
 ## The ratio check, in brief
 
@@ -395,7 +395,7 @@ Any of these means stop and rewrite:
 - Phases and indexes: "in this stage", "until stage 3", "finding 3", "item 3", "wave 4", "task 17", "pass 2", a bare ID like `F7`
 - **A tally of things that live elsewhere:** "the 7 tests", "13 other", "three callers", "both", "all four"
 - Restatement: a prose translation of the identifier below it
-- **Wrong subject:** about the feature, route, policy, or business meaning while the code is a call, wrapper, branch, or registration; the "neighbour" it differs from is a counterfactual, not a line in the file
+- **Wrong subject:** about the feature, route, policy, or business meaning while the code is a call, wrapper, branch, or registration; the "neighbor" it differs from is a counterfactual, not a line in the file
 - **A comment above a log, metric, error, or assert** that repeats the message or argues that the line should exist
 - **The element you added is the only commented one among its siblings**; the comment would not exist if the line had been here from day one
 - **About to edit or delete a comment in a test file** when neither your edit made it false nor the user asked for a test-comment review

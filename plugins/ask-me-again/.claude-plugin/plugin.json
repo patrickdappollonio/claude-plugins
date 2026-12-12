@@ -1,7 +1,7 @@
 {
   "name": "ask-me-again",
   "description": "Re-asks an agent's open questions one at a time, in one fixed shape, with every recommended fix checked first.",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

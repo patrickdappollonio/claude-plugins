@@ -20,7 +20,7 @@ The last command prints the snapshot ID. Rules:
 - **Leave the private index file where it is.** The next snapshot overwrites it. Do not delete it: it lives in the git directory and harms nothing, and a removal of a computed path is the kind of command a harness safety check blocks.
 - **A repository with no commits yet** has no `HEAD`: use `git read-tree --empty` in the second line and drop `-p HEAD` from the last one.
 - **Reviewing a PR that is not checked out** has no local state to snapshot. Skip it and say so in one line.
-- On Windows PowerShell, set `$env:GIT_INDEX_FILE` for the three commands that need it and clear it afterwards; the git commands are the same.
+- On Windows PowerShell, set `$env:GIT_INDEX_FILE` for the three commands that need it and clear it afterward; the git commands are the same.
 
 ## Keep the ID
 

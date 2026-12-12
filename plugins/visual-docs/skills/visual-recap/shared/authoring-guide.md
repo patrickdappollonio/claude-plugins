@@ -8,7 +8,7 @@ Documents are plain GitHub-flavored markdown files. The viewer renders standard 
 - Use `## H2` for sections — every H2 gets a comment pin readers can attach feedback to, so name sections meaningfully ("Rollout", not "Part 3").
 - Ground every structured block in real code, real diffs, and real schemas. Never invent line numbers, file names, or API shapes. Redact secrets as `<redacted>` or `sk-•••`.
 - **Put one sentence of intent directly above every structured fence** (diff, migration, api, openapi, mermaid, nomnoml, filetree) saying what it shows and why it matters — a bare fence makes the reader reverse-engineer intent. `visual-docs-lint` warns when this is missing. (Questions are self-describing and exempt.)
-- **Callouts MUST use GitHub-style admonitions** — start a blockquote with `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, or `> [!CAUTION]` on its own line, then the content on the next `>` lines. **A bold-keyword blockquote (`> **Risk:**`, `> **Note:**`, `> **Decision needed:**`, `> **Warning:**`, …) is forbidden** — it renders as a bland, uncoloured quote instead of a styled callout. Map the keyword to a marker:
+- **Callouts MUST use GitHub-style admonitions** — start a blockquote with `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, or `> [!CAUTION]` on its own line, then the content on the next `>` lines. **A bold-keyword blockquote (`> **Risk:**`, `> **Note:**`, `> **Decision needed:**`, `> **Warning:**`, …) is forbidden** — it renders as a bland, uncolored quote instead of a styled callout. Map the keyword to a marker:
 
   | Keyword idiom                          | Use instead      |
   |-----------------------------------------|------------------|
@@ -81,7 +81,7 @@ Nomnoml syntax primer (it is NOT Mermaid — do not mix syntaxes):
 - **Nesting** (boxes inside boxes): `[billing|[invoice] -> [payment gateway]]`.
 - **Directives** (optional, first lines, one per line): `#direction: right` (or `down`), `#fontSize: 12`, `#lineWidth: 2`. **Avoid colors by default** — skip `#fill:`, `#stroke:`, `#background:`, and `fill=`/`stroke=` in custom `#.classifier` styles. The reader views the doc in light **or** dark mode and the viewer themes the sketch for both; a color tuned for one background breaks the other. If a color genuinely carries meaning, pick a mid-tone that stays legible on both white and near-black backgrounds — the linter flags it so you double-check.
 - One edge per line. There are no sequence/gantt/ER modes — for those, use Mermaid.
-- Known quirk: when a `[<choice>]` node has several labelled outgoing edges (`yes`/`no`), nomnoml tends to cluster the labels near the node rather than along each edge. If that reads ambiguously, use a Mermaid flowchart instead.
+- Known quirk: when a `[<choice>]` node has several labeled outgoing edges (`yes`/`no`), nomnoml tends to cluster the labels near the node rather than along each edge. If that reads ambiguously, use a Mermaid flowchart instead.
 
 ### File tree — ` ```filetree ` (aliases: ` ```files `, ` ```file-tree `)
 
@@ -253,7 +253,7 @@ node "${CLAUDE_PLUGIN_ROOT}/server/bin/visual-docs-server.js" --status "$DIR" <i
 # …then `resolved` when done. Pass comma-separated ids (id1,id2) to update several.
 ```
 
-It prints a plain confirmation, not JSON. Each comment's `id` is printed in the `--comments` digest. The viewer shows each state distinctly and live-updates. (The legacy `"resolved": true` boolean is still honoured and treated as `resolved`; under the hood `--status` calls `POST /api/comments/status`, which you can hit directly if you're not in a skill.) The reader's "Copy as prompt" button copies only the `new` comments, so acknowledging promptly keeps that clean.
+It prints a plain confirmation, not JSON. Each comment's `id` is printed in the `--comments` digest. The viewer shows each state distinctly and live-updates. (The legacy `"resolved": true` boolean is still honored and treated as `resolved`; under the hood `--status` calls `POST /api/comments/status`, which you can hit directly if you're not in a skill.) The reader's "Copy as prompt" button copies only the `new` comments, so acknowledging promptly keeps that clean.
 
 `anchor` is `{kind:"text", quote, prefix, suffix}` for a selection, `{kind:"component", type, label, id, hint}` for a diagram/diff/etc, or absent for a heading/document comment.
 
@@ -261,7 +261,7 @@ For a **component** comment, `id` is a stable hash of that block's fence source 
 
 Agent obligations:
 
-1. **Before every revision**, read open comments as a formatted digest: `node "…/visual-docs-server.js" --comments "$DIR"` (append a `<file>.md` to scope to one doc). Each entry is labelled with its `[status]`, `id`, and what it's anchored to — a section, a quoted snippet, or a component. Plain text, nothing to parse.
+1. **Before every revision**, read open comments as a formatted digest: `node "…/visual-docs-server.js" --comments "$DIR"` (append a `<file>.md` to scope to one doc). Each entry is labeled with its `[status]`, `id`, and what it's anchored to — a section, a quoted snippet, or a component. Plain text, nothing to parse.
 2. Drive the lifecycle: `… --status "$DIR" <id> acknowledged` when you start on a comment and `resolved` when done (comma-separated ids for several); use `dismissed` only when the user tells you a comment no longer applies. The viewer live-updates and distinguishes every state. Don't hand-edit the JSON.
 3. The viewer also offers "Copy as prompt" — users may paste feedback directly into chat instead; treat pasted prompts and stored comments the same way.
 
@@ -269,7 +269,7 @@ Agent obligations:
 
 Agents should use the **`node` commands** — they return formatted, ready-to-read text, so there's never JSON to parse or a script to write:
 
-- `--comments <dir> [<file>.md]` — open comments as a readable digest, each labelled with its anchor and `id`.
+- `--comments <dir> [<file>.md]` — open comments as a readable digest, each labeled with its anchor and `id`.
 - `--status <dir> <id[,id2,…]> <state>` — set lifecycle state (`new`/`acknowledged`/`resolved`/`dismissed`); prints a plain confirmation. `dismissed` is rejected once a comment is `resolved`.
 
 Under the hood these call the server's HTTP API, which is there for the browser client and direct/programmatic use (not something an agent needs to touch): `GET /agent/comments.md` (the same markdown digest), `POST /api/comments/status`, and `GET /api/comments` (raw JSON — browser only).

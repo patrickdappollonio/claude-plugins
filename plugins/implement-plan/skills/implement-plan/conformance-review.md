@@ -7,7 +7,7 @@
 0. **Measure the diff before you read it.** Run `git diff --numstat <start>..<slice>` and add up the lines added in test files and in everything else. Write both numbers and the ratio at the top of the verdict. Step 6a recounts every new test whatever the ratio; a ratio over 2 to 1 is a warning that the slice added tests it did not need, and the verdict says so.
 1. **Enumerate before you look.** Open the plan section and write a flat checklist of every concrete promise: each field, flag, default, ordering, error case and exit code, output format, message, migration, endpoint, permission, non-goal, and every item marked *undecided*. Do this **before** reading the diff, so the diff cannot define what you go looking for.
 2. **Walk the checklist against the code.** For each item, open the file (not the executor's report) and record one of:
-   - **present** — file:line that fulfils it, and the test that proves it;
+   - **present** — file:line that fulfills it, and the test that proves it;
    - **missing** — nothing implements it;
    - **different** — implemented, but not as specified (quote both);
    - **untested** — present but no test would fail if it broke. A test that computes its expected value with the code's own formula, helper, or constant counts as no test: quote the assertion;

@@ -8,7 +8,7 @@ Code a new team member understands faster than the original, with **exactly** th
 
 ## Scope
 
-Default to the code you are already changing: this session's edits, the working diff, the branch. Widen only when asked. No drive-by refactors, no reformatting files you pass through, no "improving" a neighbour. Keep refactoring and feature work in separate commits.
+Default to the code you are already changing: this session's edits, the working diff, the branch. Widen only when asked. No drive-by refactors, no reformatting files you pass through, no "improving" a neighbor. Keep refactoring and feature work in separate commits.
 
 ## Principles
 

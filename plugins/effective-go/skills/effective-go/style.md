@@ -29,7 +29,7 @@ When rules conflict: **clarity → simplicity → concision → maintainability 
 
 ## Package layout
 
-- Organise by responsibility (`billing`, `auth`, `scraper`), never by kind (`models`, `handlers`, `utils`, `interfaces`).
+- Organize by responsibility (`billing`, `auth`, `scraper`), never by kind (`models`, `handlers`, `utils`, `interfaces`).
 - `cmd/<binary>/main.go` for each entrypoint; keep `main` thin — parse flags/env, build dependencies, call into a package, exit with a status.
 - `internal/` for everything not meant to be imported from other modules — the default. A top-level package or `pkg/` only for code deliberately published for other modules to import.
 - Start flat. Split when a package has two clear responsibilities, not before. Avoid deep nesting; for a multi-word concept nest (`billing/ invoice`) rather than concatenate (`billinginvoice`) when depth is already justified.
@@ -68,7 +68,7 @@ When rules conflict: **clarity → simplicity → concision → maintainability 
 - `any`, never `interface{}`, and only when no concrete or narrow type will do. `reflect` is a last resort.
 - Implement `String() string` to control formatting; convert the receiver to its underlying type inside it to avoid recursion.
 - `fmt` verbs on purpose: `%v` default, `%+v` with field names, `%#v` Go syntax, `%T` type, `%q` quoted string, `%d` integers. Never `'%s'`.
-- Embedding promotes methods; it is composition, not inheritance — the promoted method's receiver is the inner value. Initialise embedded pointers before use.
+- Embedding promotes methods; it is composition, not inheritance — the promoted method's receiver is the inner value. Initialize embedded pointers before use.
 
 ## Receivers
 
@@ -139,7 +139,7 @@ When rules conflict: **clarity → simplicity → concision → maintainability 
 - OS-specific code and any cgo live behind `//go:build` constraints or `_linux.go`-style filenames. Avoid cgo when a pure-Go path exists.
 - `unsafe` is avoided; if unavoidable, isolated in one file with a comment explaining the invariant it relies on.
 - `math/rand` for anything security-relevant is a bug; use `crypto/rand`.
-- `Must*` helpers (`regexp.MustCompile`, `template.Must`) only at package initialisation with literal inputs.
+- `Must*` helpers (`regexp.MustCompile`, `template.Must`) only at package initialization with literal inputs.
 - Database work goes through the project's chosen query layer or code generator; raw SQL strings in application code are not written when such a layer exists. Pagination is cursor-based unless told otherwise.
 
 ## Working habits

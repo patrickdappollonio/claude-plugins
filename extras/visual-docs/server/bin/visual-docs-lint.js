@@ -186,7 +186,7 @@ function lintText(text, file) {
   let h3 = null; // { line, prose: [] }
   const closeH3 = () => {
     if (h3 && !REMEDY_RE.test(h3.prose.join(' '))) {
-      add(h3.line, 'warn', `Key changes subsection describes the problem but never says what we will do about it — add one plain-language sentence with the fix ("We fix this by …") and what is true afterwards (document-quality §2b).`);
+      add(h3.line, 'warn', `Key changes subsection describes the problem but never says what we will do about it — add one plain-language sentence with the fix ("We fix this by …") and what is true afterward (document-quality §2b).`);
     }
     h3 = null;
   };

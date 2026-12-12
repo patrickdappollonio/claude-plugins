@@ -6,7 +6,7 @@ Some decisions are about something a person looks at. Words make the user imagin
 
 Before a question is written, name what its ways to go differ in. Make a page when that is **something a person looks at, or how something is arranged**:
 
-- a screen or its layout, where a thing sits on a page, a chart or its type, a colour, a density, or a before and after of something on screen
+- a screen or its layout, where a thing sits on a page, a chart or its type, a color, a density, or a before and after of something on screen
 - a flow, a structure, or a path through the system that is clearer as a diagram
 - three or more options compared on several points, a table too wide for the chat
 
@@ -45,11 +45,11 @@ Take the first one that exists and can draw the page. Check in this order, once 
 
 ## How close a mock is
 
-A mock that is almost the real screen but not quite is the one that misleads: the user takes its spacing, its colours, its wording, and its steps as what they will get, and decides on details nobody chose. So a mock of a screen is one of two things, and never something between them.
+A mock that is almost the real screen but not quite is the one that misleads: the user takes its spacing, its colors, its wording, and its steps as what they will get, and decides on details nobody chose. So a mock of a screen is one of two things, and never something between them.
 
-- **A wireframe, which is the default.** It is plainly a drawing: grey boxes and lines, the system font, no logo, no brand colours, no real icons, no shadows or polish. Colour appears only where the options differ by it, such as the red bar the decision is about. It shows what is on the screen and where, and nothing else. Under each option's heading it carries the line `Wireframe: shows what goes where, not the final look.`
+- **A wireframe, which is the default.** It is plainly a drawing: gray boxes and lines, the system font, no logo, no brand colors, no real icons, no shadows or polish. Color appears only where the options differ by it, such as the red bar the decision is about. It shows what is on the screen and where, and nothing else. Under each option's heading it carries the line `Wireframe: shows what goes where, not the final look.`
 - **A faithful mock, only when it can be made from the real thing.** It is built from the product's own styles and markup, read from the repository, so what the user sees is what the screen will be, apart from the change being decided. Compare it with the real screen before the user sees it. Under each option's heading it carries the line `Built from the product's own styles.` When anything on it is a guess, it is not faithful: draw a wireframe.
-- **Choose once for the page.** Every option on a page is drawn the same way. Choose faithful only when the decision turns on the look itself, such as a colour, a density, or how it sits beside what is already there, and the real styles can be used. Otherwise draw a wireframe.
+- **Choose once for the page.** Every option on a page is drawn the same way. Choose faithful only when the decision turns on the look itself, such as a color, a density, or how it sits beside what is already there, and the real styles can be used. Otherwise draw a wireframe.
 - **Never invent what the page cannot know.** A step, a screen, a label, or a state that is not decided or not in the product is left out or drawn as an empty box marked `not decided`. A flow shows only steps that exist or that the option adds.
 - **Say which it is in the chat too,** in the line that gives the address: "wireframes of the two layouts" or "the two layouts, built from the product's own styles".
 
@@ -63,7 +63,7 @@ How to work:
 
 - Write the page to `<full path in the scratchpad>`, as `<one self-contained HTML file, with all styles and scripts inline and nothing loaded from the network | one markdown file for the visual-docs renderer>`. Change nothing in the repository.
 - The page shows these options, each under its own heading, with these exact names: `<names>`. Each one is drawn as `<wireframe of a screen | faithful mock of a screen | diagram | table>`, at the same size and with the same care.
-- `<For a wireframe: grey boxes and lines, the system font, no logo, brand colours, icons, or polish; colour only for <what the options differ by>. Under each heading, the line "Wireframe: shows what goes where, not the final look.">`
+- `<For a wireframe: gray boxes and lines, the system font, no logo, brand colors, icons, or polish; color only for <what the options differ by>. Under each heading, the line "Wireframe: shows what goes where, not the final look.">`
 - `<For a faithful mock: use the product's own styles and markup from <paths>, copied into the file. Change only <what the option changes>. Report anything you had to guess. Under each heading, the line "Built from the product's own styles.">`
 - Draw only what this packet names. A step, a screen, or a label it does not name is left out or drawn as an empty box marked "not decided".
 - The page asks nothing and recommends nothing: no question, no form, no buttons to choose with.
@@ -75,7 +75,7 @@ Report: the full path of the file, what each option's drawing shows, and anythin
 
 **You write the page yourself in one case:** a visual-docs page of diagrams or tables that is about 40 lines or fewer. It is a message, not code, and a subagent would cost more than the page.
 
-**Read the page before the user sees it.** Open the file. Check the names against the question, check that no option is favoured, and check that nothing on it asks for an answer or holds real data. For a screen, check it is clearly a wireframe or matches the real screen, with its line saying which, and that nothing on it was invented. A faithful mock whose builder reported a guess is redrawn as a wireframe.
+**Read the page before the user sees it.** Open the file. Check the names against the question, check that no option is favored, and check that nothing on it asks for an answer or holds real data. For a screen, check it is clearly a wireframe or matches the real screen, with its line saying which, and that nothing on it was invented. A faithful mock whose builder reported a guess is redrawn as a wireframe.
 
 ## Renderer 1: the harness's artifact
 

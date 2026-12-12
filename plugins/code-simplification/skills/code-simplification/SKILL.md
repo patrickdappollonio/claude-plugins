@@ -67,7 +67,7 @@ When the diff adds a path that no call site in the code can reach — a guard fo
 
 1. `git log -S'<a line of the path>' <base>..HEAD` shows the diff added it.
 2. Every call site outside the tests is listed, each with the reason it cannot reach the path: what it passes, read from the code. Judge "cannot reach" from the values the code builds and stores, such as an id set by the constructor or a key the store assigns. "A record might arrive malformed someday" is not a call site.
-3. Every test on the base passes unchanged afterwards.
+3. Every test on the base passes unchanged afterward.
 
 Two cases stay as they are. A test on the base is a pin and passes unmodified, always. A branch-new test of behavior a caller can reach is a pin too: never edit its expected value to make a reshape pass.
 
@@ -212,7 +212,7 @@ Every change this skill makes — a renamed variable, a flattened conditional, a
 
 A test that passes before and after is the evidence. A test written *after* the change proves only that the new code does what the new code does.
 
-**If the repository has no tests — or none cover the code in scope — stop and ask the user before creating any.** Adding a test file, a test framework, or a test dependency is a decision about their project, not yours. Ask once, with the specifics: which functions you want to pin, what framework you would use, and what the tests would live under. The simplification waits for the answer — do not make the change first and ask afterwards, and do not treat silence as a decline. Deadline pressure, "keep it moving", and "it's a small change" do not waive this — a missing test is exactly when a refactor silently changes behavior.
+**If the repository has no tests — or none cover the code in scope — stop and ask the user before creating any.** Adding a test file, a test framework, or a test dependency is a decision about their project, not yours. Ask once, with the specifics: which functions you want to pin, what framework you would use, and what the tests would live under. The simplification waits for the answer — do not make the change first and ask afterward, and do not treat silence as a decline. Deadline pressure, "keep it moving", and "it's a small change" do not waive this — a missing test is exactly when a refactor silently changes behavior.
 
 If the user declines tests, say plainly that the change is unproven, use a throwaway differential check (old function vs. new function over the same inputs) as the best remaining evidence, report what it covered, and keep the change mechanical. Do not present a deleted script as proof: it guards nothing once it is gone, and the next person who edits the function inherits none of it.
 

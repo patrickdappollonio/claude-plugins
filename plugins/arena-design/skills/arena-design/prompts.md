@@ -46,7 +46,7 @@ One per candidate. Each gets a different angle. Never include the rubric or anot
 
 ## Judge
 
-One fresh subagent. The proposals are shuffled and labelled `A`, `B`, `C`, and so on, with angles, model names, and anything else that identifies who wrote them removed.
+One fresh subagent. The proposals are shuffled and labeled `A`, `B`, `C`, and so on, with angles, model names, and anything else that identifies who wrote them removed.
 
 > You are judging design proposals for the problem below. You did not write any of them and owe none of them anything.
 >
@@ -101,7 +101,7 @@ One fresh subagent per proof. Give it the chosen design and nothing about why it
 > Return:
 >
 > 1. **Verdict**: `holds` or `broken`.
-> 2. **Results**, one line each, labelled:
+> 2. **Results**, one line each, labeled:
 >    - `proven` — what you ran (the exact command) and what it printed.
 >    - `argued` — the claim and the reasoning, with no command behind it.
 >    - `broken` — what fails, the evidence (command output, or the lines of code), and the smallest change to the design that would fix it, or "the problem or a constraint is wrong" when no change to the design would.

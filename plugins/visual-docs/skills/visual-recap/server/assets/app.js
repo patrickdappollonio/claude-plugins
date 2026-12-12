@@ -1008,7 +1008,7 @@
 
   /** Rasterize a diagram SVG to a PNG and download it. Works because labels are
       SVG <text> (mermaid htmlLabels:false), so there's no <foreignObject> to taint
-      the canvas. Rendered at 2× on the diagram card's background colour so it
+      the canvas. Rendered at 2× on the diagram card's background color so it
       reads on its own in light or dark theme. */
   function exportSvgPng(svg) {
     try {
@@ -1199,7 +1199,7 @@
     svg.addEventListener('click', () => openDiagramModal(svg));
   }
 
-  async function hydrateMermaid(container, isCancelled = () => false) {
+  async function hydrateMermaid(container, isCanceled = () => false) {
     const blocks = container.querySelectorAll('.mermaid-block');
     if (!blocks.length) return;
     if (!window.mermaid) {
@@ -1211,12 +1211,12 @@
     for (const b of blocks) {
       // Bail if the document/theme moved on mid-loop, so a stale run doesn't keep
       // rendering under an outdated theme.
-      if (isCancelled()) return;
+      if (isCanceled()) return;
       const src = decodeSrc(b.dataset.mermaidSource);
       const id = `m-${Math.random().toString(36).slice(2, 9)}`;
       try {
         const { svg } = await window.mermaid.render(id, src);
-        if (isCancelled()) return;
+        if (isCanceled()) return;
         b.innerHTML = sanitizeSvg(svg);
         const svgEl = b.querySelector('svg');
         if (svgEl) fitDiagramSvg(b, svgEl);
@@ -1674,7 +1674,7 @@
   }
 
   /** Resolve a component block to its comment anchor (type + ordinal label +
-      stable id + hint), matching the "commented on component X" behaviour. */
+      stable id + hint), matching the "commented on component X" behavior. */
   function componentAnchorFor(container, el) {
     for (const [sel, typeName] of COMPONENTS) {
       if (!el.matches(sel)) continue;
@@ -1944,7 +1944,7 @@
 
   /** Human label for what a comment (or a pending drawer target) is anchored to.
       One source of truth used by the drawer context line, the comment list, and
-      the copy-as-prompt text, so the same comment is never labelled two ways. */
+      the copy-as-prompt text, so the same comment is never labeled two ways. */
   // Comment lifecycle state. Prefers explicit `status`; falls back to the legacy
   // `resolved` boolean. Mirrors commentStatus() in the server.
   const COMMENT_STATUSES = ['new', 'acknowledged', 'resolved', 'dismissed'];
@@ -2129,7 +2129,7 @@
       ? 'This page refreshes on its own whenever an agent edits the document file — no reload needed.'
       : conn === 'off' ? 'Lost the live-update connection — retrying.' : 'Connecting to the live-update stream…';
     // "Recent" = touched since this server session started, or within 24h;
-    // everything else renders greyed under "Earlier".
+    // everything else renders grayed under "Earlier".
     const DAY = 86_400_000;
     const isRecent = (d) => (startedAt && d.mtime >= startedAt) || Date.now() - d.mtime < DAY;
     const recent = docs.filter(isRecent);
@@ -2233,7 +2233,7 @@
     useEffect(() => {
       const el = ref.current;
       if (!el) return;
-      let cancelled = false;
+      let canceled = false;
       const y = window.scrollY;
       document.documentElement.setAttribute('data-theme', theme);
       // Raw view: dump the untouched markdown source, no rendering/hydration.
@@ -2244,7 +2244,7 @@
         const changed = lastPath.current !== doc.path;
         lastPath.current = doc.path;
         window.scrollTo(0, changed ? 0 : y);
-        return () => { cancelled = true; };
+        return () => { canceled = true; };
       }
       initMermaid(theme);
       el.innerHTML = sanitizeHTML(renderMarkdown(doc.content));
@@ -2271,11 +2271,11 @@
       // so this doesn't depend on effect declaration order — the sibling effect
       // below only handles later comment-set changes.
       applyTextHighlights(el, comments, onViewComments);
-      hydrateMermaid(el, () => cancelled);
+      hydrateMermaid(el, () => canceled);
       const changedDoc = lastPath.current !== doc.path;
       lastPath.current = doc.path;
       window.scrollTo(0, changedDoc ? 0 : y);
-      return () => { cancelled = true; };
+      return () => { canceled = true; };
     }, [doc, theme, raw, onAnswer, onViewComments, onDismissAnswer]);
 
     // Re-apply highlights + answered state when the comment set changes (the doc
@@ -2296,11 +2296,11 @@
     useEffect(() => {
       setChanges(null); // never let a previous doc's regions tag this one
       if (raw || !doc || !doc.path) return;
-      let cancelled = false;
+      let canceled = false;
       api(`/api/changes?path=${encodeURIComponent(doc.path)}`)
-        .then((r) => { if (!cancelled) setChanges(r); })
-        .catch(() => { if (!cancelled) setChanges(null); });
-      return () => { cancelled = true; };
+        .then((r) => { if (!canceled) setChanges(r); })
+        .catch(() => { if (!canceled) setChanges(null); });
+      return () => { canceled = true; };
     }, [doc, raw]);
 
     // Margin change bars: match each changed source block to its rendered
@@ -2420,7 +2420,7 @@
     }, [changes, doc, theme, raw]);
 
     // Notion-style gutter comment button: a single button that follows the
-    // hovered heading or component into the document's right margin, labelled
+    // hovered heading or component into the document's right margin, labeled
     // for what it targets. Clicking opens the drawer anchored there.
     useEffect(() => {
       const content = ref.current;
@@ -3023,21 +3023,21 @@
     // Fetch the selected document + its comments.
     useEffect(() => {
       if (!current) return;
-      let cancelled = false;
+      let canceled = false;
       (async () => {
         try {
           const d = await api(`/api/doc?path=${encodeURIComponent(current)}`);
-          if (!cancelled) {
+          if (!canceled) {
             setDoc(d);
             setVersionInfo({ serverVersion: d.serverVersion ?? null, installedVersion: d.installedVersion ?? null });
           }
         } catch (err) {
           // Distinguish a real 404 from a server/network failure.
-          if (!cancelled) setDoc({ error: true, path: current, missing: err && err.status === 404 });
+          if (!canceled) setDoc({ error: true, path: current, missing: err && err.status === 404 });
         }
       })();
       loadComments(current);
-      return () => { cancelled = true; };
+      return () => { canceled = true; };
     }, [current, loadComments]);
 
     // Theme side effects (document attribute, hljs stylesheet). Persistence

@@ -1,4 +1,4 @@
-/* Visual Docs — Notion-flavoured reader.
+/* Visual Docs — Notion-flavored reader.
    All-sans (native OS fonts), sober rectangular geometry (8px controls, 12px
    cards), a single purple accent spent only on primary actions + active state,
    pastel tints for callouts/flags. Light + dark via [data-theme]. */
@@ -336,7 +336,7 @@ button { font: inherit; cursor: pointer; }
 }
 .markdown-body blockquote blockquote::after { content: none; }
 .markdown-body blockquote blockquote strong { color: var(--ink); }
-/* Alternate the fill on odd depths so a panel never sits on its own colour. */
+/* Alternate the fill on odd depths so a panel never sits on its own color. */
 .markdown-body blockquote blockquote blockquote { background: var(--surface-2); }
 .markdown-body blockquote blockquote blockquote blockquote { background: var(--surface); }
 .markdown-body blockquote blockquote blockquote blockquote blockquote { background: var(--surface-2); }

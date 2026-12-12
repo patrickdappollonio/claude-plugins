@@ -134,7 +134,7 @@ Include verbatim:
 
 The orchestrator does the conformance review from this, so it must be complete:
 
-- Each plan item, quoted, with the file:line that fulfils it and the test that proves it — or "not done" with the reason.
+- Each plan item, quoted, with the file:line that fulfills it and the test that proves it — or "not done" with the reason.
 - The exact test commands run and their output summary (pass/fail counts).
 - The test map as executed: the existing tests found for the surface (or the search that found none), and for every test added or changed, *extended* with the file:line of the case, or *new* with its map entry (nearest test, the marked step list, the share).
 - For each plan item, the documents updated for it (file:line) — or "no document describes this" with the search that established it.
