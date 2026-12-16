@@ -14,7 +14,7 @@ The copies under `plugins/visual-docs/skills/<skill>/{server,shared}` are real, 
 
 `tldr`/`summary` (prominent top-of-doc summary card; markdown body), `mermaid`, `nomnoml`, `diff`/`patch`, `migration` (up/down + unified/side-by-side toggle), `api`/`http`, `openapi`/`swagger`, `filetree`/`files` (tree-table with A/M/D/R + notes), `question`/`ask` (interactive; answers post as comments), GitHub admonitions (`> [!NOTE]` …). Authoring reference: `extras/visual-docs/shared/authoring-guide.md`; quality bar: `extras/visual-docs/shared/document-quality.md`.
 
-**When you add a new fence/component, also:** register it in the gutter `COMPONENTS` list (if commentable), document it in `authoring-guide.md` + the README fence table, and **add a rule for it to the linter** (`extras/visual-docs/server/bin/visual-docs-lint.js`) — at minimum recognize its language(s) and validate its shape, so `visual-docs-lint` covers every component.
+**When you add a new fence/component, also:** register it in the gutter `COMPONENTS` list (if commentable), document it in `authoring-guide.md` + the fence table in `plugins/visual-docs/README.md`, and **add a rule for it to the linter** (`extras/visual-docs/server/bin/visual-docs-lint.js`) — at minimum recognize its language(s) and validate its shape, so `visual-docs-lint` covers every component.
 
 ### Comments
 
