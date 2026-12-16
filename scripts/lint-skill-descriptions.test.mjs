@@ -16,8 +16,8 @@ after(() => {
 
 // The script finds its repository from its own location, so each run gets a
 // copy of it inside a temporary repository that holds only the skills under test.
-function lint(skills, env = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'lint-skill-lines-'));
+function lint(skills, env = {}, prefix = 'lint-skill-lines-') {
+  const root = mkdtempSync(join(tmpdir(), prefix));
   roots.push(root);
   mkdirSync(join(root, 'scripts'));
   copyFileSync(join(scriptsDir, 'lint-skill-descriptions.mjs'), join(root, 'scripts', 'lint-skill-descriptions.mjs'));
@@ -68,4 +68,17 @@ test('a long description still only warns', () => {
   const { status, out } = lint({ wordy: skill(10, 'x'.repeat(700)) });
   assert.equal(status, 0);
   assert.match(out, /warning: .*wordy\/SKILL\.md/);
+});
+
+test('a checkout path with a space or a percent sign is linted like any other', () => {
+  const { status, out } = lint({ long: skill(500) }, {}, 'lint skill 100%25 ');
+  assert.equal(status, 1);
+  assert.match(out, /long\/SKILL\.md.*500 lines/);
+});
+
+test('finding no skill at all fails with a message', () => {
+  const { status, out } = lint({});
+  assert.equal(status, 1);
+  assert.match(out, /no skill/i);
+  assert.doesNotMatch(out, /^ok/m);
 });

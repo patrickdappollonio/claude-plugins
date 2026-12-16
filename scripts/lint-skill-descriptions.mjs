@@ -16,9 +16,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WARN_AT = 600;
 const TARGET = 500;
 const MAX_BODY_LINES = 500;
@@ -26,6 +27,11 @@ const MAX_BODY_LINES = 500;
 const files = fs
   .globSync("plugins/*/skills/*/SKILL.md", { cwd: REPO })
   .sort();
+
+if (files.length === 0) {
+  console.log("error: no skill found; expected plugins/*/skills/*/SKILL.md files");
+  process.exit(1);
+}
 
 let warned = 0;
 let failed = 0;

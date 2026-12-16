@@ -140,7 +140,8 @@ function checkSpelling() {
           const before = line[m.index - 1];
           const after = line.slice(m.index + m[0].length, m.index + m[0].length + 2);
           if (after === "()") continue; // a name an outside system defines, such as GitHub Actions' cancelled()
-          if (file === "CLAUDE.md" && before === '"' && after[0] === '"') continue; // the rule that quotes the words
+          if (before === "`" && after[0] === "`" && m[0] === "cancelled") continue; // the conclusion value, alone in a code span
+          if (file === "CLAUDE.md" && line.includes("Write US English everywhere") && before === '"' && after[0] === '"') continue; // the rule that quotes the words
           fail("spelling", file, i + 1, `"${m[0]}" is not US English; use the US spelling`);
         }
       });
@@ -239,7 +240,15 @@ function compareSemver(a, b) {
   if (pa[4] === pb[4]) return 0;
   if (pa[4] === undefined) return 1;
   if (pb[4] === undefined) return -1;
-  return pa[4] < pb[4] ? -1 : 1;
+  const [ia, ib] = [pa[4].split("."), pb[4].split(".")];
+  for (let i = 0; i < Math.min(ia.length, ib.length); i++) {
+    if (ia[i] === ib[i]) continue;
+    const [na, nb] = [/^\d+$/.test(ia[i]), /^\d+$/.test(ib[i])];
+    if (na && nb) return Number(ia[i]) - Number(ib[i]);
+    if (na !== nb) return na ? -1 : 1;
+    return ia[i] < ib[i] ? -1 : 1;
+  }
+  return ia.length - ib.length;
 }
 
 function git(args) {

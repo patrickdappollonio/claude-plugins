@@ -173,10 +173,16 @@ test('spelling: US spellings and words US English also accepts pass', () => {
 test('spelling: a name an outside system defines passes', () => {
   assert.equal(spell('run: ${{ !cancelled() }}\nUse `cancelled()` here.\n').status, 0);
   assert.equal(spell('A cancelled run.\n').status, 1);
+  assert.equal(spell('The conclusion is `cancelled`.\n').status, 0);
+  assert.equal(spell('A `cancelled` run.\n').status, 0);
+  assert.equal(spell('A `cancelled run` here.\n').status, 1);
 });
 
-test('spelling: CLAUDE.md may quote the words and nothing else', () => {
-  assert.equal(spell('Use "color", never "colour" or "behaviour".\n', 'CLAUDE.md').status, 0);
+test('spelling: CLAUDE.md may quote the words on the US English rule line and nothing else', () => {
+  const rule = '- **Write US English everywhere:** Use "color", never "colour" or "behaviour".\n';
+  assert.equal(spell(rule, 'CLAUDE.md').status, 0);
+  assert.equal(spell('Another rule says "colour" is wrong.\n', 'CLAUDE.md').status, 1);
+  assert.equal(spell(`${rule}Another rule says "colour" is wrong.\n`, 'CLAUDE.md').status, 1);
   assert.equal(spell('A colour here.\n', 'CLAUDE.md').status, 1);
   assert.equal(spell('Use "color", never "colour".\n', 'docs/a.md').status, 1);
 });
@@ -368,6 +374,22 @@ test('versions: a string that is not a semver version fails', () => {
   const { status, out } = versions(root);
   assert.equal(status, 1);
   assert.match(out, /next/);
+});
+
+test('versions: prerelease versions order as semver does', () => {
+  const cases = [
+    ['1.0.0-alpha.9', '1.0.0-alpha.10', 0],
+    ['1.0.0-alpha.10', '1.0.0-alpha.9', 1],
+    ['1.0.0-1', '1.0.0-alpha', 0],
+    ['1.0.0-alpha', '1.0.0-1', 1],
+    ['1.0.0-alpha', '1.0.0-alpha.1', 0],
+    ['1.0.0-alpha.1', '1.0.0-alpha', 1],
+  ];
+  for (const [was, now, status] of cases) {
+    const root = versionRepo({ [PJ]: manifest(was) });
+    commit(root, { 'plugins/p/skills/s/SKILL.md': 'two\n', [PJ]: manifest(now) });
+    assert.equal(versions(root).status, status, `${was} -> ${now}`);
+  }
 });
 
 test('versions: hooks, commands, and agents count as shipped', () => {
