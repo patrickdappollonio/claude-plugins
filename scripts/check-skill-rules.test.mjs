@@ -22,7 +22,7 @@ function repo(files = {}, prefix = 'check-skill-rules-', { skill = true } = {}) 
   mkdirSync(join(root, 'scripts'));
   copyFileSync(join(scriptsDir, 'check-skill-rules.mjs'), join(root, 'scripts', 'check-skill-rules.mjs'));
   write(root, { ...(skill ? { 'plugins/base/skills/base/SKILL.md': 'base\n' } : {}), ...files });
-  spawnSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: root, stdio: 'ignore' });
   return root;
 }
 
