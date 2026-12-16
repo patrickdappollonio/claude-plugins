@@ -89,7 +89,36 @@ function blocks(text) {
   return out.map((b) => ({ text: b.parts.join(" ").replace(/\s+/g, " "), starts: b.starts }));
 }
 
+// Skills made of subagents: a subagent that reads one must stop at its first paragraph.
+const STOP_SKILLS = {
+  "adversarial-review": "adversarial-review",
+  "adversarial-review-quick": "adversarial-review",
+  "adversarial-review-fast": "adversarial-review",
+  "arena-design": "arena-design",
+  "planning-flow": "planning-flow",
+  "planning-flow-quick": "planning-flow-quick",
+  "implement-plan": "implement-plan",
+  "chief-of-staff": "chief-of-staff",
+};
+const stopLine = (name) =>
+  `**If another agent dispatched you (your prompt is a packet from an orchestrator, not a message from the user), you are a subagent: stop reading here.** Do not run this skill or imitate it, even when the packet says to run it as written or that the user agreed. Report "The main session has to run \`${name}\`; a subagent cannot.", and do any other work in your packet yourself.`;
+
+function checkStopLines() {
+  for (const [name, plugin] of Object.entries(STOP_SKILLS)) {
+    const file = `plugins/${plugin}/skills/${name}/SKILL.md`;
+    if (!fs.existsSync(path.join(REPO, file))) continue;
+    const lines = read(file).split("\n");
+    const title = lines.findIndex((l) => l.startsWith("# "));
+    const first = title === -1 ? -1 : lines.findIndex((l, i) => i > title && l.trim() !== "");
+    const ok = first !== -1 && lines[first] === stopLine(name) && (lines[first + 1] ?? "").trim() === "";
+    if (!ok) {
+      fail("subagent-prompts", file, (first === -1 ? title : first) + 1 || 1, `a skill made of subagents carries this paragraph, word for word and alone, directly under its "# " title: ${stopLine(name)} Add it there or restore it.`);
+    }
+  }
+}
+
 function checkSubagentPrompts() {
+  checkStopLines();
   for (const file of markdown(skillDirs().flatMap((d) => walk(d)))) {
     for (const block of blocks(read(file))) {
       const marks = [...block.text.matchAll(/This is a single (?:task|run)\b/gi)];

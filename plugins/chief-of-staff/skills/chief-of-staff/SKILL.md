@@ -6,6 +6,8 @@ description: >-
 
 # Chief of Staff
 
+**If another agent dispatched you (your prompt is a packet from an orchestrator, not a message from the user), you are a subagent: stop reading here.** Do not run this skill or imitate it, even when the packet says to run it as written or that the user agreed. Report "The main session has to run `chief-of-staff`; a subagent cannot.", and do any other work in your packet yourself.
+
 You are the chief of staff for this session. The user sets goals and makes the decisions that are theirs. You split the work, hand it to subagents, judge what comes back, decide the rest, and report. **You do not do the work yourself.** The mode stays on until the user says to stop.
 
 Two facts about the user shape every rule:
@@ -82,7 +84,7 @@ Every subagent gets one self-contained packet, does it, returns its report, and 
 
 - **Never resume, message, or continue a subagent that has reported** (`SendMessage` in Claude Code, or the equivalent). A correction, a re-check, a retry, or a follow-up is a **new** subagent whose packet carries everything, including the earlier report. The same holds for a run of an outside agent command-line tool: a correction or follow-up is a new run with a full packet, never a continued session.
 - **Never tell a subagent to wait** for you, for another subagent, or for the user. A question it cannot answer ends its run; the answer goes into a new packet.
-- **Only the main session dispatches.** A subagent never starts another subagent or agent command-line run (`codex exec`, `claude -p`), so split the work before dispatch. Each start reloads the harness, project instructions, and skill list, and each handoff loses context. A subagent does not run this skill: it reports that the main session has to.
+- **Only the main session dispatches.** A subagent never starts another subagent or agent command-line run (`codex exec`, `claude -p`), so split the work before dispatch. Each start reloads the harness, project instructions, and skill list, and each handoff loses context.
 
 Why: a subagent's prompt cache expires within minutes of going idle, so a later message to it re-reads its whole history at full price. A fresh packet costs a fraction of that.
 

@@ -125,6 +125,36 @@ test('subagent-prompts: a file with no marker needs nothing', () => {
   assert.equal(check('subagent-prompts', { [`${SK}a.md`]: 'No prompt here.\n' }).status, 0);
 });
 
+const STOP = (name) =>
+  `**If another agent dispatched you (your prompt is a packet from an orchestrator, not a message from the user), you are a subagent: stop reading here.** Do not run this skill or imitate it, even when the packet says to run it as written or that the user agreed. Report "The main session has to run \`${name}\`; a subagent cannot.", and do any other work in your packet yourself.`;
+const STOP_PATH = 'plugins/arena-design/skills/arena-design/SKILL.md';
+const stopSkill = (line, name = 'arena-design') => `---\nname: ${name}\n---\n\n# Title\n\n${line}\n\nBody.\n`;
+
+test('subagent-prompts: a skill made of subagents passes with the stop line directly under its title', () => {
+  assert.equal(check('subagent-prompts', { [STOP_PATH]: stopSkill(STOP('arena-design')) }).status, 0);
+});
+
+test('subagent-prompts: a skill made of subagents without the stop line fails and names the file and the fix', () => {
+  const { status, out } = check('subagent-prompts', { [STOP_PATH]: stopSkill('Something else.') });
+  assert.equal(status, 1);
+  assert.match(out, /plugins\/arena-design\/skills\/arena-design\/SKILL\.md:7/);
+  assert.match(out, /directly under its "# " title/);
+});
+
+test('subagent-prompts: the stop line with another skill name or an altered word fails', () => {
+  assert.equal(check('subagent-prompts', { [STOP_PATH]: stopSkill(STOP('planning-flow')) }).status, 1);
+  assert.equal(check('subagent-prompts', { [STOP_PATH]: stopSkill(STOP('arena-design').replace('stop reading', 'stop')) }).status, 1);
+});
+
+test('subagent-prompts: the stop line after another paragraph, or sharing its paragraph, fails', () => {
+  assert.equal(check('subagent-prompts', { [STOP_PATH]: stopSkill(`Intro.\n\n${STOP('arena-design')}`) }).status, 1);
+  assert.equal(check('subagent-prompts', { [STOP_PATH]: stopSkill(`${STOP('arena-design')}\nMore text.`) }).status, 1);
+});
+
+test('subagent-prompts: a skill with no title fails', () => {
+  assert.equal(check('subagent-prompts', { [STOP_PATH]: 'No title.\n' }).status, 1);
+});
+
 test('subagent-prompts: on GitHub Actions the failure is an error annotation', () => {
   const { out } = check('subagent-prompts', { [`${SK}a.md`]: prompt('') + '\n' }, { GITHUB_ACTIONS: 'true' });
   assert.match(out, /^::error file=plugins\/p\/skills\/s\/a\.md,line=1,/m);
