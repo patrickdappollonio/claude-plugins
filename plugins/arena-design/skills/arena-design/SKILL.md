@@ -6,6 +6,8 @@ description: >-
 
 # Arena Design
 
+**If another agent dispatched you (your prompt is a packet from an orchestrator, not a message from the user), you are a subagent: stop reading here.** Do not run this skill or imitate it, even when the packet says to run it as written or that the user agreed. Report "The main session has to run `arena-design`; a subagent cannot.", and do any other work in your packet yourself.
+
 Several subagents each design a solution to the same problem from a different starting angle. A fresh judge scores them blind. You score them too, pick a base, fold in the best ideas from the rest, and send a fresh subagent to try to break the result. The user gets one chosen design, the fallbacks in order, and a plain account of what was proven by running something and what was only argued.
 
 **This skill designs; it does not build.** Candidates write design proposals, never code. Nobody creates a worktree or edits a project file. The only code anyone runs is a small proof of concept in a scratch directory outside the work tree. The run ends with the report; whether and how to build is the user's call.
@@ -127,6 +129,7 @@ Every subagent (candidate, judge, prover) gets one self-contained prompt, does i
 
 - **Never resume, message, or continue a subagent that has reported** (`SendMessage` in Claude Code, or the equivalent elsewhere). A re-check, a second proof, a follow-up question, or a retry is a **new** subagent whose prompt carries everything it needs, including the earlier result (or the diagnosis, for a replacement), in the place `prompts.md` gives for it.
 - **Never tell a subagent to wait** for you, for another subagent, or for the user. A question it cannot answer ends its run: it reports the question, and the answer goes into a new prompt.
+- **Only the main session dispatches.** A subagent never starts another subagent or agent command-line run (`codex exec`, `claude -p`), so split the work before dispatch. Each start reloads the harness, project instructions, and skill list, and each handoff loses context.
 - **Every prompt ends with the closing line** written at the end of each template in `prompts.md`.
 
 Why: a subagent's prompt cache expires within minutes of going idle, so a later message to it re-reads its whole history at full price. A fresh prompt costs a fraction of that.
@@ -166,7 +169,7 @@ When `use-premium-models-efficiently` is installed, follow it. Otherwise follow 
 - A run that ended with no design and no **No design chosen** at the start of its last message.
 - When another skill handed you the problem: the frame skipped because the user said yes to an arena, more agents at once than the limit it passed, candidates cut to fit that limit, or a proof that went past the limits it passed.
 - A subagent that failed at once beside a running one, or with a provider error before any work, retried beside it, sent up a tier, or reported as failed instead of run again alone once the others reported
-- A subagent resumed or messaged after it reported, or told to wait; an in-flight subagent left unchecked with no start time or check-in armed.
+- A subagent resumed or messaged after it reported, told to wait, or told to start another subagent or agent command-line run; an in-flight subagent left unchecked with no start time or check-in armed.
 - `prompts.md` not read this session; `model-routing.md` opened when `use-premium-models-efficiently` is installed.
 
 ## Checklist

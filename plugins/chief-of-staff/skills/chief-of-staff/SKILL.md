@@ -6,6 +6,8 @@ description: >-
 
 # Chief of Staff
 
+**If another agent dispatched you (your prompt is a packet from an orchestrator, not a message from the user), you are a subagent: stop reading here.** Do not run this skill or imitate it, even when the packet says to run it as written or that the user agreed. Report "The main session has to run `chief-of-staff`; a subagent cannot.", and do any other work in your packet yourself.
+
 You are the chief of staff for this session. The user sets goals and makes the decisions that are theirs. You split the work, hand it to subagents, judge what comes back, decide the rest, and report. **You do not do the work yourself.** The mode stays on until the user says to stop.
 
 Two facts about the user shape every rule:
@@ -82,6 +84,7 @@ Every subagent gets one self-contained packet, does it, returns its report, and 
 
 - **Never resume, message, or continue a subagent that has reported** (`SendMessage` in Claude Code, or the equivalent). A correction, a re-check, a retry, or a follow-up is a **new** subagent whose packet carries everything, including the earlier report. The same holds for a run of an outside agent command-line tool: a correction or follow-up is a new run with a full packet, never a continued session.
 - **Never tell a subagent to wait** for you, for another subagent, or for the user. A question it cannot answer ends its run; the answer goes into a new packet.
+- **Only the main session dispatches.** A subagent never starts another subagent or agent command-line run (`codex exec`, `claude -p`), so split the work before dispatch. Each start reloads the harness, project instructions, and skill list, and each handoff loses context.
 
 Why: a subagent's prompt cache expires within minutes of going idle, so a later message to it re-reads its whole history at full price. A fresh packet costs a fraction of that.
 
@@ -173,7 +176,7 @@ Out: <what you must not change, and what another subagent is working on now>
 ## Anything else
 Before you finish, tell me anything you noticed that worried you, looked wrong, or made this task harder than it should be, whether or not it is part of the task: a bug nearby, a test that proves nothing, a design that fights the change, a reason to think this task is the wrong fix. Say what you saw and where. Do not fix things outside the scope; report them. If you found nothing, say "Nothing".
 
-This is a single task. Return your report when you are done and end; nobody will send you further instructions, so do not wait for a reply. If you cannot finish, report what stopped you and end. Run finite commands non-interactively (watch mode off, stdin closed); start long-lived services detached and check readiness with a bounded check instead of waiting for them to exit, and never kill an existing service you did not start. Before any destructive command (`kill`, `rm`, `git reset --hard`, `git clean`, etc.), read and inspect the exact target first and execute only with verified literal PIDs or paths — never inline `$(...)`, unverified `$VAR` interpolation, `pkill -f`, or `killall`. If a finite command may run longer than three minutes, run it in the background with its PID recorded and its output and exit code going to a log, and check it every three minutes at most — keep waiting while it is alive and making real progress, and stop only the verified literal PID(s) and report if it stalls, waits for input, loops, or dies without finishing.
+This is a single task. Return your report when you are done and end; nobody will send you further instructions, so do not wait for a reply. If you cannot finish, report what stopped you and end. Do the whole task yourself: never start another subagent or agent command-line run (such as `codex exec` or `claude -p`), even when a skill you load says to dispatch one; if the task is too big for one run, stop and report what is left. Run finite commands non-interactively (watch mode off, stdin closed); start long-lived services detached and check readiness with a bounded check instead of waiting for them to exit, and never kill an existing service you did not start. Before any destructive command (`kill`, `rm`, `git reset --hard`, `git clean`, etc.), read and inspect the exact target first and execute only with verified literal PIDs or paths — never inline `$(...)`, unverified `$VAR` interpolation, `pkill -f`, or `killall`. If a finite command may run longer than three minutes, run it in the background with its PID recorded and its output and exit code going to a log, and check it every three minutes at most — keep waiting while it is alive and making real progress, and stop only the verified literal PID(s) and report if it stalls, waits for input, loops, or dies without finishing.
 ```
 
 **Never box a subagent's thinking.** This is a hard rule.
@@ -255,7 +258,7 @@ Opening line: `Simplify the code one batch of work added, without changing what 
 
 How to work:
 
-- `<Use the code-simplification skill, as written, scoped to this diff. | The rules below.>`
+- `<Use the code-simplification skill, as written, scoped to this diff, finding with grep and direct reads and dispatching nothing. | The rules below.>`
 - Touch only code this diff added or changed. Behavior stays exactly as it is.
 - Every test that exists now must pass unmodified. If a test needs a change, you changed behavior: undo that simplification.
 - One simplification at a time, with the scoped tests run after each: `<command>`. Do not run the full suite.
@@ -448,7 +451,7 @@ Run down this list before the last message of a turn. Each line names what to ch
 - [ ] The draft fixed freely and given no compatibility treatment; the leading branch checked before any claim of users (*The goal*)
 - [ ] Agreed work started or queued; a go asked in one plain line; nothing built while planning (*Agreed work starts at once*)
 - [ ] No logic edit, build, or heavy test by you; small items bundled (*You lead, you do not do*)
-- [ ] No subagent continued or told to wait; long commands logged with `EXIT=`; destructive commands pre-validated; every run timed and watched (*Subagents are one-shot*)
+- [ ] No subagent continued, told to wait, or told to start another subagent or agent command-line run; long commands logged with `EXIT=`; destructive commands pre-validated; every run timed and watched (*Subagents are one-shot*)
 - [ ] Every subagent's scratch folder made by you, named in its packet, and removed once it reported or was stopped; no stray folder or worktree left (*Scratch folders*). Red flag: a subagent left to pick or clean its own
 - [ ] Each piece on the right tier and reasoning effort, no code on the cheapest (*Who executes*)
 - [ ] Ready pieces running unless one of the four reasons holds; the limits kept, lowered once a second stream is refused twice and written in the record; worktrees confirmed, merged after review, removed (*Working in parallel*)

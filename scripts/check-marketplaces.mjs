@@ -15,8 +15,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = "all";
 
 const errors = [];
@@ -39,6 +40,9 @@ const plugins = claude?.filter((n) => n !== BUNDLE);
 
 if (claude && !claude.includes(BUNDLE)) {
   errors.push(`.claude-plugin/marketplace.json has no "${BUNDLE}" entry`);
+}
+if (plugins?.length === 0) {
+  errors.push(`.claude-plugin/marketplace.json lists no plugin besides "${BUNDLE}", so nothing was checked`);
 }
 if (codex?.includes(BUNDLE)) {
   errors.push(`.agents/plugins/marketplace.json lists "${BUNDLE}", but Codex has no plugin dependencies, so it would install nothing`);
