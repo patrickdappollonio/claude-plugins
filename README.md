@@ -73,7 +73,7 @@ npx skills add patrickdappollonio/claude-plugins --all
 npx skills add patrickdappollonio/claude-plugins --skill '*' -a cursor
 ```
 
-Add `-g` to install for your user instead of the current project, and `-a <agent>` to target one agent (`npx skills add … -a cursor`). Update later with `npx skills update`.
+Add `-g` to install for your user instead of the current project, and `-a <agent>` to target one agent (`npx skills add … -a cursor`). To update, see [Updating](#updating).
 
 To install several, repeat the flag — `--skill a --skill b`. A comma-separated list matches nothing and silently installs nothing, so don't use one.
 
@@ -506,8 +506,14 @@ codex plugin marketplace upgrade patrickdappollonio
 `npx skills` — run this from your shell:
 
 ```bash
-npx skills update
+# every skill you installed with npx skills, from this collection or any other
+npx skills update -y
+
+# only the ones you name
+npx skills update adversarial-review recap -y
 ```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
 
 ## Contributing / issues
 

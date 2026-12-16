@@ -44,7 +44,15 @@ This skill combines ideas from three sources into one language-agnostic process:
 npx skills add patrickdappollonio/claude-plugins --skill code-simplification
 ```
 
-Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent. Update later with `npx skills update`.
+Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent.
+
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update code-simplification -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
 
 ## Running it
 
