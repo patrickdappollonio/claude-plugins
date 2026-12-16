@@ -1,7 +1,7 @@
 {
   "name": "read-the-docs-first",
   "description": "Docs-first discipline for external APIs, packages, providers, and fast-moving product behavior.",
-  "version": "1.0.5",
+  "version": "1.0.4",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

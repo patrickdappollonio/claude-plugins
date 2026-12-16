@@ -1,7 +1,7 @@
 {
   "name": "effective-communicator",
   "description": "Plain-language communication for readers who cannot see the code, using Simplified Technical English and outcome-first explanations.",
-  "version": "0.1.5",
+  "version": "0.1.4",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"
