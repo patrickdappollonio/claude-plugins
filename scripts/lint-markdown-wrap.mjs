@@ -73,8 +73,14 @@ function check(file) {
   return hits;
 }
 
+const files = listFiles(process.argv.slice(2));
+if (files.length === 0) {
+  console.error("No Markdown file found to check.");
+  process.exit(1);
+}
+
 let failed = 0;
-for (const file of listFiles(process.argv.slice(2))) {
+for (const file of files) {
   const hits = check(file);
   if (hits.length === 0) continue;
   failed += 1;

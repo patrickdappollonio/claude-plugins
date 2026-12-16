@@ -106,7 +106,11 @@ const stopLine = (name) =>
 function checkStopLines() {
   for (const [name, plugin] of Object.entries(STOP_SKILLS)) {
     const file = `plugins/${plugin}/skills/${name}/SKILL.md`;
-    if (!fs.existsSync(path.join(REPO, file))) continue;
+    if (!fs.existsSync(path.join(REPO, file))) {
+      // A plugin folder that is absent altogether is a checkout without that plugin.
+      if (fs.existsSync(path.join(REPO, "plugins", plugin))) fail("subagent-prompts", file, 1, `${file} is missing, but "${name}" is listed in STOP_SKILLS; if the skill was renamed, moved, or deleted, update STOP_SKILLS in scripts/check-skill-rules.mjs`);
+      continue;
+    }
     const lines = read(file).split("\n");
     const title = lines.findIndex((l) => l.startsWith("# "));
     const first = title === -1 ? -1 : lines.findIndex((l, i) => i > title && l.trim() !== "");
@@ -160,8 +164,22 @@ const SPELLING = new RegExp(
   "gi",
 );
 
+/** Markdown files git tracks, plus untracked ones that are not ignored; vendored and node_modules files are left out. */
+function spellingFiles() {
+  const listed = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"]);
+  if (!listed.ok) {
+    fail("spelling", ".", 1, `git ls-files failed (${listed.err}), so the Markdown files are unknown; fix the repository and run again`);
+    return [];
+  }
+  const files = new Set(listed.out.split("\0").filter((f) => f && !f.split("/").some((s) => SKIPPED_DIRS.has(s))));
+  return [...files].filter((f) => {
+    const stat = fs.lstatSync(path.join(REPO, f), { throwIfNoEntry: false }); // a tracked file deleted from the working tree
+    return stat && !stat.isSymbolicLink();
+  });
+}
+
 function checkSpelling() {
-  for (const file of markdown(walk("."))) {
+  for (const file of spellingFiles()) {
     read(file)
       .split("\n")
       .forEach((line, i) => {
@@ -360,6 +378,7 @@ if (unknown.length > 0) {
 }
 
 const run = names.length > 0 ? names : Object.keys(CHECKS);
+if (skillDirs().length === 0) fail("skills", ".", 1, "no skill found under plugins/*/skills/, so the checks had nothing to look at; run this from a checkout that holds the skills");
 for (const name of run) CHECKS[name]();
 
 for (const { check, file, line, message } of errors) {

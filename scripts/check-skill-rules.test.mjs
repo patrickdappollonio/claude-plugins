@@ -14,13 +14,15 @@ after(() => {
 });
 
 // The script finds its repository from its own location, so each run gets a
-// copy of it inside a temporary repository that holds only the files under test.
-function repo(files = {}, prefix = 'check-skill-rules-') {
+// copy of it inside a temporary git repository that holds the files under test
+// and, unless told otherwise, one skill, since a repository with none fails.
+function repo(files = {}, prefix = 'check-skill-rules-', { skill = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), prefix));
   roots.push(root);
   mkdirSync(join(root, 'scripts'));
   copyFileSync(join(scriptsDir, 'check-skill-rules.mjs'), join(root, 'scripts', 'check-skill-rules.mjs'));
-  write(root, files);
+  write(root, { ...(skill ? { 'plugins/base/skills/base/SKILL.md': 'base\n' } : {}), ...files });
+  spawnSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
   return root;
 }
 
@@ -155,6 +157,17 @@ test('subagent-prompts: a skill with no title fails', () => {
   assert.equal(check('subagent-prompts', { [STOP_PATH]: 'No title.\n' }).status, 1);
 });
 
+test('subagent-prompts: a listed skill whose SKILL.md is gone from an existing plugin fails and says to update the list', () => {
+  const { status, out } = check('subagent-prompts', { 'plugins/arena-design/README.md': 'r\n' });
+  assert.equal(status, 1);
+  assert.match(out, /plugins\/arena-design\/skills\/arena-design\/SKILL\.md/);
+  assert.match(out, /STOP_SKILLS/);
+});
+
+test('subagent-prompts: a listed skill whose plugin folder is absent is skipped', () => {
+  assert.equal(check('subagent-prompts', {}).status, 0);
+});
+
 test('subagent-prompts: on GitHub Actions the failure is an error annotation', () => {
   const { out } = check('subagent-prompts', { [`${SK}a.md`]: prompt('') + '\n' }, { GITHUB_ACTIONS: 'true' });
   assert.match(out, /^::error file=plugins\/p\/skills\/s\/a\.md,line=1,/m);
@@ -228,6 +241,32 @@ test('spelling: vendored files and node_modules are not checked', () => {
 
 test('spelling: only Markdown is checked', () => {
   assert.equal(check('spelling', { 'a.txt': 'colour\n', 'a.js': 'const colour = 1;\n' }).status, 0);
+});
+
+test('spelling: a git worktree inside the checkout and an ignored file are not checked', () => {
+  const root = repo({ 'docs/a.md': 'fine\n', '.gitignore': 'ignored.md\n' });
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'base');
+  git(root, 'worktree', 'add', '-q', '.claude/worktrees/w', '-b', 'w');
+  write(root, { '.claude/worktrees/w/docs/b.md': 'colour\n', 'ignored.md': 'colour\n' });
+  const { status, out } = run(root, ['spelling']);
+  assert.equal(status, 0, out);
+  write(root, { 'untracked.md': 'colour\n' });
+  assert.equal(run(root, ['spelling']).status, 1);
+});
+
+test('spelling: a failing git ls-files fails the run with a message', () => {
+  const { status, out } = run(repo(), ['spelling'], brokenGit('ls-files'));
+  assert.equal(status, 1);
+  assert.match(out, /git ls-files.*boom from ls-files/);
+});
+
+test('a repository with no skill fails with a message, whichever check runs', () => {
+  for (const name of ['spelling', 'copies']) {
+    const { status, out } = run(repo({ 'docs/a.md': 'fine\n' }, 'check-skill-rules-', { skill: false }), [name]);
+    assert.equal(status, 1, name);
+    assert.match(out, /no skill/);
+  }
 });
 
 // --- self-contained ---
