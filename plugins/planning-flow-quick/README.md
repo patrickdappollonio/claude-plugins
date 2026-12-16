@@ -35,6 +35,14 @@ codex plugin add planning-flow-quick@patrickdappollonio
 npx skills add patrickdappollonio/claude-plugins --skill planning-flow-quick
 ```
 
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update planning-flow-quick -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
+
 ## Running it
 
 ```

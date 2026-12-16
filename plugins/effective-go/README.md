@@ -52,4 +52,12 @@ or, for any other agent:
 npx skills add patrickdappollonio/claude-plugins --skill effective-go
 ```
 
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update effective-go -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
+
 Then just write Go — it loads itself.
