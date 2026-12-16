@@ -45,7 +45,15 @@ codex plugin add planning-flow@patrickdappollonio
 npx skills add patrickdappollonio/claude-plugins --skill planning-flow
 ```
 
-Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent. Update later with `npx skills update`.
+Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent.
+
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update planning-flow -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
 
 ## Running it
 

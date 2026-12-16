@@ -120,7 +120,15 @@ That installs **all three skills** — your agent picks the size from how you as
 npx skills add patrickdappollonio/claude-plugins --skill adversarial-review --skill adversarial-review-quick --skill adversarial-review-fast
 ```
 
-Each skill is self-contained, so either one works installed on its own. Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent. Update later with `npx skills update`.
+Each skill is self-contained, so either one works installed on its own. Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent.
+
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update adversarial-review adversarial-review-fast adversarial-review-quick -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
 
 ## Running it
 

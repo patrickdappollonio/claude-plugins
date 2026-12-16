@@ -39,7 +39,15 @@ It composes with other skills: when a review, scan, audit, or debug pass (e.g. `
 npx skills add patrickdappollonio/claude-plugins --skill effective-communicator
 ```
 
-Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent. Update later with `npx skills update`.
+Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent.
+
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update effective-communicator -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
 
 ## License
 

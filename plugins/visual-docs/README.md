@@ -21,7 +21,15 @@ Inspired by [BuilderIO's `/visual-plan` and `/visual-recap`](https://github.com/
 npx skills add patrickdappollonio/claude-plugins --skill visual-plan --skill visual-recap
 ```
 
-Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent. Update later with `npx skills update`.
+Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent.
+
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update visual-plan visual-recap -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
 
 That's it, either way. The renderer travels inside each skill, so there is nothing else to install and no difference between the two routes at runtime. The server has zero npm dependencies (any Node.js ≥ 18 runs it).
 

@@ -41,7 +41,15 @@ codex plugin add implement-plan@patrickdappollonio
 npx skills add patrickdappollonio/claude-plugins --skill implement-plan
 ```
 
-Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent. Update later with `npx skills update`.
+Add `-g` to install for your user instead of just this project, and `-a <agent>` to target one agent.
+
+**To update** an `npx skills` install later:
+
+```bash
+npx skills update implement-plan -y
+```
+
+If you installed with `-g`, update with `-g` in place of `-y`. A session that is already open may keep the old version, so start a new one after updating.
 
 ## Running it
 
