@@ -15,8 +15,8 @@ after(() => {
 
 // The script finds its repository from its own location, so each run gets a
 // copy of it inside a temporary repository that holds only the files under test.
-function repo(files = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'check-skill-rules-'));
+function repo(files = {}, prefix = 'check-skill-rules-') {
+  const root = mkdtempSync(join(tmpdir(), prefix));
   roots.push(root);
   mkdirSync(join(root, 'scripts'));
   copyFileSync(join(scriptsDir, 'check-skill-rules.mjs'), join(root, 'scripts', 'check-skill-rules.mjs'));
@@ -108,6 +108,19 @@ test('subagent-prompts: the sentence in the next paragraph does not cover a prom
   assert.equal(status, 1);
 });
 
+test('subagent-prompts: a marker inside quotes needs the sentence inside the same quotes', () => {
+  const outside = `"This is a single task. Return." Elsewhere: ${TASK}\n`;
+  const { status, out } = check('subagent-prompts', { [`${SK}a.md`]: outside });
+  assert.equal(status, 1);
+  assert.match(out, /a\.md:1/);
+  assert.equal(check('subagent-prompts', { [`${SK}a.md`]: `Send "${prompt()}" then stop.\n` }).status, 0);
+});
+
+test('subagent-prompts: the marker matches in any letter case', () => {
+  assert.equal(check('subagent-prompts', { [`${SK}a.md`]: 'THIS IS A SINGLE TASK. Return.\n' }).status, 1);
+  assert.equal(check('subagent-prompts', { [`${SK}a.md`]: `this is a single run. ${SLICE}\n` }).status, 0);
+});
+
 test('subagent-prompts: a file with no marker needs nothing', () => {
   assert.equal(check('subagent-prompts', { [`${SK}a.md`]: 'No prompt here.\n' }).status, 0);
 });
@@ -133,6 +146,15 @@ test('spelling: British and Canadian spellings fail with file and line', () => {
     assert.equal(status, 1, word);
     assert.match(out, /docs\/a\.md:2/, word);
     assert.match(out, new RegExp(word), word);
+  }
+});
+
+test('spelling: British words behind a common prefix fail', () => {
+  for (const word of ['reorganise', 'unlabelled', 'mislabelled', 'relabelled', 'recolour', 'misbehaviour', 'unrecognised', 'Reorganised']) {
+    assert.equal(spell(`a ${word} b\n`).status, 1, word);
+  }
+  for (const word of ['reorganize', 'unlabeled', 'recolor', 'misbehavior', 'unrecognized', 'unreal', 'prefix']) {
+    assert.equal(spell(`a ${word} b\n`).status, 0, word);
   }
 });
 
@@ -196,6 +218,12 @@ test('self-contained: a named path outside the skill fails when it exists', () =
   assert.equal(sc('Read plugins/p/skills/other/x.md first.\n').status, 1);
 });
 
+test('self-contained: a prose path that leaves the skill fails in other forms too', () => {
+  assert.equal(sc('Read ./../other/x.md first.\n').status, 1);
+  assert.equal(sc('see:../other/x.md\n').status, 1);
+  assert.equal(sc('Read ../other/missing.md first.\n').status, 1);
+});
+
 test('self-contained: a path about the reader machine passes', () => {
   assert.equal(sc('Run `git worktree add ../<repo>-<slice> -b b`.\n').status, 0);
   assert.equal(sc('Put it in ../my-feature or plugins/mine/x.md of their repo.\n').status, 0);
@@ -231,39 +259,56 @@ test('self-contained: vendored Markdown is not checked', () => {
 // --- copies ---
 
 const AR = 'plugins/adversarial-review/skills/';
-const trio = (qf, rs = 'same\n') => ({
-  [`${AR}adversarial-review/question-format.md`]: qf[0],
-  [`${AR}adversarial-review-quick/question-format.md`]: qf[1],
-  [`${AR}adversarial-review-fast/question-format.md`]: qf[2],
-  [`${AR}adversarial-review/review-snapshot.md`]: rs,
-  [`${AR}adversarial-review-fast/review-snapshot.md`]: rs,
-});
+const SHARED = ['question-format.md', 'review-snapshot.md'];
+const ALL = ['adversarial-review', 'adversarial-review-quick', 'adversarial-review-fast'];
+// Every shared file in every skill that must carry it, each holding `body`.
+const full = (body = 'same\n') => {
+  const files = {};
+  for (const skill of ALL) for (const name of SHARED) files[`${AR}${skill}/${name}`] = body;
+  for (const skill of ALL.slice(0, 2)) files[`${AR}${skill}/gate-charters.md`] = body;
+  return files;
+};
 
 test('copies: identical files pass and SKILL.md may differ', () => {
-  const files = { ...trio(['q\n', 'q\n', 'q\n']), [`${AR}adversarial-review/SKILL.md`]: 'a\n', [`${AR}adversarial-review-fast/SKILL.md`]: 'b\n' };
+  const files = { ...full(), [`${AR}adversarial-review/SKILL.md`]: 'a\n', [`${AR}adversarial-review-fast/SKILL.md`]: 'b\n' };
   const { status, out } = check('copies', files);
   assert.equal(status, 0, out);
 });
 
 test('copies: a file that differs in one skill fails and names the files', () => {
-  const { status, out } = check('copies', trio(['q\n', 'q\n', 'q changed\n']));
+  const { status, out } = check('copies', { ...full(), [`${AR}adversarial-review-fast/question-format.md`]: 'q changed\n' });
   assert.equal(status, 1);
   assert.match(out, /adversarial-review-fast\/question-format\.md/);
   assert.match(out, /adversarial-review\/question-format\.md/);
 });
 
 test('copies: a one-byte difference such as a trailing newline fails', () => {
-  assert.equal(check('copies', trio(['q\n', 'q\n', 'q'])).status, 1);
+  assert.equal(check('copies', { ...full(), [`${AR}adversarial-review-fast/question-format.md`]: 'same' }).status, 1);
 });
 
 test('copies: a file only two skills carry must match in those two', () => {
-  const same = { [`${AR}adversarial-review/gate-charters.md`]: 'g\n', [`${AR}adversarial-review-quick/gate-charters.md`]: 'g\n' };
-  assert.equal(check('copies', { ...same }).status, 0);
-  assert.equal(check('copies', { ...same, [`${AR}adversarial-review-quick/gate-charters.md`]: 'h\n' }).status, 1);
+  const files = full();
+  assert.equal(check('copies', files).status, 0);
+  assert.equal(check('copies', { ...files, [`${AR}adversarial-review-quick/gate-charters.md`]: 'h\n' }).status, 1);
+});
+
+test('copies: a shared file missing from a skill fails and names the file', () => {
+  for (const missing of [`${AR}adversarial-review-fast/question-format.md`, `${AR}adversarial-review-quick/review-snapshot.md`, `${AR}adversarial-review-quick/gate-charters.md`, `${AR}adversarial-review/gate-charters.md`]) {
+    const files = full();
+    delete files[missing];
+    const { status, out } = check('copies', files);
+    assert.equal(status, 1, missing);
+    assert.ok(out.includes(missing), out);
+  }
 });
 
 test('copies: a file that only one skill carries needs no partner', () => {
-  assert.equal(check('copies', { [`${AR}adversarial-review/only.md`]: 'x\n' }).status, 0);
+  assert.equal(check('copies', { ...full(), [`${AR}adversarial-review/only.md`]: 'x\n' }).status, 0);
+});
+
+test('copies: a repository without the plugin passes', () => {
+  assert.equal(check('copies', { 'plugins/p/skills/s/SKILL.md': 'x\n' }).status, 0);
+  assert.equal(check('copies', {}).status, 0);
 });
 
 // --- versions ---
@@ -272,13 +317,13 @@ const manifest = (version) => JSON.stringify({ name: 'p', version }) + '\n';
 const PJ = 'plugins/p/.claude-plugin/plugin.json';
 
 // A repository with a `main` branch holding plugin p at 1.0.0 and a `feature` branch checked out.
-function versionRepo(extra = {}) {
+function versionRepo(extra = {}, prefix) {
   const root = repo({
     [PJ]: manifest('1.0.0'),
     'plugins/p/skills/s/SKILL.md': 'one\n',
     'plugins/p/README.md': 'readme\n',
     ...extra,
-  });
+  }, prefix);
   git(root, 'init', '-q', '-b', 'main');
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'base');
@@ -382,6 +427,51 @@ test('versions: an uncommitted change is checked too', () => {
   assert.equal(versions(root).status, 0);
 });
 
+test('versions: a new untracked file in a plugin counts', () => {
+  const root = versionRepo();
+  write(root, { 'plugins/p/skills/s/new.md': 'new\n' });
+  const { status, out } = versions(root);
+  assert.equal(status, 1);
+  assert.match(out, /plugins\/p\/skills\/s\/new\.md/);
+  write(root, { [PJ]: manifest('1.0.1') });
+  assert.equal(versions(root).status, 0);
+});
+
+// A git that fails for the named subcommand and runs the real one otherwise.
+function brokenGit(subcommand) {
+  const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  const dir = mkdtempSync(join(tmpdir(), 'check-skill-rules-shim-'));
+  roots.push(dir);
+  writeFileSync(join(dir, 'git'), `#!/bin/sh\ncase "$1" in ${subcommand}) echo "boom from ${subcommand}" >&2; exit 3;; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  return { PATH: `${dir}:${process.env.PATH}` };
+}
+
+test('versions: a failing git diff or git ls-files fails the run with a message', () => {
+  for (const subcommand of ['diff', 'ls-files']) {
+    const root = versionRepo();
+    const { status, out } = run(root, ['versions', '--base', 'main'], brokenGit(subcommand));
+    assert.equal(status, 1, subcommand);
+    assert.match(out, new RegExp(`git ${subcommand}.*boom from ${subcommand}`), out);
+  }
+});
+
+test('versions: a plugin.json that is not JSON is a finding naming the file, and other findings still print', () => {
+  const root = versionRepo({ 'docs/a.md': 'ok\n' });
+  commit(root, { [PJ]: '{ nope', 'plugins/p/skills/s/SKILL.md': 'two\n', 'docs/a.md': 'colour\n' });
+  const { status, out } = run(root, ['--base', 'main']);
+  assert.equal(status, 1);
+  assert.match(out, /plugins\/p\/\.claude-plugin\/plugin\.json.*JSON/);
+  assert.match(out, /docs\/a\.md:1/);
+});
+
+test('versions: a plugin.json that was not JSON at the merge base is a finding naming the file', () => {
+  const root = versionRepo({ [PJ]: '{ nope' });
+  commit(root, { [PJ]: manifest('1.0.1'), 'plugins/p/skills/s/SKILL.md': 'two\n' });
+  const { status, out } = versions(root);
+  assert.equal(status, 1);
+  assert.match(out, /plugins\/p\/\.claude-plugin\/plugin\.json.*JSON/);
+});
+
 test('versions: only the plugin that changed needs the bump', () => {
   const root = versionRepo({ 'plugins/q/.claude-plugin/plugin.json': manifest('2.0.0'), 'plugins/q/skills/s/SKILL.md': 'q\n' });
   commit(root, { 'plugins/p/skills/s/SKILL.md': 'two\n', [PJ]: manifest('1.0.1') });
@@ -423,6 +513,26 @@ test('with no check named, every check runs and a failure in any one fails', () 
   assert.equal(status, 1);
   assert.match(out, /docs\/a\.md:1/);
   assert.equal(run(repo({ 'docs/a.md': 'color\n' }), ['spelling']).status, 0);
+});
+
+test('--base with no value is a usage error', () => {
+  const root = repo();
+  for (const args of [['--base'], ['versions', '--base']]) {
+    const { status, out } = run(root, args);
+    assert.equal(status, 2, args.join(' '));
+    assert.match(out, /--base/);
+  }
+});
+
+test('a checkout whose path holds a space or a percent sign is checked like any other', () => {
+  const run1 = (name, files) => run(repo(files, 'check skill%20rules '), [name]);
+  assert.equal(run1('spelling', { 'docs/a.md': 'colour\n' }).status, 1);
+  assert.equal(run1('subagent-prompts', { [`${SK}a.md`]: prompt('') + '\n' }).status, 1);
+  assert.equal(run1('self-contained', { ...other, [`${SC}SKILL.md`]: '[x](../other/x.md)\n' }).status, 1);
+  assert.equal(run1('copies', { ...full(), [`${AR}adversarial-review-fast/question-format.md`]: 'q changed\n' }).status, 1);
+  const root = versionRepo({}, 'check skill%20rules ');
+  commit(root, { 'plugins/p/skills/s/SKILL.md': 'two\n' });
+  assert.equal(versions(root).status, 1);
 });
 
 test('an unknown check name is an error', () => {

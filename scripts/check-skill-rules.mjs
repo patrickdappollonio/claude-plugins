@@ -17,8 +17,9 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKIPPED_DIRS = new Set([".git", "node_modules", "vendor"]);
 const errors = [];
 
@@ -91,9 +92,15 @@ function blocks(text) {
 function checkSubagentPrompts() {
   for (const file of markdown(skillDirs().flatMap((d) => walk(d)))) {
     for (const block of blocks(read(file))) {
-      const marks = [...block.text.matchAll(/This is a single (?:task|run)\b/g)];
+      const marks = [...block.text.matchAll(/This is a single (?:task|run)\b/gi)];
       marks.forEach((mark, n) => {
-        const segment = block.text.slice(mark.index, marks[n + 1]?.index ?? block.text.length);
+        let end = marks[n + 1]?.index ?? block.text.length;
+        // A marker inside double quotes owns only what the quotes hold.
+        if (block.text.slice(0, mark.index).split('"').length % 2 === 0) {
+          const close = block.text.indexOf('"', mark.index);
+          if (close !== -1) end = Math.min(end, close);
+        }
+        const segment = block.text.slice(mark.index, end);
         if (segment.includes(NESTED_TASK) || segment.includes(NESTED_SLICE)) return;
         const line = [...block.starts].reverse().find((s) => s.at <= mark.index)?.line ?? 1;
         fail("subagent-prompts", file, line, `this prompt ends "${mark[0]}" but does not carry, word for word after it, the sentence "${NESTED_TASK}" (or its "slice" form); add it or restore it`);
@@ -107,8 +114,9 @@ function checkSubagentPrompts() {
 const IS_SUFFIXES = "(?:e|es|ed|ing|er|ers|ation|ations)";
 const ISE_STEMS =
   "organis|realis|recognis|normalis|serialis|optimis|summaris|customis|minimis|maximis|prioritis|synchronis|utilis|sanitis|finalis|authoris|standardis|visualis|capitalis|initialis|generalis|specialis|characteris|categoris|materialis|modernis|centralis|formalis|localis|stabilis|harmonis|criticis|apologis|digitis|emphasis";
+const PREFIXES = "re|un|mis|dis|de|over|under|non|pre|co|out";
 const SPELLING = new RegExp(
-  `\\b(?:` +
+  `\\b(?:${PREFIXES})?(?:` +
     [
       `(?:behaviour|colour|favour|honour|neighbour|labour|humour|flavour|harbour|rumour|vapour|savour|armour|odour|rigour|vigour)\\w*`,
       `(?:${ISE_STEMS})${IS_SUFFIXES}`,
@@ -174,12 +182,14 @@ function checkSelfContained() {
             const resolved = target.startsWith("/") ? target : path.resolve(REPO, path.dirname(file), target);
             if (target.startsWith("/") || !inside(resolved)) report(line, raw, "links outside its skill directory");
           }
-          // A path in prose names a file outside the skill only when it is a real one here;
-          // a template such as ../<repo>-<slice> is the reader's own machine.
-          for (const m of text.matchAll(/(?:^|[\s`'"(\[])((?:\.\.\/|plugins\/|extras\/)[^\s`'")\]]*)/g)) {
+          // A path in prose names a file outside the skill only when it is a real one here
+          // or in a real skill; a template such as ../<repo>-<slice> is the reader's own machine.
+          for (const m of text.matchAll(/(?:^|[\s`'"(\[:])((?:(?:\.\/)*\.\.\/|plugins\/|extras\/)[^\s`'")\]]*)/g)) {
             const token = m[1].replace(/[.,;:!?]+$/, "");
-            const resolved = path.resolve(REPO, token.startsWith("../") ? path.dirname(file) : ".", token);
-            if (fs.existsSync(resolved) && !inside(resolved)) report(line, token, "names a path outside its skill directory");
+            const resolved = path.resolve(REPO, token.startsWith(".") ? path.dirname(file) : ".", token);
+            const inSkill = (d) => resolved === path.join(REPO, d) || resolved.startsWith(path.join(REPO, d) + path.sep);
+            // A missing file still counts when it sits in a real skill directory.
+            if (!inside(resolved) && (fs.existsSync(resolved) || skillDirs().some(inSkill))) report(line, token, "names a path outside its skill directory");
           }
         });
     }
@@ -189,8 +199,18 @@ function checkSelfContained() {
 // ---------------------------------------------------------------- copies
 
 const SHARED_PLUGIN = "adversarial-review";
+const THREE = ["adversarial-review", "adversarial-review-quick", "adversarial-review-fast"];
+// Files every listed skill must carry; any other same-named files are compared too.
+const REQUIRED = { "question-format.md": THREE, "review-snapshot.md": THREE, "gate-charters.md": THREE.slice(0, 2) };
 
 function checkCopies() {
+  if (!fs.existsSync(path.join(REPO, "plugins", SHARED_PLUGIN))) return;
+  for (const [name, skills] of Object.entries(REQUIRED)) {
+    for (const skill of skills) {
+      const file = `plugins/${SHARED_PLUGIN}/skills/${skill}/${name}`;
+      if (!fs.existsSync(path.join(REPO, file))) fail("copies", file, 1, `${name} is missing; every ${skills.join(", ")} skill must carry it, identical, so copy it from another`);
+    }
+  }
   const byName = new Map();
   for (const dir of skillDirs().filter((d) => d.startsWith(`plugins/${SHARED_PLUGIN}/`))) {
     for (const entry of fs.readdirSync(path.join(REPO, dir), { withFileTypes: true })) {
@@ -224,7 +244,7 @@ function compareSemver(a, b) {
 
 function git(args) {
   const r = spawnSync("git", args, { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 });
-  return { ok: r.status === 0, out: r.stdout ?? "" };
+  return { ok: r.status === 0, out: r.stdout ?? "", err: (r.stderr || r.error?.message || "").trim() };
 }
 
 function checkVersions(base) {
@@ -234,10 +254,16 @@ function checkVersions(base) {
     return;
   }
   const from = mergeBase.out.trim();
-  const changed = [
-    ...git(["diff", "--name-only", "-z", "--no-renames", from, "--", "plugins"]).out.split("\0"),
-    ...git(["ls-files", "-z", "--others", "--exclude-standard", "--", "plugins"]).out.split("\0"),
-  ].filter(Boolean);
+  const listings = [
+    ["diff", "--name-only", "-z", "--no-renames", from, "--", "plugins"],
+    ["ls-files", "-z", "--others", "--exclude-standard", "--", "plugins"],
+  ].map(git);
+  const broken = listings.findIndex((l) => !l.ok);
+  if (broken !== -1) {
+    fail("versions", ".", 1, `git ${broken === 0 ? "diff" : "ls-files"} failed (${listings[broken].err}), so the changed plugins are unknown; fix the repository and run again`);
+    return;
+  }
+  const changed = listings.flatMap((l) => l.out.split("\0")).filter(Boolean);
   const shipped = new Map();
   for (const file of changed) {
     const m = /^plugins\/([^/]+)\/(?:skills|hooks|commands|agents)\//.exec(file);
@@ -247,7 +273,16 @@ function checkVersions(base) {
     const manifest = `plugins/${plugin}/.claude-plugin/plugin.json`;
     const before = git(["show", `${from}:${manifest}`]);
     if (!before.ok || !fs.existsSync(path.join(REPO, manifest))) continue; // a new or a removed plugin
-    const [was, now] = [JSON.parse(before.out).version, JSON.parse(read(manifest)).version];
+    const parse = (text, where) => {
+      try {
+        return JSON.parse(text).version;
+      } catch (e) {
+        fail("versions", manifest, 1, `${manifest} ${where} is not valid JSON (${e.message}); fix it so the version can be compared`);
+        return null;
+      }
+    };
+    const [was, now] = [parse(before.out, `on ${base}`), parse(read(manifest), "in this checkout")];
+    if (was === null || now === null) continue;
     const line = read(manifest).split("\n").findIndex((l) => l.includes('"version"')) + 1 || 1;
     const what = `${files[0]}${files.length > 1 ? ` and ${files.length - 1} more` : ""}`;
     if (typeof now !== "string" || !SEMVER.test(now) || typeof was !== "string" || !SEMVER.test(was)) {
@@ -272,8 +307,13 @@ const args = process.argv.slice(2);
 let base = "origin/main";
 const names = [];
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--base") base = args[++i];
-  else names.push(args[i]);
+  if (args[i] === "--base") {
+    base = args[++i];
+    if (base === undefined) {
+      console.error("--base needs a value, such as --base origin/main");
+      process.exit(2);
+    }
+  } else names.push(args[i]);
 }
 const unknown = names.filter((n) => !(n in CHECKS));
 if (unknown.length > 0) {
