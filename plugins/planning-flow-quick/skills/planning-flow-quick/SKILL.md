@@ -1,7 +1,7 @@
 ---
 name: planning-flow-quick
 description: >-
-  Use when the user wants a quick plan for a small coding change — "quick plan", "plan this small fix", "/planning-flow-quick <ask>" — such as a renamed title, a corrected message, a one-function bug fix, or a small option, where full codebase research, several reviews, and an interview would cost more than the work.
+  Use when the user wants a quick plan for a small coding change — "quick plan", "plan this small fix", "/planning-flow-quick" — such as a renamed title, a corrected message, a one-function bug fix, or a small option, where full codebase research, several reviews, and an interview would cost more than the work.
 ---
 
 # Planning Flow — Quick

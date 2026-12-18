@@ -9,6 +9,7 @@ on:
       - "plugins/*/.claude-plugin/plugin.json"
       - "plugins/*/.codex-plugin/plugin.json"
       - "scripts/check-marketplaces.mjs"
+      - "scripts/check-marketplaces.test.mjs"
       - ".github/workflows/marketplace.yml"
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - "plugins/*/.claude-plugin/plugin.json"
       - "plugins/*/.codex-plugin/plugin.json"
       - "scripts/check-marketplaces.mjs"
+      - "scripts/check-marketplaces.test.mjs"
       - ".github/workflows/marketplace.yml"
 
 permissions:
@@ -35,3 +37,7 @@ jobs:
 
       - name: Check marketplaces
         run: npm run lint:marketplace
+
+      - name: Test the marketplace check
+        if: ${{ !cancelled() }}
+        run: node --test scripts/check-marketplaces.test.mjs

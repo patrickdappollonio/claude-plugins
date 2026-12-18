@@ -1,7 +1,7 @@
 {
   "name": "chief-of-staff",
-  "description": "Turns the main agent into a chief of staff for a development session: it hands every change to one-shot subagents on cheaper models, reviews what they return as if it were wrong, takes an unbiased second opinion, decides everything that does not change what users get, proves doubts with a quick proof of concept instead of asking, keeps full test runs to one at a time so the machine stays usable, keeps its record outside the work tree, answers you in plain conversation, and after a stretch of work reports in one short list: what was done, decisions made, what is pending for you, and what is next.",
-  "version": "0.24.0",
+  "description": "Turns the main agent into a chief of staff for a session: one-shot subagents on cheaper models make every change, results are reviewed as if wrong with an unbiased second opinion, internal decisions and proof-of-concept checks happen without asking, full test suites run one at a time, the record stays outside the work tree, and replies stay conversational while work reports cover what was done, decided, pending, and next.",
+  "version": "0.24.1",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

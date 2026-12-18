@@ -64,10 +64,61 @@ test('on GitHub Actions the failure is an error annotation', () => {
   assert.match(out, /^::error file=plugins\/p\/skills\/long\/SKILL\.md,/m);
 });
 
-test('a long description still only warns', () => {
-  const { status, out } = lint({ wordy: skill(10, 'x'.repeat(700)) });
+test('a 500-character description passes', () => {
+  const { status } = lint({ boundary: skill(10, 'x'.repeat(500)) });
   assert.equal(status, 0);
-  assert.match(out, /warning: .*wordy\/SKILL\.md/);
+});
+
+test('a 501-character description fails and names the file and count', () => {
+  const { status, out } = lint({ wordy: skill(10, 'x'.repeat(501)) });
+  assert.equal(status, 1);
+  assert.match(out, /plugins\/p\/skills\/wordy\/SKILL\.md/);
+  assert.match(out, /501/);
+  assert.doesNotMatch(out, /^ok:/m);
+});
+
+test('on GitHub Actions a description over 500 characters is an error annotation', () => {
+  const { status, out } = lint({ wordy: skill(10, 'x'.repeat(501)) }, { GITHUB_ACTIONS: 'true' });
+  assert.equal(status, 1);
+  assert.match(out, /^::error file=plugins\/p\/skills\/wordy\/SKILL\.md,/m);
+});
+
+test('a description containing an XML tag fails', () => {
+  const { status, out } = lint({ tagged: skill(10, '"Use when testing /cmd <ask>."') });
+  assert.equal(status, 1);
+  assert.match(out, /plugins\/p\/skills\/tagged\/SKILL\.md/);
+  assert.doesNotMatch(out, /^ok:/m);
+});
+
+test('on GitHub Actions a description containing an XML tag is an error annotation', () => {
+  const { status, out } = lint({ tagged: skill(10, '"Use when testing /cmd <ask>."') }, { GITHUB_ACTIONS: 'true' });
+  assert.equal(status, 1);
+  assert.match(out, /^::error file=plugins\/p\/skills\/tagged\/SKILL\.md,/m);
+});
+
+test('a description containing a lone < or > fails', () => {
+  for (const desc of ['"Use when x < y."', '"Use when x > y."']) {
+    const { status, out } = lint({ angle: skill(10, desc) });
+    assert.equal(status, 1, out);
+    assert.match(out, /plugins\/p\/skills\/angle\/SKILL\.md/);
+    assert.doesNotMatch(out, /^ok:/m);
+  }
+});
+
+test('a YAML folded description passes when parsed text has no angle brackets', () => {
+  const content = '---\nname: s\ndescription: >-\n  Use when testing a folded description.\n---\nline 0\n';
+  const { status, out } = lint({ folded: content });
+  assert.equal(status, 0, out);
+});
+
+test('a skill with multiple violations reports all of them', () => {
+  const desc = `"${'x'.repeat(496)}<ask>"`;
+  const { status, out } = lint({ multi: skill(500, desc) });
+  assert.equal(status, 1);
+  assert.match(out, /multi\/SKILL\.md.*500 lines/);
+  assert.match(out, /multi\/SKILL\.md.*501/);
+  assert.match(out, /multi\/SKILL\.md.*angle bracket/i);
+  assert.doesNotMatch(out, /^ok:/m);
 });
 
 test('a checkout path with a space or a percent sign is linted like any other', () => {

@@ -45,7 +45,7 @@
     {
       "name": "adversarial-review",
       "source": "./plugins/adversarial-review",
-      "description": "Hostile, bias-free review of a change — dispatches independent adversarial reviewers that hold the code against what was agreed and question whether what was agreed was right, plus a standalone false-positive filter, and reports only verified findings in plain language. Ships a full 18-reviewer panel, a cheaper quick panel that proposes the fewest reviewers that fit the change, lets you add or drop any, and keeps both verification gates, and a fast one-reviewer review that checks its own findings and re-checks only what changed since the last review.",
+      "description": "Hostile, bias-free review using independent reviewers that test code against what was agreed, filter false positives, validate fixes, and report verified findings in plain language. Ships a full panel, a cheaper quick panel that proposes the fewest fitting reviewers while keeping both verification gates, and a fast one-reviewer check for small changes and re-checking fixes (reviewing only what changed since the last review).",
       "category": "code-review",
       "keywords": ["code-review", "security", "quality", "adversarial", "pre-merge", "spec-conformance", "design-drift", "design-review", "token-efficient"],
       "author": {
@@ -177,7 +177,7 @@
     {
       "name": "anti-slop",
       "source": "./plugins/anti-slop",
-      "description": "Keeps what the agent makes from reading as AI slop, in two skills. anti-slop-ui covers interfaces: no gradient-everything, rainbow palettes, pulsing badges for states that never change, fingernail-striped cards, emoji icons, default fonts, uppercase labels, scroll effects, screens with no hierarchy or no empty, loading, and error states, or landing-page hype on working screens. anti-slop-text covers prose: no invented details, inflated significance, promotional tone, weasel attributions, not-X-but-Y contrasts, manufactured rhythm, AI vocabulary, chat residue, restating conclusions, or PR text about what was left unchanged. Each checks its output against a catalog of known tells before it ships.",
+      "description": "Keeps agent output from reading as AI slop, in two skills. anti-slop-ui covers interfaces: no gradient-everything, rainbow palettes, pulsing or unchanging badges, striped cards, emoji icons, default fonts, missing hierarchy, missing empty/loading/error states, or hype. anti-slop-text covers prose: no invented details, inflated significance, promotional tone, weasel attributions, not-X-but-Y contrasts, AI vocabulary, or chat residue. Both check output against known tells before shipping.",
       "category": "code-quality",
       "keywords": ["ui", "design", "frontend", "css", "writing", "prose", "ai-slop", "code-quality"],
       "author": {
@@ -189,7 +189,7 @@
     {
       "name": "chief-of-staff",
       "source": "./plugins/chief-of-staff",
-      "description": "Turns the main agent into a chief of staff for a development session: it hands every change to one-shot subagents on cheaper models, reviews what they return as if it were wrong, takes an unbiased second opinion, decides everything that does not change what users get, proves doubts with a quick proof of concept instead of asking, keeps full test runs to one at a time so the machine stays usable, keeps its record outside the work tree, answers you in plain conversation, and after a stretch of work reports in one short list: what was done, decisions made, what is pending for you, and what is next.",
+      "description": "Turns the main agent into a chief of staff for a session: one-shot subagents on cheaper models make every change, results are reviewed as if wrong with an unbiased second opinion, internal decisions and proof-of-concept checks happen without asking, full test suites run one at a time, the record stays outside the work tree, and replies stay conversational while work reports cover what was done, decided, pending, and next.",
       "category": "orchestration",
       "keywords": ["orchestration", "subagents", "delegation", "autonomy", "review", "tdd"],
       "author": {
