@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * Fail when the plugin lists drift apart.
+ * Fail when the plugin lists drift apart or a description exceeds 500 characters.
  *
  * The Claude Code and Codex marketplaces must list the same plugins in the
  * same order, except the Claude-only `all` bundle. The bundle's dependencies
  * must name every other Claude Code plugin, so a new plugin cannot be left out
  * of "install everything". Each plugin's two manifests must carry the same
  * name, version, description, author, homepage, license, and keywords; the
- * order of keywords and of author keys does not matter. A file that is not
- * valid JSON is reported by path and the checks that do not need it still run.
+ * order of keywords and of author keys does not matter. Every plugin manifest
+ * under plugins/ and every marketplace plugin entry description must stay at
+ * MAX_DESCRIPTION characters or fewer. A file that is not valid JSON is
+ * reported by path and the checks that do not need it still run.
  *
  * Usage: node scripts/check-marketplaces.mjs
  */
@@ -19,22 +21,37 @@ import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = "all";
+const MAX_DESCRIPTION = 500;
 
 const errors = [];
+const jsonCache = new Map();
 
 // Returns undefined for a file that is not valid JSON, after recording it. A missing file still throws.
 const readJSON = (rel) => {
+  if (jsonCache.has(rel)) return jsonCache.get(rel);
   try {
-    return JSON.parse(fs.readFileSync(path.join(REPO, rel), "utf8"));
+    const parsed = JSON.parse(fs.readFileSync(path.join(REPO, rel), "utf8"));
+    jsonCache.set(rel, parsed);
+    return parsed;
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     errors.push(`${rel} is not valid JSON: ${e.message}`);
+    jsonCache.set(rel, undefined);
   }
 };
-const names = (rel) => readJSON(rel)?.plugins.map((p) => p.name);
 
-const claude = names(".claude-plugin/marketplace.json");
-const codex = names(".agents/plugins/marketplace.json");
+const checkDescription = (label, description) => {
+  if (typeof description !== "string") return;
+  const length = [...description].length;
+  if (length > MAX_DESCRIPTION) {
+    errors.push(`${label}: description is ${length} characters; keep it at ${MAX_DESCRIPTION} or fewer`);
+  }
+};
+
+const claudeManifest = readJSON(".claude-plugin/marketplace.json");
+const codexManifest = readJSON(".agents/plugins/marketplace.json");
+const claude = claudeManifest?.plugins.map((p) => p.name);
+const codex = codexManifest?.plugins.map((p) => p.name);
 const deps = readJSON(`plugins/${BUNDLE}/.claude-plugin/plugin.json`)?.dependencies;
 const plugins = claude?.filter((n) => n !== BUNDLE);
 
@@ -82,6 +99,23 @@ for (const n of plugins ?? []) {
       errors.push(`plugin "${n}": ${field} differs between .claude-plugin/plugin.json and .codex-plugin/plugin.json`);
     }
   }
+}
+
+for (const [rel, manifest] of [
+  [".claude-plugin/marketplace.json", claudeManifest],
+  [".agents/plugins/marketplace.json", codexManifest],
+]) {
+  for (const entry of manifest?.plugins ?? []) {
+    checkDescription(`${rel} (plugin "${entry?.name ?? "unknown"}")`, entry?.description);
+  }
+}
+
+const pluginManifests = [
+  ...fs.globSync("plugins/*/.claude-plugin/plugin.json", { cwd: REPO }),
+  ...fs.globSync("plugins/*/.codex-plugin/plugin.json", { cwd: REPO }),
+].sort();
+for (const rel of pluginManifests) {
+  checkDescription(rel, readJSON(rel)?.description);
 }
 
 if (errors.length) {
