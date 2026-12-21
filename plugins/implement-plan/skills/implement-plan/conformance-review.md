@@ -1,6 +1,6 @@
 # Conformance Review — the plan versus the work
 
-"The tests pass and the diff is clean" is not "this is what was agreed". A faithful implementation of the wrong thing has no bugs and no failing tests; only a check against the plan catches it. Nor does a passing suite notice a README that still documents the old flag — only opening the docs does. This review is yours — the orchestrator's, on the premium tier — and it runs **before** any adversarial review skill, on every slice, every iteration.
+"The tests pass and the diff is clean" is not "this is what was agreed". A faithful implementation of the wrong thing has no bugs and no failing tests; only a check against the plan catches it. Nor does a passing suite notice a README that still documents the old flag — only opening the docs does. This review stays with the orchestrator under the reasoning rules in `model-routing.md` and runs **before** any adversarial review skill, on every slice, every iteration.
 
 ## Procedure
 

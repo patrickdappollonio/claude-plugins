@@ -1,48 +1,33 @@
-# Model Routing — who executes, who judges
+# Model routing
 
-If the `use-premium-models-efficiently` skill is installed, read it too — it governs the general delegation pattern.
+The main session keeps the split, conformance review, decisions, and recap. When the general routing skill named in `companion-skills.md` is installed, read it.
 
-## The rule
+## Choose the tier by the work
 
-The **premium** model (this session, when it is one) is the orchestrator and the judge: it splits the work, writes the packets, does the conformance review, reads reviewer output, resolves conflicts, decides technical direction, and writes the recap. **Cheaper** models execute bounded work: implementing a slice, running reviewers, verifying findings, applying validated fixes.
+| Provider | Cheapest | Next | Second-highest | Flagship |
+|---|---|---|---|---|
+| Anthropic | Claude Haiku | Claude Sonnet | Claude Opus | Claude Fable |
+| OpenAI | GPT Luna | GPT Terra | GPT Sol | GPT Astra |
 
-| Provider | Premium (judge) | Cheaper (executor) |
+Use the equivalent tiers for other providers. **Start at the cheapest tier for fully specified, mechanical work** such as exact code edits, collecting raw evidence, and running named commands with their output returned verbatim. **Use the least capable suitable tier above cheapest for any reasoning** such as choosing a fix, interpreting tests, triaging failures, or summarizing findings. Split raw collection from interpretation when useful. Route a mixed task that stays together at the highest tier its work requires.
+
+**Start multimodal work at the second-highest tier** (Claude Opus or GPT Sol) for work that uses images, screenshots, audio, or video. Use the flagship if more capability is needed or the second-highest is unavailable.
+
+## Effort and retries
+
+Set reasoning effort internally where supported, using an agent definition with suitable settings when the harness relies on definitions. Start low for raw collection, medium for exact edits or bounded reasoning, and high for difficult judgment and review. Map effort to the harness settings and use the model's supported defaults where necessary. Discuss routing choices or effort only when the user asks.
+
+**When retrying failed work, start a fresh subagent at the next higher available tier that meets every floor**, carrying the diagnosis and earlier result when available. Repeat the tier increase for each retry. Only the flagship can retry at the same tier. Changing effort alone does not substitute for a tier increase. The same-tier solo check after a pre-work provider refusal is a separate capacity check and does not count as a task retry.
+
+If the harness cannot choose a model, use the session model for a role only when it meets the role's floor. If no qualifying model or required retry tier is available, report the blocked part of the task.
+
+## Roles
+
+| Role | Routing | Effort |
 |---|---|---|
-| Anthropic | Claude Fable, Claude Opus | Claude Sonnet, Claude Haiku |
-| OpenAI | GPT Sol | GPT Terra, GPT Luna |
-
-Names drift; the rule is relative cost within whatever provider you run.
-
-## The trade you must state
-
-A cheaper executor is cheaper because it makes more mistakes. That is acceptable **only** because the judgment layer catches them: the conformance review, the adversarial review's reading, and the decision about what to fix stay on the premium tier. **Routing both execution and judgment to the cheap tier removes the safety net** — and it is the default drift, because the cheap executor's report reads as if the work were done.
-
-At the split step, say it to the user in one sentence:
-
-> Executing on `<cheap model>` at `<effort>` reasoning effort; conformance review and all decisions stay on `<premium model>`. Cheaper execution means more mistakes, so the review is where the rigor goes.
-
-Then act on it: the executor's report is a lead, never the review.
-
-## Per role
-
-| Role | Tier | Reasoning effort | Why |
-|---|---|---|---|
-| Split, packets, conformance review, authority decisions, recap | premium | the session's own | judgment |
-| Implementing a slice with TDD | cheap | medium; high for a hard or coupled slice | bounded, fully specified by the packet |
-| Adversarial reviewers, verifier, validator | cheap | high; an installed review skill runs as written, and where it names no effort, high | narrow charters; fresh context is the value, not the model |
-| Applying validated review fixes | cheap | medium | bounded — but the conformance re-check is premium |
-| Second opinion on your own decisions (step 9) | a different model family when offered, else cheap | high | another model catches what the author's model shares; one subagent per batch |
-| Tiny or tightly coupled work | premium, locally | the session's own | coordination would cost more than delegation saves |
-
-## Reasoning effort
-
-Reasoning effort drives cost alongside the model. Pick it by how much the piece must work out for itself, not by how important it is: low for a search, an inventory, running tests, or reducing logs; medium for a bounded edit the packet fully specifies; high for hard or coupled work, a subtle bug, a review, or a second opinion.
-
-- **Set the reasoning effort on every subagent you start, and name it beside the model.** With nothing set, some harnesses pass your own effort down to the cheap subagent and others fall back to that model's default, so an unset effort is never the cheap choice by accident. Where the harness sets effort on each subagent, set it; where effort lives only in predefined agent definitions, pick the definition that fits or tell the user none does; where the harness has no setting, or the model accepts none, say so in the sentence that names the model.
-- **Low, medium, and high are relative**, mapped to whatever the harness calls its levels. A level above high is never a starting point; it is only for a piece that already failed at high. When a vendor's documentation gives a different starting effort for a specific model, start there.
-- **A piece that comes back wrong is retried one effort level up** on a new subagent, with the earlier report in its packet. It moves up a model tier only when the higher effort also fails, or at once when the model accepts no effort setting or the piece already ran at the harness's top level. A subagent the provider refused to start beside a running one is not a piece that came back wrong; it is started again alone once the running one reports.
-- **Your own effort is advice only.** You cannot change the session's setting; tell the user once, when the work is first split or the first subagent goes out, in one line what effort suits this session and why.
-
-## If this session is not on a premium model
-
-Say so, and keep the judgment steps local anyway — do not delegate the conformance review or the authority decisions downward. Recommend the user run the orchestrator on the premium tier next time for work of this size.
+| Split, packets, conformance, decisions, recap | Main session with a model suited to the judgment | Session setting |
+| Applying exact code, test, documentation, or validated fix edits | Cheapest | Medium |
+| Running named checks and returning raw output | Cheapest | Low |
+| Designing changes or tests, interpreting a TDD result, triaging failures | Above cheapest, increasing with difficulty | Medium or high |
+| Adversarial reviewers, verifier, and fix validator | Above cheapest and subject to the review's own routing rules | High unless the review skill sets it |
+| Second opinion on the run's decisions | Above cheapest, use a different model family from yours when an eligible alternative exists | High |

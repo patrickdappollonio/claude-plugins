@@ -69,7 +69,7 @@
     {
       "name": "implement-plan",
       "source": "./plugins/implement-plan",
-      "description": "Hands-free implementation of an agreed plan — worktrees and cheap-model executors under TDD, an item-by-item conformance check against the plan on the premium model, an adversarial review sized to the change (installed skills or an on-the-spot panel), technical decisions logged and functional ones left to the user, a capacity check and /goal condition up front, and no worktree deleted without asking.",
+      "description": "Implement an agreed plan hands-free: worktree executors under TDD with docs updated in the same diff, an item-by-item check against the plan, an adversarial review, and decisions kept where they belong.",
       "category": "orchestration",
       "keywords": ["implementation", "orchestration", "worktrees", "subagents", "tdd", "adversarial-review", "plan-execution", "hands-free"],
       "author": {
@@ -141,7 +141,7 @@
     {
       "name": "use-premium-models-efficiently",
       "source": "./plugins/use-premium-models-efficiently",
-      "description": "Run expensive top-tier models (Claude Fable/Opus, GPT Sol, or similar) efficiently — the premium model keeps judgment, architecture, synthesis, and final review, while cheaper subagents (Sonnet, Haiku, Terra, Luna) at a reasoning effort matched to each piece do bounded token-heavy research, coding, and testing with self-contained handoffs and verified results.",
+      "description": "Keep architecture, synthesis, and final review on a premium model. Delegate fully specified mechanical work to the cheapest tier, judgment to a higher tier, and multimodal work to the second-highest tier or flagship, with self-contained handoffs and verified results.",
       "category": "orchestration",
       "keywords": ["orchestration", "subagents", "delegation", "cost-efficiency", "claude-fable", "gpt"],
       "author": {
@@ -189,7 +189,7 @@
     {
       "name": "chief-of-staff",
       "source": "./plugins/chief-of-staff",
-      "description": "Turns the main agent into a chief of staff for a session: one-shot subagents on cheaper models make every change, results are reviewed as if wrong with an unbiased second opinion, internal decisions and proof-of-concept checks happen without asking, full test suites run one at a time, the record stays outside the work tree, and replies stay conversational while work reports cover what was done, decided, pending, and next.",
+      "description": "Turns the main agent into a chief of staff for a session: one-shot subagents routed by task make every change, results are reviewed as if wrong with an unbiased second opinion, internal decisions and proof-of-concept checks happen without asking, full test suites run one at a time, the record stays outside the work tree, and replies stay conversational while work reports cover what was done, decided, pending, and next.",
       "category": "orchestration",
       "keywords": ["orchestration", "subagents", "delegation", "autonomy", "review", "tdd"],
       "author": {

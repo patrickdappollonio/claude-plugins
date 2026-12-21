@@ -55,7 +55,7 @@ A mock that is almost the real screen but not quite is the one that misleads: th
 
 ## Who builds it
 
-The page is one bounded job, built by a subagent two tiers below you and never the cheapest, because a page is code, with the skeleton in *The packet*. A small page rides along in a packet that is already going out.
+The page is one bounded job with the skeleton in *The packet*. Route it as *Who executes* sets. Building from exact text instructions can be mechanical. Deciding how to present the options needs a tier above cheapest, and producing or inspecting images or screenshots starts at the second-highest tier. A small page rides along in a packet that is already going out if that packet meets the same floor.
 
 Opening line: `I need one page that shows the options for a decision.`
 
