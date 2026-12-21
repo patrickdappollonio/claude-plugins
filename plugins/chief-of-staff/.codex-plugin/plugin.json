@@ -1,7 +1,7 @@
 {
   "name": "chief-of-staff",
-  "description": "Turns the main agent into a chief of staff for a session: one-shot subagents on cheaper models make every change, results are reviewed as if wrong with an unbiased second opinion, internal decisions and proof-of-concept checks happen without asking, full test suites run one at a time, the record stays outside the work tree, and replies stay conversational while work reports cover what was done, decided, pending, and next.",
-  "version": "0.24.1",
+  "description": "Turns the main agent into a chief of staff for a session: one-shot subagents routed by task make every change, results are reviewed as if wrong with an unbiased second opinion, internal decisions and proof-of-concept checks happen without asking, full test suites run one at a time, the record stays outside the work tree, and replies stay conversational while work reports cover what was done, decided, pending, and next.",
+  "version": "0.25.0",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"
@@ -20,7 +20,7 @@
   "interface": {
     "displayName": "Chief of Staff",
     "shortDescription": "Lead the session; subagents do the work.",
-    "longDescription": "The main agent leads and never edits: one-shot subagents on cheaper models do the work test-first, every result is reviewed as if wrong and, past a size cutoff, given an unbiased second opinion, decisions that change nothing for users are made and reported, and each turn ends with one short message of what was done, decided, pending, and next.",
+    "longDescription": "The main agent leads and never edits: one-shot subagents routed by task do the work test-first, every result is reviewed as if wrong and, past a size cutoff, given an unbiased second opinion, decisions that change nothing for users are made and reported, and each turn ends with one short message of what was done, decided, pending, and next.",
     "developerName": "Patrick D'appollonio",
     "category": "Productivity",
     "capabilities": [

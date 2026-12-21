@@ -2,31 +2,32 @@
 
 Use a premium model where it is worth paying for judgment.
 
-This skill teaches an expensive top-tier model to run codebase-heavy work without spending premium tokens on every scan, log read, browser run, and bounded edit. The premium model keeps the hard calls — decomposition, architecture, tradeoffs, synthesis, risk, and final review — while cheaper subagents do the repeatable heavy passes.
+The premium model keeps decomposition, architecture, tradeoffs, synthesis, risk assessment, and final review. It sends fully specified edits, command runs, and raw evidence capture to the cheapest tier, and assigns work that needs interpretation or a decision to a higher tier.
 
-It is model-neutral: the split is by relative cost, not brand. With Anthropic that means Claude Fable or Opus orchestrating Sonnet/Haiku subagents; with OpenAI's GPT family it means Sol orchestrating Terra/Luna. When model names change, the rule stays: the most expensive model takes the judgment seat, the cheaper tiers take the bounded heavy lifting.
+The Anthropic order from cheapest to flagship is Haiku, Sonnet, Opus, and Fable. The OpenAI order is Luna, Terra, Sol, and Astra. The same relative tiers apply as model names change.
 
 ```mermaid
 flowchart TB
     input["User goal<br>repo context<br>constraints"] --> premium["Premium model<br>orchestrator + judge<br>plan, tradeoffs, synthesis"]
     premium --> result["Integrated result<br>final review<br>user answer + next action"]
-    premium <--> research["Lighter agents<br>research scans<br>docs, APIs, repo map"]
-    premium <--> coding["Lighter agents<br>bounded coding<br>patches, refactors"]
-    premium <--> testing["Lighter agents<br>testing passes<br>scripts, browser, logs"]
+    premium <--> research["Subagents<br>research<br>docs, APIs, repo map"]
+    premium <--> coding["Subagents<br>bounded coding<br>patches, refactors"]
+    premium <--> testing["Subagents<br>testing<br>test runs, evidence, triage"]
 ```
 
 ## What it does
 
-- Splits large work into research, coding, and testing lanes run by cheaper subagents, while the premium model chooses the strategy, the validation direction, and the review bar.
-- Requires **self-contained handoff packets** for every delegation: repo path, exact objective, in-scope and out-of-scope surfaces, the evidence format to return, verification commands, and explicit stop conditions — so a lighter agent stops and reports instead of improvising when reality doesn't match the prompt.
-- Gives every subagent a **reasoning effort** as well as a model, chosen by how much the piece must work out for itself: low for searches, inventories, and test runs; medium for bounded edits; high for hard or coupled work and reviews. It sets the effort on each subagent where the harness allows and names it beside the model, retries a wrong result one effort level up before moving up a model tier (and starts a subagent the provider refused beside a running one again alone, not as a failure), and tells you what effort suits the orchestrating session.
-- Treats subagent reports as **leads, not facts**: before acting on a high-impact finding, opening a PR, or declaring work done, the premium model reopens the cited files and confirms the evidence itself.
+- Splits large work by what each piece requires. Running a prescribed test and capturing its output goes to the cheapest tier. Summarizing the output, diagnosing a failure, or deciding whether a fix worked starts above the cheapest tier. Mixed work can be split or assigned at the highest tier it needs.
+- Starts multimodal work, including capturing or inspecting screenshots, on the second-highest tier, Opus or Sol, with the flagship as the sole fallback.
+- Requires a **self-contained handoff packet** for every delegation, with the repo path, exact objective, scope, evidence format, verification commands, and stop conditions. The subagent stops and reports when the work falls outside the packet.
+- Retries a failed task with a fresh subagent on the next higher available tier that meets the task's minimum. Only the flagship can retry at the same tier. A provider refusal before work starts beside another subagent gets an isolated attempt at the same tier. Reasoning effort is set internally where the harness supports it.
+- Requires the premium model to reopen cited files and confirm the evidence before acting on a high-impact finding, opening a PR, or declaring work done.
 
 ## When to use it
 
 Use it when the task is too broad for one expensive model pass: unfamiliar repos, long test output, multi-file changes, product/architecture ambiguity, or validation work that can run in parallel.
 
-Skip it for tiny fixes, highly coupled edits, or judgment-sensitive debugging where delegating would create more coordination cost than it saves.
+Even a single fully specified edit starts at the cheapest tier. Keep tightly coupled decisions and delicate debugging in the main session if it meets the task's minimum tier.
 
 ## Install
 
@@ -63,4 +64,4 @@ The skill activates on its own when a premium model faces token-heavy work with 
 
 ## Inspiration
 
-A rewrite of the [`efficient-fable` skill from @agent-native/skills](https://www.npmjs.com/package/@agent-native/skills), generalized beyond Claude Fable to any premium/cheap model split, trimmed to the guidance that measurably changes agent behavior, and with the diagram inlined as Mermaid so the skill stays a single lean file.
+Adapted from [`efficient-fable` by @agent-native/skills](https://www.npmjs.com/package/@agent-native/skills) for model tiers across providers.

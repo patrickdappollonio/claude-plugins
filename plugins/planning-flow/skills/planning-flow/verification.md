@@ -28,7 +28,7 @@ A check earns its place when its answer changes the plan. Then pick the cheapest
 
 At the moment the unknown appears: during exploration, while drafting, from a review finding, or while checking a question's fix. Don't save it for a later step.
 
-- **The two run lanes** go to a one-shot subagent on the cheaper tier right away (or you run the command yourself when it is one read). Do not stop the rest of the work while it runs, and do not use its result until its final report arrives.
+- **The two run lanes** go to a one-shot subagent right away, or you run the command yourself when it is one read. Follow `model-routing.md`. Use the cheapest tier for an exact command with raw output or a fully specified edit, a stronger tier to design a probe or interpret results, and at least the second-highest tier for a check that uses images, audio, or video. Do not stop the rest of the work while it runs, and do not use its result until its final report arrives.
 - **Ask first** goes on the question list at that moment, as a permission request (below). A check the plan's shape depends on goes at the front of the frontier, because every question downstream of it is premature.
 - **No reviewer sees a draft whose shape still hangs on a pending check.** The zero-context reviewer, the cold implementer, and the adversarial review would review a plan that may change. Run the check, or get the user's answer to the request, first. The exception is when the user chose to defer it.
 - **The user may defer or decline.** "Later" moves the check to step 10, where every deferred check is offered again with the plan. "No" makes it a spike ticket, and the decisions section records that the plan assumes the untested answer, and which tickets change if the assumption is wrong.

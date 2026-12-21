@@ -1,7 +1,7 @@
 {
   "name": "use-premium-models-efficiently",
-  "version": "1.4.0",
-  "description": "Use premium models for judgment while delegating bounded, token-heavy work to cheaper subagents.",
+  "version": "1.5.0",
+  "description": "Keep final judgment with the premium model and match each delegated task to the model tier it needs.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/use-premium-models-efficiently",
   "license": "MIT",
@@ -10,7 +10,7 @@
   "interface": {
     "displayName": "Use Premium Models Efficiently",
     "shortDescription": "Delegate heavy work while retaining judgment.",
-    "longDescription": "Keeps architecture, synthesis, and verification on a premium model while cheaper subagents handle bounded research, coding, and tests.",
+    "longDescription": "Keeps architecture, synthesis, and final review on a premium model, with subagent tiers matched to mechanical, judgment, and multimodal work.",
     "developerName": "Patrick D'appollonio",
     "category": "Productivity",
     "capabilities": ["Orchestrate", "Delegate", "Review"],

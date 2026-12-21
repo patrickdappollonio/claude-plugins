@@ -8,7 +8,7 @@ After the draft is written and every question asked so far is answered, and neve
 
 ## Who runs it
 
-One fresh subagent, with no conversation history and no list of what you already checked. Run it on a **different model family from yours** when the harness offers one (a Codex agent from Claude, `claude -p` from Codex), because a different model does not share your idea of what is obvious. Otherwise run it on the **most capable tier** the harness offers. Either way, set high reasoning effort. The plan is short, so a capable reader costs little, and judgment is the whole job.
+One fresh subagent, with no conversation history and no list of what you already checked. The cold read and the check against the code both require judgment. Start at Sonnet or Terra and route higher when warranted under `SKILL.md`, starting at Opus or Sol when the check needs to interpret non-text material. Prefer a **different model family from yours** when it offers the required tier. Set high reasoning effort internally where available and use the task retry rule if the check fails.
 
 It receives exactly: the plan's *The ask* section as written, the path of the plan file, the repository path, and the list of decisions you made on the user's behalf (each with what was chosen and the alternative), with no argument for any of them. It is told to ignore the plan folder, which may hold a codebase map it should not trust.
 
@@ -50,14 +50,14 @@ For each pass-2 finding:
 
 Never write "the check found" anywhere in the plan.
 
-When a gap was filled or a fact corrected, run the check **once more** with a **new** subagent given the rewritten plan, never the first one resumed: it has read the old text, so it is no longer cold, and its cache has expired. If the second check still lists a build-changing gap, that is the *The plan does not converge* sign. No third check: warn, fill what you can, and list what remains under *Gotchas and caveats*.
+When a gap was filled or a fact corrected, run the check **once more** with a **new** subagent given the rewritten plan. Route the check of the rewritten plan as a new task so a reader sees it cold. If the second check still lists a build-changing gap, that is the *The plan does not converge* sign. No third check: warn, fill what you can, and list what remains under *Gotchas and caveats*.
 
 ## The fast plan review (only when the user picks it)
 
 At presentation, offer one review of the finished plan in one plain line: **fast or none**, with your recommendation. Run it only on a yes, and only once.
 
 - **`adversarial-review-fast` installed:** run it as written, with the plan file as the change under review and the plan's *The ask* section as the brief (the standard the plan must meet). A plan is sized by the code its ticket would touch, not by its own lines. Its last step, putting every finding to the user, does not run here: take its findings and fold them in as above.
-- **Not installed:** dispatch one fresh subagent on the cheaper tier at high reasoning effort with the ask (marked as the brief), the plan file, the repository path, the scope rule and output format below, and two charters: *Ask conformance* ("List every requirement in the brief before reading the plan, then check each: addressed, missing, different, or added unasked — including a plan that carries a decision past the subject it was about.") and *Premise* ("Assume the plan does exactly what the brief asks; show the concrete case where it still goes wrong: the empty or first-run case, existing data that does not fit, a false assumption about the code. A fix that would add something the brief never named is beyond the ask, low severity, not a design error; a behavior the brief shows the user chose is wrong only with a concrete harm the choice did not weigh.").
+- **Not installed:** dispatch one fresh subagent using the same review tier and effort rules as the plan check above, with the ask (marked as the brief), the plan file, the repository path, the scope rule and output format below, and two charters: *Ask conformance* ("List every requirement in the brief before reading the plan, then check each: addressed, missing, different, or added unasked — including a plan that carries a decision past the subject it was about.") and *Premise* ("Assume the plan does exactly what the brief asks; show the concrete case where it still goes wrong: the empty or first-run case, existing data that does not fit, a false assumption about the code. A fix that would add something the brief never named is beyond the ask, low severity, not a design error; a behavior the brief shows the user chose is wrong only with a concrete harm the choice did not weigh.").
 
 **Scope rule (verbatim):**
 

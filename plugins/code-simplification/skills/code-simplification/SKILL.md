@@ -186,10 +186,13 @@ If the "simplified" version is harder to understand or review, revert it. Not ev
 
 ## Gathering the Evidence
 
-Finding (which functions are complex, which pairs share a shape, who calls what) is cheap work; comprehending (why, and whether a change is safe) is expensive work. Route them differently:
+Route evidence gathering by what the task has to decide.
 
-- **Ask the user once** how many subagents may run in parallel and which model tiers are available, before fanning out. Their tokens, their machine.
-- **Cheap tiers find, premium tiers decide.** Pattern finding and bounded reading go to Haiku, Sonnet, Luna, or Terra at low reasoning effort; equivalence judgment, the change itself, and verification stay on Opus, Fable, Sol, or Terra: high reasoning effort for a judgment handed to a subagent, the session's own for the change and its verification. Name the effort beside the model on every subagent, and say so where the harness or model has none. On a single-model harness, find with `grep`/`rg` and the project's complexity tool instead of reading.
+- **Ask the user once** how many subagents may run in parallel before fanning out. Check available models in the harness.
+- **Start with the cheapest tier for fully specified mechanical work.** Exact code or text edits, raw searches and counts, and executing a fixed command to capture its output qualify. Interpreting evidence, summarizing output, picking a simplification, or deciding whether a change worked all start above the cheapest tier. Raise the tier one step at a time as the work needs more judgment. Split mixed work or use the highest tier it needs. On a single-model harness, collect evidence with `grep`/`rg` and the project's complexity tool.
+- **Multimodal work starts at the second-highest tier.** The tiers ascend Haiku, Sonnet, Opus, Fable for Anthropic and Luna, Terra, Sol, Astra for OpenAI. Only the flagship can take over if the second-highest tier is insufficient or unavailable.
+- **Retry a failed task with a fresh agent on the next higher available tier** that meets the task's minimum. Only the flagship can retry on the same tier. Raising reasoning effort alone does not count. Report the blocker if no tier qualifies for the initial run or the retry. A provider refusal before work uses the parallelism procedure in `evidence-gathering.md`.
+- **Set reasoning effort internally** when the harness supports it. Keep model and effort choices out of user updates unless asked. Send progress and results without announcing dispatch or recommending session settings.
 - **Verify every finding yourself.** A subagent's report is a lead, not a fact: open the location, recount the number, re-diff the pair, re-run the test. A finding you have not reproduced is a hypothesis.
 - **Every subagent is one-shot, commands are monitored by state, destructive commands are pre-validated, and you watch every finder you dispatch.** One task, one report, then it ends. A follow-up goes to a new subagent with the earlier result in its prompt; never resume or message one that has reported, and never leave one waiting — an idle agent's cache expires within minutes, and the next message pays for its whole history again. Any finite command runs non-interactively (watch mode off, stdin closed), never blocks waiting for a service to exit, pre-validates any destructive command (`kill`, `rm`, `git clean`, `git reset --hard`, etc.) by inspecting the exact target in a separate read-only command first and passing verified literal PIDs or paths only (never inline `$(...)`, unverified `$VAR`, `pkill -f`, `killall`, or `-<pgid>` unless isolated), and when it may run past three minutes starts in the background with its PID and log recorded, checked every three minutes at most for liveness and real progress — stopping only verified literal PID(s) and reporting if it stalls, waits for input, loops, or dies without finishing. Keep one coarse watchdog check-in armed while finders run and inspect external state if one goes quiet before stopping or replacing it without touching unrelated session services. Only the main session dispatches: a subagent never starts another subagent or agent command-line run (`codex exec`, `claude -p`), so split the work before dispatch. Each start reloads the harness, project instructions, and skill list, and each handoff loses context. A subagent that reads this skill dispatches nothing and does that work itself, with grep and direct reads.
 
@@ -329,7 +332,7 @@ Same errors, same behavior, same edge cases — only the shape changed.
 | "Those two functions are basically the same, I'll merge them while I'm here" | Merging crosses scope and changes an API surface. Diff them, count callers, propose it. A near-duplicate is sometimes two things that change for different reasons. |
 | "Complexity is subjective" | It is a count. Count the decision points, report the number before and after. |
 | "The subagent already checked it" | A finder's report is a lead. Open the location, recount, re-diff, re-run — then act. |
-| "I'll spin up a dozen agents, it's faster" | Faster for you, paid by the user. Ask how much parallelism they want, and use cheap tiers for finding. |
+| "I'll spin up a dozen agents, it's faster" | Faster for you, paid by the user. Ask how much parallelism they want, and use the cheapest tier for raw evidence capture. |
 | "The summary in SKILL.md is enough, I'll skip the companion file" | The summary is a reminder of text you are supposed to have read. Read the four files on first use, and the named one again at its step. |
 | "Reading the whole module is more thorough than grepping" | For finding, grep is thorough and cheap. Read whole files for meaning, not for locating. |
 | "The comment explains the history of this fix" | The reader sees today's code. State the constraint in the present tense; the story goes in the commit message. |
@@ -369,7 +372,7 @@ Same errors, same behavior, same edge cases — only the shape changed.
 - A test you wrote asserts how a quick fix works (a sleep between two calls, a function that does not normalize)
 - Your final message has no inventory line or no candidates block (not even "none")
 - You are about to edit on the strength of a subagent's finding you have not opened and confirmed yourself
-- You fanned out subagents without asking the user how many, or used a premium model to grep
+- You fanned out without asking how many, assigned judgment to the cheapest tier, or assigned raw evidence capture to a higher tier when the cheapest was sufficient
 - You are about to message a subagent that already reported, or you told one to wait for your next instruction
 
 ## Verification Checklist
@@ -387,7 +390,7 @@ After completing a simplification pass:
 - [ ] Each extracted helper decides one nameable thing and has its own tests
 - [ ] Any function merge was proposed with the diff and caller count before being made, and every caller was updated
 - [ ] Every finding that became a change was reproduced by the model running this skill — location opened, numbers recounted, pairs re-diffed, tests re-run
-- [ ] Subagent fan-out and model tiers matched what the user agreed to; finding went to cheap models or grep, judgment to premium; every subagent one-shot and never dispatching, follow-ups sent to new ones
+- [ ] Subagent fan-out stayed within the user's limit. Mechanical work started at the cheapest tier, judgment above it, and multimodal work at the second-highest or flagship. Every subagent was one-shot, and failed tasks retried on the next higher available eligible tier or at the same tier on the flagship
 - [ ] The comment inventory was made by search; every comment in scope has a verdict; every flagged comment went through the removal test; each too-big root-cause candidate's comment is unchanged, no test pins its quick fix, and the user was offered the two choices
 - [ ] The final message has the inventory line, one line per flagged comment, and the candidates block, or the stated one-line empty forms
 - [ ] Comments on touched lines survive the cover test, are present-tense, fit in two lines above a declaration, name no field or helper from the body, cite nothing session-scoped, count nothing that lives elsewhere, and instruct no future editor without a test behind it

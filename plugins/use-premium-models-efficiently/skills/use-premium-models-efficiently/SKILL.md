@@ -5,51 +5,46 @@ description: Use when running a premium model (Claude Fable, Claude Opus, GPT So
 
 # Use Premium Models Efficiently
 
-The premium model is the orchestrator, architect, synthesizer, and final judge. Cheaper subagents do the token-heavy research, coding, testing, and summarization that doesn't require its full judgment.
+The premium model is the orchestrator, architect, synthesizer, and final judge. Give subagents the lowest tier that fits the work, with separate minimum tiers for judgment and multimodal work.
 
 ```mermaid
 flowchart TB
     input["User goal<br>repo context<br>constraints"] --> premium["Premium model<br>orchestrator + judge<br>plan, tradeoffs, synthesis"]
     premium --> result["Integrated result<br>final review<br>user answer + next action"]
-    premium <--> research["Lighter agents<br>research scans<br>docs, APIs, repo map"]
-    premium <--> coding["Lighter agents<br>bounded coding<br>patches, refactors"]
-    premium <--> testing["Lighter agents<br>testing passes<br>scripts, browser, logs"]
+    premium <--> research["Subagents<br>research<br>docs, APIs, repo map"]
+    premium <--> coding["Subagents<br>bounded coding<br>patches, refactors"]
+    premium <--> testing["Subagents<br>testing<br>test runs, evidence, triage"]
 ```
 
 ## Which Models Are Which
 
-The split is by relative cost within whatever provider you're running, not by brand:
+Rank models within their provider from cheapest to flagship.
 
-| Provider | Premium (orchestrator + judge) | Cheaper (subagents) |
-|---|---|---|
-| Anthropic | Claude Fable, Claude Opus | Claude Sonnet, Claude Haiku |
-| OpenAI | GPT Sol | GPT Terra, GPT Luna |
+| Provider | Cheapest | Next tier | Second-highest | Flagship |
+|---|---|---|---|---|
+| Anthropic | Claude Haiku | Claude Sonnet | Claude Opus | Claude Fable |
+| OpenAI | GPT Luna | GPT Terra | GPT Sol | GPT Astra |
 
-Model families evolve; when these names are stale, apply the same rule — the most expensive available model takes the judgment seat, the cheaper tiers take the bounded heavy lifting.
+Use the same relative tiers when model names change. The main session keeps orchestration and final judgment.
 
 ## Model and Reasoning Effort
 
-Reasoning effort, how long a model thinks before it answers, drives cost alongside the model. Pick both for each piece of work. Choose the effort by how much the piece must work out for itself, not by how important it is:
+Pick the model tier by what the agent must do and raise it one tier at a time as needed. If no available tier meets the minimum for a task, report the blocker.
 
-| Work | Model tier | Reasoning effort |
+| Work | Starting model tier | Reasoning effort |
 |---|---|---|
-| Search, inventory, running tests, reducing logs | Cheapest tier | Low |
-| A bounded edit the packet fully specifies | Cheaper tier | Medium |
-| Hard or coupled work, a subtle bug | One tier below the orchestrator | High |
-| Review or second opinion | One tier below the orchestrator, or another model family | High |
+| Fully specified mechanical work with no judgment, including code edits, running prescribed commands, and capturing raw output | Cheapest | Low for searches, command runs, and raw capture. Medium for bounded edits. |
+| Reasoning, interpreting output, triage, summarization, or deciding whether a fix worked | At least the next tier above cheapest | Medium |
+| Hard or coupled work, a subtle bug, or a review | Raise from the judgment minimum as needed. An eligible model from another family can give a second opinion. | High |
+| Multimodal work, such as producing or inspecting an image, screenshot, audio, or video | Second-highest, with the flagship as the sole fallback | Match the work |
 
-**Set the reasoning effort on every subagent you start, and name it beside the model when you dispatch** ("Sonnet, medium effort"). Never leave it unset: with nothing set, a harness may pass your own effort down to the cheap subagent or fall back to that model's default, so an unset effort is never the cheap choice by accident. Do what the harness allows:
+Split mixed work at the point where judgment begins, or route the whole piece at the highest tier any part requires. An agent can run a specified test and return its raw output at the cheapest tier. Interpreting that output or deciding whether it verifies a fix starts above the cheapest tier. Capturing a screenshot and interpreting it both require the multimodal tier, even with exact browser steps.
 
-- **Effort can be set on each subagent you start:** set it, every time.
-- **Effort lives only in predefined agent definitions:** pick the definition whose model and effort fit the piece, or tell the user none does.
-- **The harness has no setting:** say so in the same sentence that names the model, and do not claim an effort you did not set.
+Choose effort separately by how much the piece must work out for itself. Set it on every subagent where the harness supports it, so an inherited setting or model default does not decide the cost. If effort lives in predefined agent definitions, pick one that fits the required tier and effort. Where the harness or model offers no setting, proceed with its default. Report progress and outcomes without announcing dispatches. Discuss model choices, effort, or recommended session settings when the user asks.
 
-A model that accepts no effort setting runs without one; say so where you name it.
-
-- **Levels are relative.** Low, medium, and high map to whatever the harness calls its levels. Any level above high, whatever its name, is never a starting point: use it only for a piece that already failed at high.
-- **The vendor's starting point wins.** When a vendor's documentation gives a different starting effort for a specific model, start there instead of at the table's level.
-- **Retry one effort level up before one tier up.** A piece that comes back wrong goes to a new subagent on the same model at the next effort level, with the earlier report in its packet. It moves up a model tier only when the higher effort also fails, or at once when the model accepts no effort setting or the piece already ran at the harness's top level. A subagent the provider refused to start beside a running one is not a piece that came back wrong; it is started again alone once the running one reports (see *One model stream at a time*).
-- **Your own effort is advice only.** You cannot change your session's setting, so tell the user once, when the work is first split or the first subagent goes out, in one line, what effort suits this session and why (for example, high, because the work is hard and coupled and every judgment rests on you).
+- **Levels are relative.** Low, medium, and high map to the harness's levels. Reserve levels above high for work that already failed at high.
+- **The vendor's starting point wins.** Use the documented starting effort when the vendor gives one for the specific model.
+- **Retry on the next higher tier.** When a task fails, send it to a fresh subagent on the next higher available tier that meets the task's minimum, and include the earlier report or diagnosis in its packet. Only the flagship can retry on its own tier. An effort change by itself cannot replace a required tier increase. If no eligible retry tier is available, report the blocker. A provider refusal before work starts follows *One model stream at a time*.
 
 ## Keep with the Premium Model
 
@@ -59,19 +54,19 @@ A model that accepts no effort setting runs without one; say so where you name i
 - Integrating partial implementations into one coherent result.
 - Final review, risk assessment, and user-facing synthesis.
 
-## Delegate to Cheaper Subagents
+## Route Work to Subagents
 
 1. Spot the heavy lifting — you can't predict token counts, but you can recognize the shapes that always burn them: large repo search, long logs, broad docs, repetitive edits.
 2. Split independent work into subagents **before** reading everything yourself.
-3. Use cheaper models for research scans, inventory, search summaries, narrow bug hunts, browser/testing passes, test-output reduction, and bounded code edits, each at the tier and reasoning effort *Model and Reasoning Effort* gives.
-4. Ask subagents for concise evidence: files, line references, commands run, diffs, uncertainties, and stop conditions they hit.
+3. Route evidence collection, bounded edits, analysis, and any visual review by the tiers in *Model and Reasoning Effort*. Give a cheapest-tier agent exact instructions and ask for raw results.
+4. Ask subagents for concise evidence such as files, line references, commands run, diffs, and stop conditions they hit. Ask about uncertainties when the packet calls for judgment.
 5. Spend premium tokens on the decision layer: compare results, resolve conflicts, choose the implementation path, review the final patch.
 
-Prefer parallel subagents when slices don't depend on each other. Keep blocking or highly coupled work local.
+Prefer parallel subagents when slices don't depend on each other. Keep blocking or highly coupled work local when the session meets the routing floor.
 
 ### One model stream at a time
 
-Some providers allow only one model stream at a time, so an error from opening a second subagent while one is running is read first as needing less parallelism, not as a failure. When a subagent started beside a running one fails at once, or fails with a provider error before doing any work (refused connection, rate or concurrency limit, "overloaded", "already in progress", empty or aborted response): do not count it as a failed piece, do not retry it beside the running one, do not send it up an effort level or a model tier, and do not escalate. Wait until the running one reports, then start the failed piece again as a new subagent with the same prompt, alone. If it runs alone, the provider does not support that much parallelism: run at the level that worked for the rest of the session, queue the rest, note it, tell the user once in one line, and do not probe higher unless the user asks. If it fails alone too, it is a real failure, handled as any other; this check does not count as a retry.
+Some providers allow only one model stream at a time. A provider error before work starts beside a running subagent, such as a rate or concurrency limit, is an availability issue. When the running subagent reports, start a fresh one with the same prompt, tier, and effort, alone. If that works, try the original parallelism again when enough work is ready. If the provider refuses another start beside running work, retry it alone, keep the parallelism that worked for the rest of the session, queue the rest, and tell the user once in one line. Probe higher concurrency only when the user asks. If the provider also refuses an isolated start, honor the task's minimum tier and report the blockage if it prevents completion. If work starts and then fails, follow the task retry rule.
 
 ## Handoff Packets
 
@@ -94,23 +89,23 @@ Every subagent gets one self-contained packet, does it, returns its report, and 
 
 Why: a subagent's prompt cache can expire within minutes while it sits idle, far sooner than the orchestrator's. The next message to it then re-reads its whole history at full price — hundreds of thousands of tokens per turn on a codebase-heavy task. A fresh packet costs a fraction of that, and it carries only what the next step needs.
 
-**Commands are classified, monitored by state, pre-validated before any destructive action, and you watch every in-flight subagent.** Separate **long-lived services** (`npm run dev`, local servers, databases, watchers — meant to stay alive even while idle; start detached with PID and log, verify readiness with a bounded check, never block waiting for them to exit, and never kill or restart one just because it is idle) from **finite commands** (tests, builds, linters, installs, scripts — meant to exit; run non-interactively with stdin closed and watch mode off, such as `< /dev/null`, `CI=true`, `--run`, `--watchAll=false`). Inside its run, a subagent's prompt cache expires about five minutes after its last model request, so any finite command that may run past three minutes starts in the background with its PID recorded and output and exit code going to a log (`( <command>; echo "EXIT=$?" ) > <log> 2>&1 < /dev/null & pid=$!`). The subagent checks it with a foreground loop capped at three minutes (`for i in $(seq 18); do (grep -q '^EXIT=' <log> || ! kill -0 "$pid" 2>/dev/null) && break; sleep 10; done; wc -c < <log>; tail -n 5 <log>`), never a bare `sleep` and never a monitor with no cap. On each check it reasons about the actual state instead of looping forever: keep waiting while the process is alive and making real forward progress (new test output, modules compiling, active CPU/I/O on a known-quiet step like linking), even on a long build; stop it safely and report if it died without writing `EXIT=`, is waiting on an interactive or watch prompt (re-run non-interactively), is looping on the same error, or is frozen with no progress across consecutive checks when that does not fit the command. **Before any destructive or irreversible command** (`kill`, `rm`, `git reset --hard`, `git clean`, `git worktree remove`, `git branch -D`, `docker rm`/`prune`, recursive `chmod`/`chown`), read and inspect the exact target in a separate read-only command first (`ps -o pid=,pgid=,ppid=,args= -p <pid>` and cwd for processes; `realpath` and `ls` for paths; `git status` / `git clean -n` / `docker ps` for state), then execute with the verified literal values only — never inline `$(...)`, unverified `$VAR` interpolation, unverified globs, `pkill -f`, or `killall`, and never `-<pgid>` unless that PGID is verified isolated from the shell, harness, and unrelated processes. As orchestrator, do not accept, review, or merge work until the subagent's final report arrives — but never assume silence means progress: track when each subagent started, arm **one** lightweight periodic check-in for the active batch (native one-shot timer/wakeup with early cancel when available, else an expiring background reminder or bounded `wait` timeout, canceled once the batch finishes), and inspect external state (harness task status/output, worktree activity, log growth, `ps`) rather than relying on messaging a blocked subagent. Leave progressing work running; stop a clearly stuck or looping subagent (pre-validating any cleanup command and never touching collateral session services) and retry once with a fresh subagent carrying the diagnosis before escalating; ask the user when long runtime is genuinely ambiguous.
+**Commands are classified, monitored by state, pre-validated before any destructive action, and you watch every in-flight subagent.** Separate **long-lived services** (`npm run dev`, local servers, databases, watchers — meant to stay alive even while idle; start detached with PID and log, verify readiness with a bounded check, never block waiting for them to exit, and never kill or restart one just because it is idle) from **finite commands** (tests, builds, linters, installs, scripts — meant to exit; run non-interactively with stdin closed and watch mode off, such as `< /dev/null`, `CI=true`, `--run`, `--watchAll=false`). Inside its run, a subagent's prompt cache expires about five minutes after its last model request, so any finite command that may run past three minutes starts in the background with its PID recorded and output and exit code going to a log (`( <command>; echo "EXIT=$?" ) > <log> 2>&1 < /dev/null & pid=$!`). The subagent checks it with a foreground loop capped at three minutes (`for i in $(seq 18); do (grep -q '^EXIT=' <log> || ! kill -0 "$pid" 2>/dev/null) && break; sleep 10; done; wc -c < <log>; tail -n 5 <log>`), never a bare `sleep` and never a monitor with no cap. On each check it reasons about the actual state instead of looping forever: keep waiting while the process is alive and making real forward progress (new test output, modules compiling, active CPU/I/O on a known-quiet step like linking), even on a long build; stop it safely and report if it died without writing `EXIT=`, is waiting on an interactive or watch prompt (re-run non-interactively), is looping on the same error, or is frozen with no progress across consecutive checks when that does not fit the command. **Before any destructive or irreversible command** (`kill`, `rm`, `git reset --hard`, `git clean`, `git worktree remove`, `git branch -D`, `docker rm`/`prune`, recursive `chmod`/`chown`), read and inspect the exact target in a separate read-only command first (`ps -o pid=,pgid=,ppid=,args= -p <pid>` and cwd for processes; `realpath` and `ls` for paths; `git status` / `git clean -n` / `docker ps` for state), then execute with the verified literal values only — never inline `$(...)`, unverified `$VAR` interpolation, unverified globs, `pkill -f`, or `killall`, and never `-<pgid>` unless that PGID is verified isolated from the shell, harness, and unrelated processes. As orchestrator, do not accept, review, or merge work until the subagent's final report arrives — but never assume silence means progress: track when each subagent started, arm **one** lightweight periodic check-in for the active batch (native one-shot timer/wakeup with early cancel when available, else an expiring background reminder or bounded `wait` timeout, canceled once the batch finishes), and inspect external state (harness task status/output, worktree activity, log growth, `ps`) rather than relying on messaging a blocked subagent. Leave progressing work running; stop a clearly stuck or looping subagent (pre-validating any cleanup command and never touching collateral session services) and retry once according to *Model and Reasoning Effort*, with the diagnosis in the fresh packet, before escalating; ask the user when long runtime is genuinely ambiguous.
 
 ## Vet Delegated Work
 
-Treat subagent reports as leads, not facts. Before acting on a high-impact finding, opening a PR, or telling the user the work is done, reopen the important cited files, confirm the relevant line refs or failures, and review the final diff against the task. Lighter agents gather signal; truth-judgment stays with the premium model.
+Before acting on a high-impact finding, opening a PR, or telling the user the work is done, reopen the important cited files, confirm the relevant line refs or failures, and review the final diff against the task. The premium model makes the final judgment on the evidence.
 
 ## Scenario Defaults
 
-Soft defaults, not rigid rules:
+Use these examples to identify which part needs judgment and apply the routing rules to each part.
 
-| Work | Lighter agents do | Premium model does |
+| Work | Mechanical work | Work requiring judgment |
 |---|---|---|
-| Research | Scan docs, prior art, APIs, repo surfaces | Decide what evidence changes the plan |
-| Coding | Bounded edits, candidate patches | Shared-file coordination, integration, final review |
-| Testing | Run targeted tests, browser flows, screenshots; reduce logs; report exact commands, failures, and whether failures look flaky, environmental, or real | Choose the validation direction and the checks that matter; judge the signal |
-| Debugging | Cluster logs, reproduce issues, try small fixes | Decide which diagnosis is most trustworthy |
+| Research | Inventory named files or capture matching passages | Summarize findings or decide what evidence changes the plan |
+| Coding | Apply fully specified edits | Design a patch, coordinate shared files, or review the result |
+| Testing | Run prescribed commands or browser steps and capture text output | Choose checks, triage failures, decide whether a fix worked, or interpret screenshots at the multimodal tier |
+| Debugging | Follow supplied reproduction steps and capture logs | Diagnose the cause or choose a fix |
 
 ## When Not to Delegate
 
-If a task is tiny, highly coupled, or the validation itself needs delicate judgment, keep it with the premium model — delegating would cost more in coordination than it saves.
+Route fully specified mechanical edits to the cheapest tier regardless of size. Keep tightly coupled work requiring judgment or delicate validation with the premium model when the session meets the routing floor. Delegate to an eligible tier when the session falls below that floor.

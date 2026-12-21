@@ -4,7 +4,7 @@ The simplification pass runs over the merged diff after the last slice is merged
 
 ## Prefer the installed skill
 
-Check the skill list your harness gives you. If `code-simplification` is installed (it ships in the plugin of the same name; install lines are in `companion-skills.md`), **run it as written** with the scope set to the merged change: it reads its own companion files, routes finding to the cheap tier and judgment to the premium tier, and insists on a test that predates every change. Do not paraphrase it from memory. When it is not installed, run the pass below.
+Check the skill list your harness gives you. If `code-simplification` is installed (it ships in the plugin of the same name; install lines are in `companion-skills.md`), **run it as written** with the scope set to the merged change: it reads its own companion files, routes evidence collection and judgment by the work each requires, and insists on a test that predates every change. Do not paraphrase it from memory. When it is not installed, run the pass below.
 
 Either way, the scope is the merged change only: `git diff <starting-commit>..HEAD`. Code outside that diff is not touched. "While I am here" is the phrase that ends the scope; a refactor of the surrounding code is its own change and is never part of this run.
 
@@ -22,7 +22,7 @@ Either way, the scope is the merged change only: `git diff <starting-commit>..HE
 
 **Root-cause candidates handed over by the comment pass.** Each one names a comment, the quick fix it defends, and the real fix. Make the real fix here, as one more simplification, only when it edits only lines the run added, keeps every behavior a caller can reach, and leaves every test on the starting commit passing unmodified (no existing test line changed or removed). Then remove the quick fix and the comment that defended it; the comment's verdict is "fixed at the cause". If it fails any of those, or a test fails and you revert it, leave the comment exactly as it is, add no test that pins the quick fix, and put the candidate under *Pending for you* in the too-big form from `appropriate-comments-fallback.md`, naming the condition it failed. Its verdict is then "kept pending your choice".
 
-**Find the opportunities.** Cheap work; on a multi-model harness route it to the cheap tier or to `grep` and the project's complexity tool, then verify every lead yourself — open the location, recount, re-diff. Signals:
+**Find the opportunities.** Use `grep`, the project's complexity tool, or the cheapest tier to collect raw evidence. Use a tier above cheapest to identify simplification opportunities from that evidence. Verify every lead yourself by opening the location, recounting, and checking the diff. Signals include the following.
 
 | Pattern | Signal | Simplification |
 |---|---|---|
