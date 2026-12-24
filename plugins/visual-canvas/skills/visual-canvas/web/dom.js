@@ -1,0 +1,64 @@
+export const byId = (id) => document.getElementById(id);
+
+export function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+export function button(className, text, label) {
+  const node = element('button', className, text);
+  node.type = 'button';
+  if (label) node.setAttribute('aria-label', label);
+  return node;
+}
+
+export function icon(path) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const shape = document.createElementNS(svg.namespaceURI, 'path');
+  shape.setAttribute('d', path);
+  svg.append(shape);
+  return svg;
+}
+
+export function downloadButton() {
+  const node = button('squarebtn download');
+  node.hidden = true;
+  node.append(icon('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3'));
+  return node;
+}
+
+// Previous imports embedded even obsolete answers. Strip the complete answer
+// map from the generated reader payload, leaving the live page unchanged.
+function downloadSource(html) {
+  if (!html.includes('visual-docs-data')) return html;
+  return html.replace(/(<script\b[^>]*\sid\s*=\s*["']visual-docs-data["'][^>]*>)([^<]*)(<\/script\s*>)/gi,
+    (block, start, json, end) => {
+      let payload;
+      try { payload = JSON.parse(json); } catch { return block; }
+      if (typeof payload?.markdown !== 'string' || !payload.files || !payload.answers) return block;
+      payload.answers = {};
+      const safe = JSON.stringify(payload).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
+      return start + safe + end;
+    });
+}
+
+export function setDownload(node, page) {
+  node.hidden = !page;
+  node.onclick = null;
+  if (!page) return;
+  node.title = 'Download ' + page.title + ' as HTML';
+  node.setAttribute('aria-label', node.title);
+  node.onclick = () => {
+    const source = downloadSource(page.html);
+    const html = source.startsWith('\uFEFF') ? source : '\uFEFF' + source;
+    const link = element('a');
+    link.download = 'canvas-' + page.id.slice(0, 160) + '.html';
+    link.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+}

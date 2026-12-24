@@ -1,0 +1,139 @@
+#!/usr/bin/env node
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setActivity } from './lib/activity.mjs';
+import { serve, startWorker, stop, threadLinks } from './lib/lifecycle.mjs';
+import { formatThreads, statuses, updateThread } from './lib/threads.mjs';
+import { watchComments } from './lib/watch.mjs';
+import { describeWorkspace, workspaceRoot } from './lib/workspace.mjs';
+
+const usage = `Visual Canvas
+
+  --docdir                             Create and print a temporary workspace path
+  --serve DIR [--restart] [--host=IP|INTERFACE|tailscale]
+                                      Start a detached server and print its URL
+  --stop DIR                           Stop this workspace's server
+  --lint DIR                           Validate a workspace and list its pages
+  --embed-image DIR PAGE_ID IMAGE_ID FILE
+                                      Set one <img> source by ID from a local file
+  --import DIR SOURCE                  Import a source into an empty workspace
+  --comments DIR [--all]               Read open threads (include completed with --all)
+  --comments DIR --thread ID[,ID...]   Read selected threads, including completed ones
+  --reply DIR ID TEXT [--revision N]    Add an agent reply and check N if supplied
+  --status DIR ID STATUS [--revision N] Set status to ${statuses.join(', ')}
+                                      Completion requires N from --comments or a guarded reply
+  --activity DIR working [--label TEXT | --count N]
+                                      Show a short label (up to 72 characters) or the number
+                                      of items taken on. Expires after 15 minutes.
+  --activity DIR done|idle              Finish or clear workspace activity
+  --watch-comments DIR [--codex]        Listen for new reviewer feedback
+                                      Notices suggest --thread for up to 10 IDs, else --all
+                                      --codex queues an --all notice for CODEX_THREAD_ID
+  --help                               Show this help
+
+The server binds to loopback by default. --host adds one address.
+The server has no login. Use --host only on a trusted network.`;
+
+function lint(root) {
+  const { title, pages, board } = describeWorkspace(root);
+  const lines = [`${title} · ${pages.length} page${pages.length === 1 ? '' : 's'}${board ? ' · board enabled' : ''}`];
+  for (const page of pages) {
+    const dimensions = page.width !== null && page.height !== null ? `, ${page.width} × ${page.height}` : '';
+    lines.push(`  ${page.title} [${page.id}] (${page.type}${dimensions}) · ${page.file}`);
+  }
+  return lines.join('\n');
+}
+
+function checkArgs(valid, syntax) {
+  if (!valid) throw new Error(`Usage: canvas.mjs ${syntax}`);
+}
+
+function serveOptions(args) {
+  let restart = false;
+  let target;
+  for (const flag of args) {
+    if (flag === '--restart' && !restart) restart = true;
+    else if (flag.startsWith('--host=') && flag.length > '--host='.length && target === undefined) target = flag.slice('--host='.length);
+    else throw new Error(`Unexpected serve option: ${flag}`);
+  }
+  return { restart, target };
+}
+
+async function main([command, dir, ...args]) {
+  if (!command || command === '--help' || command === '-h') return usage;
+  if (command === '--docdir') {
+    checkArgs(dir === undefined, '--docdir');
+    return realpathSync(mkdtempSync(join(tmpdir(), 'visual-canvas-')));
+  }
+  checkArgs(Boolean(dir), `${command} DIR (see --help)`);
+  if (command === '--import') {
+    checkArgs(args.length === 1, '--import DIR SOURCE');
+    const { importWorkspace } = await import('./lib/import.mjs');
+    return importWorkspace(resolve(dir), resolve(args[0]));
+  }
+  const root = workspaceRoot(dir);
+  switch (command) {
+    case '--_worker':
+      return startWorker(root);
+    case '--serve':
+      return serve(root, serveOptions(args));
+    case '--stop':
+      checkArgs(args.length === 0, '--stop DIR');
+      return stop(root);
+    case '--lint':
+      checkArgs(args.length === 0, '--lint DIR');
+      return lint(root);
+    case '--embed-image': {
+      checkArgs(args.length === 3 && args.every(Boolean), '--embed-image DIR PAGE_ID IMAGE_ID FILE');
+      const { embedImage } = await import('./lib/embed-image.mjs');
+      return embedImage(root, ...args);
+    }
+    case '--comments':
+      checkArgs(!args.length || (args.length === 1 && args[0] === '--all') ||
+        (args.length === 2 && args[0] === '--thread'), '--comments DIR [--all | --thread ID[,ID...]]');
+      return formatThreads(root, { all: args[0] === '--all', ids: args[1] }, await threadLinks(root));
+    case '--reply':
+    case '--status': {
+      const [id, value, flag, number] = args;
+      const reply = command === '--reply';
+      const required = !reply && value === 'completed';
+      const guarded = args.length === 4 && flag === '--revision' && /^\d+$/.test(number) && Number.isSafeInteger(Number(number));
+      checkArgs(guarded || (!required && args.length === 2),
+        `${command} DIR ID ${reply ? 'TEXT' : 'STATUS'} ${required ? '--revision N' : '[--revision N]'}`);
+      const action = reply ? { action: 'reply', text: value } : { action: 'status', status: value };
+      const thread = await updateThread(root, { ...action, id, revision: guarded ? Number(number) : undefined }, 'agent');
+      const revision = guarded ? ` (revision ${thread.revision ?? 0})` : '';
+      if (!reply) return `Thread #${thread.id} is ${thread.status}${revision}.`;
+      const links = await threadLinks(root);
+      return `Replied to thread #${thread.id}${revision}.` + (links ? `\n${links(thread.id)}` : '');
+    }
+    case '--activity': {
+      const [state, flag, value] = args;
+      const syntax = '--activity DIR working [--label TEXT | --count N] or --activity DIR done|idle';
+      const plain = args.length === 1 && ['working', 'done', 'idle'].includes(state);
+      checkArgs(plain || (state === 'working' && args.length === 3 && ['--label', '--count'].includes(flag)), syntax);
+      let label;
+      if (flag === '--label') label = value;
+      if (flag === '--count') {
+        checkArgs(/^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)), syntax);
+        if (value !== '1') label = `Agent is working on ${value} items`;
+      }
+      await setActivity(root, state, label);
+      return `Workspace activity is ${state}.`;
+    }
+    case '--watch-comments':
+      checkArgs(!args.length || (args.length === 1 && args[0] === '--codex'), '--watch-comments DIR [--codex]');
+      return watchComments(root, args.length > 0);
+    default:
+      throw new Error(`Unknown command ${command}. See --help.`);
+  }
+}
+
+try {
+  const output = await main(process.argv.slice(2));
+  if (output !== undefined) console.log(output);
+} catch (error) {
+  console.error(`Visual Canvas: ${error.message}`);
+  process.exitCode = 1;
+}

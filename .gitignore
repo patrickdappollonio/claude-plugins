@@ -4,3 +4,6 @@
 .visual-docs/
 
 node_modules/
+
+# Visual Canvas workspace threads and server state.
+.visual-canvas/

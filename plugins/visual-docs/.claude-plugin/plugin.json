@@ -1,7 +1,7 @@
 {
   "name": "visual-docs",
-  "description": "Fully local visual plans and recaps with diagrams, rich diffs, live reload, and a browser feedback loop.",
-  "version": "1.12.11",
+  "description": "Fully local visual plans and recaps with diagrams, rich diffs, live reload, and a browser feedback loop. Visual Canvas takes precedence when both are installed.",
+  "version": "1.12.12",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

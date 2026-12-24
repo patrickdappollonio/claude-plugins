@@ -43,7 +43,7 @@ A quick plan that stops being quick is one failure this skill watches for; a sma
 
 **The first time you use this skill in a session, read every file in that list before doing anything else** — before exploring, before drafting, before answering a question about the ask. The summaries here remind a reader who has seen the full text; they are not a substitute. Re-read the named file at the step that names it. If a file is missing, say so and work from the summary.
 
-Every other skill is optional. This skill works alone. When a companion skill is installed (`planning-flow`, `visual-plan`, `adversarial-review-fast`, `implement-plan`, `effective-communicator`), use it where a step names it. When it is not, keep going with what is here, and **never suggest installing anything** unless the user asks.
+Every other skill is optional. This skill works alone. When a companion skill is installed (`planning-flow`, `visual-canvas`, `visual-plan`, `adversarial-review-fast`, `implement-plan`, `effective-communicator`), use it where a step names it. When it is not, keep going with what is here, and **never suggest installing anything** unless the user asks.
 
 ## When to Use
 
@@ -146,7 +146,7 @@ Fold the result in. Weigh each finding about a failure first, as step 3 weighs a
 
 ### 6. Present the plan
 
-Choose the viewer: the `visual-plan` skill when installed (tell it the audience is technical, so its write-for-a-non-developer rule and its warnings about code names in prose do not apply), the harness's plan mode otherwise, or the path and the closing in chat. The file stays the source of truth.
+If writes are limited to the harness plan file, stay in plan mode. Otherwise use `visual-canvas` first, counting namespaced skills too. Serve the entire technical plan as temporary HTML outside the repository, rendering any special fences and showing each open question with a bold **Your call** line. Fold pinned answers into the markdown file and refresh the view after edits. If Canvas is unavailable, use `visual-plan` when installed (tell it the audience is technical, so its write-for-a-non-developer rule and its warnings about code names in prose do not apply), the harness's plan mode otherwise, or the path and the closing in chat. The file stays the source of truth. Never mention missing viewers.
 
 In the same message, list any check the user deferred and ask whether to run it now. Offer **one** plan review in one plain line: **fast or none**, with your recommendation (none, unless a decision you made on the user's behalf changes behavior they might not expect). Run it only on a yes, as `plan-check.md` describes: the installed `adversarial-review-fast` skill, or the one-reviewer version when it is not installed. Fold its findings in as step 5 does. No second review.
 

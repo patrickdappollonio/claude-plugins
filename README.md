@@ -22,7 +22,7 @@ claude plugin marketplace add patrickdappollonio/claude-plugins
 
 That registers this marketplace under the name `patrickdappollonio`. You only do this once. Afterward, install individual plugins either from inside Claude Code with `/plugin install …` or from your shell with `claude plugin install …`, as shown below.
 
-To install every plugin at once, install the `all` bundle. It has no skills of its own and lists every other plugin as a dependency, so Claude Code installs and enables them all:
+The `all` bundle installs every plugin except [Visual Docs](plugins/visual-docs). It includes [Visual Canvas](plugins/visual-canvas) for visual plans and recaps.
 
 ```text
 /plugin install all@patrickdappollonio
@@ -98,6 +98,7 @@ Each plugin below maps to one skill of the same name, except `adversarial-review
 | use-claude-limits-efficiently | `use-claude-limits-efficiently` |
 | use-premium-models-efficiently | `use-premium-models-efficiently` |
 | visual-docs | `visual-plan`, `visual-recap` |
+| visual-canvas | `visual-canvas` |
 
 > Skills installed this way run with your agent's full permissions, the same as any other skill. They are plain markdown — read them before you install them.
 
@@ -229,7 +230,7 @@ Then, when the questions are a wall of text: *"/ask-me-again"*. [Read more →](
 
 For a development session where you want the main agent to lead and stay available while requests keep arriving. Every change to what the code does, every build and long test run, and every proof of concept goes to a **one-shot subagent on the tier the work requires**, briefed with the goal and what was observed and never the lead's own theory, so a subagent can still report what worried it. A subagent never starts another subagent, because each start reloads the harness and project instructions; the lead splits the work first. Executors work test-first, write integration tests as user journeys with real dependencies in containers, and run only the tests for their own change; **full runs go one at a time through the lead**, so the machine stays usable. Pieces that are ready are built side by side by default, each in its own git worktree, waiting only for code they need from an unfinished piece, with at most five subagents running at once and the rest queued in order; the lead merges each piece back into the working branch only after reviewing it. The lead reads every result as if it were wrong and, for a change past a size cutoff, takes a second opinion from a fresh subagent that never sees its verdict.
 
-It decides everything that does not change what a user or consumer gets, settles doubts with a quick proof of concept instead of a question, and asks only about the rest. When a decision is about how something looks, it puts a drawing beside the question: a private artifact, the visual-docs renderer when installed, or a page served on your machine only. Its record of requests, decisions, and open questions lives in the scratchpad, never in the work tree, so it survives compaction. **It talks to you in plain conversation**, opening each reply with where it stands, and after a stretch of work it reports in one short list — done, decisions made, pending for you, next — without repeating what the message before already said, plus a `/goal` line when the work has a concrete finish. It uses `ask-me-again`, `use-premium-models-efficiently`, `appropriate-comments-code`, and `code-simplification` when they are installed, and a short built-in version of each when they are not.
+It decides everything that does not change what a user or consumer gets, settles doubts with a quick proof of concept instead of a question, and asks only about the rest. When a decision is about how something looks, it puts a drawing beside the question: a private artifact, Visual Canvas or Visual Docs when available, or a page served on your machine only. Its record of requests, decisions, and open questions lives in the scratchpad, never in the work tree, so it survives compaction. **It talks to you in plain conversation**, opening each reply with where it stands, and after a stretch of work it reports in one short list — done, decisions made, pending for you, next — without repeating what the message before already said, plus a `/goal` line when the work has a concrete finish. It uses `ask-me-again`, `use-premium-models-efficiently`, `appropriate-comments-code`, and `code-simplification` when they are installed, and a short built-in version of each when they are not.
 
 ```text
 # Claude Code session — type this as a message
@@ -335,7 +336,7 @@ Then, once a plan is agreed: *"Implement the plan we agreed on."* [Read more →
 
 ### planning-flow
 
-Build a coding plan that ends as **one plan**, never a story of its revisions. The agent first maps the codebase — structure, features, end-to-end flows, routes and who may call them, the patterns to copy, and an inventory of what each test exercises — into a map that is stamped with its commit and refreshed only where files changed, then explores the change with parallel subagents, drafts to a fixed skeleton in a gitignored `.plans/` file, has a zero-context reviewer on the most capable model hold the draft against your original words, and asks you only what the code cannot answer — each question in one fixed shape (the situation, a numbered flow, the fix, its cost, your call), one per message, never repeating a decision you already made, and never recommending one pull request over several. Work is written as tickets with a what, a why in Simplified Technical English, acceptance criteria, dependencies by title, and a size guessed in lines of code rather than time; unknowns that would change the plan are checked as soon as they appear — local, throwaway checks just run, and anything that reaches the network, your browser, or a shared service asks first, saying exactly what it touches and why. Every decision is logged with its alternative, reason, and drawback. It presents through `visual-plan` or plan mode, asks the leftover questions until nothing is open, and only then offers one adversarial review of the finished plan — fast, quick, full, or none, sized to what the plan would change once built — folds the findings in, asks before any second review, and closes with the plan, whether it covers the ask, and the gotchas — then asks in plain text whether to start building, naming `implement-plan` when installed.
+Build a coding plan that ends as **one plan**, never a story of its revisions. The agent first maps the codebase — structure, features, end-to-end flows, routes and who may call them, the patterns to copy, and an inventory of what each test exercises — into a map that is stamped with its commit and refreshed only where files changed, then explores the change with parallel subagents, drafts to a fixed skeleton in a gitignored `.plans/` file, has a zero-context reviewer on the most capable model hold the draft against your original words, and asks you only what the code cannot answer — each question in one fixed shape (the situation, a numbered flow, the fix, its cost, your call), one per message, never repeating a decision you already made, and never recommending one pull request over several. Work is written as tickets with a what, a why in Simplified Technical English, acceptance criteria, dependencies by title, and a size guessed in lines of code rather than time; unknowns that would change the plan are checked as soon as they appear — local, throwaway checks just run, and anything that reaches the network, your browser, or a shared service asks first, saying exactly what it touches and why. Every decision is logged with its alternative, reason, and drawback. It presents through `visual-canvas`, `visual-plan`, or plan mode in that order of availability, asks the leftover questions until nothing is open, and only then offers one adversarial review of the finished plan — fast, quick, full, or none, sized to what the plan would change once built — folds the findings in, asks before any second review, and closes with the plan, whether it covers the ask, and the gotchas — then asks in plain text whether to start building, naming `implement-plan` when installed.
 
 ```text
 # Claude Code session — type this as a message
@@ -457,6 +458,8 @@ Then just ask: *"Find and fix the double-charge bug in this monorepo — delegat
 
 ### visual-docs
 
+**Visual Canvas takes precedence when both plugins are installed**, even for requests that name `visual-plan` or `visual-recap`. Either plugin works on its own.
+
 Fully local visual plans and recaps — a take on [BuilderIO's `/visual-plan` and `/visual-recap` skills](https://github.com/BuilderIO/skills) with no hosted service, no accounts, and nothing leaving your machine. The agent writes a markdown document and serves it on a random localhost port with a bundled zero-dependency Node server: Mermaid and nomnoml diagrams, rich diffs, DB migration cards, API call cards, and a read-only OpenAPI view.
 
 The page live-reloads as the agent edits, and you can pin comments to any section — the agent reads them before revising, closing the feedback loop without leaving your browser.
@@ -478,6 +481,27 @@ npx skills add patrickdappollonio/claude-plugins --skill visual-plan --skill vis
 ```
 
 Then just ask: *"Give me a visual plan for adding rate limiting to the API"* or *"Visual recap of PR 142."* [Read more →](plugins/visual-docs)
+
+### visual-canvas
+
+Create visual plans, recaps, local HTML documents, fixed canvases, and side-by-side comparisons for browser review. Reviewers pin feedback to pages or the board, and the agent reads and replies to threads as it makes changes. The server binds to localhost by default.
+
+![Visual Canvas showing three pins, the Threads sidebar, and an agent replying to a request for sunlight on the lake](assets/visual-canvas-viewer.png)
+
+```text
+/plugin install visual-canvas@patrickdappollonio
+
+# Shell — Claude Code
+claude plugin install visual-canvas@patrickdappollonio
+
+# Shell — Codex CLI
+codex plugin add visual-canvas@patrickdappollonio
+
+# Shell — npx skills
+npx skills add patrickdappollonio/claude-plugins --skill visual-canvas
+```
+
+Ask *“Show me these design options side by side for review.”* [Read more →](plugins/visual-canvas)
 
 ## Updating
 

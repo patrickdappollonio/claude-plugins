@@ -1,0 +1,407 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
+import { boxOf, clickAt } from './box.mjs';
+import { readThreads, updateThread } from '../../plugins/visual-canvas/skills/visual-canvas/lib/threads.mjs';
+
+const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
+const executablePath = process.env.VISUAL_CANVAS_CHROMIUM;
+const skip = !(playwrightPath && executablePath) && 'set VISUAL_CANVAS_PLAYWRIGHT and VISUAL_CANVAS_CHROMIUM';
+const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+
+async function openThread(t, { mobile = false, replies = false, fixed = false } = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'canvas-actions-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  if (fixed) await writeFile(join(root, 'canvas.json'), JSON.stringify({
+    title: 'Drawing', pages: [{ id: 'review', title: 'Review', type: 'canvas', file: 'review.html' }],
+  }));
+  await writeFile(join(root, 'review.html'), `<!doctype html><h1>Review</h1>
+    <button onclick="this.textContent='Saved'">Save</button>
+    <iframe style="display:block" srcdoc="<input>"></iframe>`);
+  const anchor = { kind: 'point', label: 'Heading', x: 0.25, y: 0.25 };
+  await updateThread(root, { action: 'create', pageId: 'review', anchor, text: 'Change the title' }, 'user');
+  if (replies) {
+    await updateThread(root, { action: 'status', id: '1', status: 'reviewed' }, 'agent');
+    await updateThread(root, { action: 'reply', id: '1', text: 'Which title?' }, 'agent');
+    await updateThread(root, { action: 'reply', id: '1', text: 'The main heading' }, 'user');
+  }
+  const server = await startServer(root, { hosts: ['127.0.0.1'], control: 'actions' });
+  t.after(() => server.close());
+  const { chromium } = (await import(pathToFileURL(playwrightPath))).default;
+  const browser = await chromium.launch({ executablePath });
+  t.after(() => browser.close());
+  const page = await browser.newPage(mobile
+    ? { isMobile: true, hasTouch: true, viewport: { width: 390, height: 700 } }
+    : {});
+  page.setDefaultTimeout(4000);
+  const url = 'http://127.0.0.1:' + server.port + '/?thread=1';
+  await page.goto(url);
+  const card = page.locator('#floating');
+  await card.getByText('Change the title').waitFor();
+  return {
+    root, page, card, url, threads: () => readThreads(root),
+    pin: button(page, 'Open thread 1'),
+    menu: button(card, 'Thread actions'),
+    editor: page.getByRole('textbox', { name: 'Edit comment' }),
+    dialog: page.getByRole('dialog').or(page.getByRole('alertdialog')),
+  };
+}
+
+test('Resolve shows a conflict when a reply arrives during the request', { skip }, async t => {
+  const { page, root, card, threads } = await openThread(t);
+  await page.route('**/api/threads', async route => {
+    if (route.request().method() === 'POST') {
+      await updateThread(root, { action: 'reply', id: '1', text: 'One more change' }, 'user');
+    }
+    await route.continue();
+  });
+  await button(card, 'Resolve').click();
+  await card.getByText(/Thread changed/).waitFor();
+  assert.equal(threads()[0].status, 'submitted');
+  await page.unroute('**/api/threads');
+  await card.getByText('One more change').waitFor();
+  await button(card, 'Resolve').click();
+  await button(card, 'Reopen').waitFor();
+});
+
+async function fades(scrollArea) {
+  return scrollArea.evaluate(async node => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return ['::before', '::after'].map(side =>
+      getComputedStyle(node, side).backgroundImage.includes('linear-gradient'));
+  });
+}
+
+async function checkScrollFades(area) {
+  await area.evaluate(node => { node.scrollTop = 0; });
+  assert.deepEqual(await fades(area), [false, true]);
+  await area.evaluate(node => { node.scrollTop = (node.scrollHeight - node.clientHeight) / 2; });
+  assert.deepEqual(await fades(area), [true, true]);
+  await area.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  assert.deepEqual(await fades(area), [true, false]);
+}
+
+for (const mobile of [false, true]) {
+  const mode = mobile ? 'mobile' : 'desktop';
+  test(`thread list fades follow scrolling and tab changes on ${mode}`, { skip }, async t => {
+    const { root, page } = await openThread(t, { mobile });
+    const anchor = { kind: 'point', label: 'Heading', x: 0.25, y: 0.25 };
+    for (let i = 0; i < 7; i++) {
+      await updateThread(root, { action: 'create', pageId: 'review', anchor, text: 'New note ' + i }, 'user');
+    }
+    await page.reload();
+    const list = page.locator('#threadscroll');
+    if (mobile) await button(page, 'Threads').click();
+    await list.getByText('New note 6').waitFor();
+    await checkScrollFades(list);
+    await page.locator('#resolvedTab').click();
+    assert.deepEqual(await fades(list), [false, false]);
+    await page.locator('#openTab').click();
+    assert.deepEqual(await fades(list), [false, true]);
+    if (!mobile) {
+      await page.setViewportSize({ width: 1280, height: 1400 });
+      assert.deepEqual(await fades(list), [false, false]);
+    }
+  });
+
+  test(`rapid replies share an author header and keep individual actions on ${mode}`, { skip }, async t => {
+    const { root, page, card, editor, threads } = await openThread(t, { mobile });
+    const [thread] = threads();
+    const at = time => '2026-01-01T10:' + time + 'Z';
+    thread.messages = [
+      { author: 'user', at: at('00:00'), text: 'Change the title' },
+      { author: 'user', at: at('10:00'), text: 'Use sentence case.' },
+      { author: 'user', at: at('20:00'), text: 'Keep the subtitle.' },
+      { author: 'user', at: at('30:01'), text: 'Leave the date, too.' },
+      { author: 'agent', at: at('31:00'), text: 'On both pages?' },
+      { author: 'user', at: at('32:00'), text: 'Just the first.' },
+      { author: 'user', at: at('34:00'), text: 'Thanks!' },
+    ];
+    thread.status = 'reviewed';
+    thread.history = [{ author: 'agent', status: 'reviewed', at: at('33:00') }];
+    await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
+    await page.reload();
+    await card.getByText('Thanks!').waitFor();
+    assert.deepEqual(await card.locator('.message-head b, .event span').allTextContents(),
+      ['You', 'You', 'Agent', 'You', 'Agent started work', 'You']);
+    const group = card.locator('.message').first();
+    assert.deepEqual(await group.locator('p').allTextContents(), thread.messages.slice(0, 3).map(m => m.text));
+    assert.equal(await group.locator('.message-head time').getAttribute('datetime'), at('00:00'));
+    const actions = button(group, 'Comment actions');
+    assert.equal(await actions.count(), 3);
+    await actions.nth(1).click();
+    const sent = await page.evaluate(at => new Date(at).toLocaleString(), at('10:00'));
+    assert.equal(await group.locator('.comment-menu:popover-open').getAttribute('data-sent'), sent);
+    await button(page, 'Edit comment').click();
+    assert.equal(await editor.inputValue(), 'Use sentence case.');
+    await editor.fill('Use title case.');
+    await button(page, 'Save').click();
+    await group.getByText('Use title case.').waitFor();
+    await group.getByText('edited by You').waitFor();
+    await actions.nth(1).click();
+    await button(page, 'Delete comment').click();
+    await button(page, 'Undo').waitFor();
+    assert.deepEqual(threads()[0].messages, thread.messages.filter((_, index) => index !== 1));
+    assert.deepEqual(await card.locator('.message-head b').allTextContents(), ['You', 'You', 'You', 'Agent', 'You', 'You']);
+  });
+
+  test(`conversation fades show which directions still have messages on ${mode}`, { skip }, async t => {
+    const { root, page, card } = await openThread(t, { mobile });
+    const timeline = card.locator('.timeline');
+    assert.deepEqual(await fades(timeline), [false, false]);
+    await updateThread(root, { action: 'reply', id: '1', text: 'Details below' }, 'agent');
+    await updateThread(root, { action: 'reply', id: '1', text: 'Long reply\n'.repeat(60) }, 'agent');
+    await timeline.getByText('Long reply').waitFor();
+    assert.equal(await timeline.locator('.message-head').count(), 2);
+    const first = timeline.locator('.message').first();
+    await first.evaluate(row => { row.parentElement.scrollTop = row.offsetHeight - 8; });
+    assert.deepEqual(await fades(timeline), [true, true]);
+    const aboveFade = head => head.evaluate(node =>
+      Number(getComputedStyle(node).zIndex) > Number(getComputedStyle(node.closest('.timeline'), '::before').zIndex));
+    assert.equal(await aboveFade(first.locator('.message-head')), false);
+    await checkScrollFades(timeline);
+    assert.equal(await aboveFade(timeline.locator('.message-head').last()), true);
+    assert.deepEqual(await fades(timeline.locator('.message-head').last()), [false, true]);
+    await card.locator('.reply').fill('New line\n'.repeat(6));
+    assert.deepEqual(await fades(timeline), [true, true]);
+  });
+}
+
+test('Resolve keeps its icon when a reply refreshes an open thread', { skip }, async t => {
+  const { root, card } = await openThread(t);
+  const icon = button(card, 'Resolve').locator('svg');
+  const original = await icon.elementHandle();
+  await updateThread(root, { action: 'reply', id: '1', text: 'Which title?' }, 'agent');
+  await card.getByText('Which title?').waitFor();
+  assert.equal(await icon.evaluate((node, previous) => node === previous, original), true);
+});
+
+test('home closes a standalone thread and preserves its reply when returning', { skip }, async t => {
+  const { page, card, url } = await openThread(t);
+  const reply = card.locator('.reply');
+  await reply.fill('Unsent reply');
+  await page.getByRole('link', { name: 'Visual Canvas' }).press('Enter');
+  assert.equal(page.url(), new URL('/', url).href);
+  await card.waitFor({ state: 'hidden' });
+  await page.goBack();
+  assert.equal(await reply.inputValue(), 'Unsent reply');
+});
+
+test('adding a second document creates a board and preserves the original thread link', { skip }, async (t) => {
+  const { root, page, card, url, pin } = await openThread(t);
+  const home = new URL('/', url).href;
+  const heading = page.frameLocator('iframe').getByRole('heading', { name: 'Review', exact: true });
+  await page.goto(home);
+  await heading.waitFor();
+  await pin.waitFor();
+
+  await button(page, 'Place a comment').click();
+  await page.mouse.click(360, 215);
+  await card.locator('#newText').fill('Unsent comment');
+  await writeFile(join(root, 'details.html'), '<!doctype html><h1>Details</h1>');
+  await page.locator('#boardBtn .update-dot').waitFor();
+  await heading.waitFor();
+  assert.equal(await card.locator('#newText').inputValue(), 'Unsent comment');
+  await page.locator('#boardBtn').click();
+  await page.locator('.switch-option[data-page="details"] .update-dot').waitFor();
+  await page.locator('#backBtn').click();
+  await page.locator('[data-preview="details"]').waitFor();
+  await page.goto(home);
+  await page.locator('[data-preview="review"]').waitFor();
+  await page.locator('[data-preview="details"]').waitFor();
+  await page.goto(url);
+  await heading.waitFor();
+  await pin.waitFor();
+  await card.getByText('Change the title').waitFor();
+});
+
+test('mobile compact menu edits or deletes the only comment with confirmation and Undo', { skip }, async (t) => {
+  const { page, card, threads, pin, menu, editor, dialog } = await openThread(t, { mobile: true });
+  await menu.tap();
+  await button(page, 'Delete thread').waitFor();
+  await page.keyboard.press('Escape');
+  await button(page, 'Delete thread').waitFor({ state: 'hidden' });
+  await menu.tap();
+  await button(page, 'Edit comment').tap();
+  assert.equal(await editor.inputValue(), 'Change the title');
+  await editor.fill('Discard this');
+  await button(page, 'Cancel').tap();
+  await editor.waitFor({ state: 'hidden' });
+  assert.equal(threads()[0].messages[0].text, 'Change the title');
+
+  await menu.tap();
+  await button(page, 'Edit comment').tap();
+  assert.equal(await editor.inputValue(), 'Change the title');
+  await editor.fill('Shorten the title');
+  await button(page, 'Save').tap();
+  await card.getByText('Shorten the title').waitFor();
+  await page.reload();
+  await card.getByText('Shorten the title').waitFor();
+  const [edited] = threads();
+  await menu.tap();
+  await button(page, 'Delete comment').tap();
+  await button(dialog, 'Delete thread').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(threads(), [edited]);
+
+  await menu.tap();
+  await button(page, 'Delete comment').tap();
+  await button(dialog, 'Delete thread').tap();
+  await pin.waitFor({ state: 'hidden' });
+  await button(page, 'Undo').waitFor();
+  assert.deepEqual(threads(), []);
+  await button(page, 'Undo').tap();
+  await pin.waitFor();
+  assert.deepEqual(threads()[0].messages, edited.messages);
+});
+
+test('editing an agent reply preserves authorship and Undo restores replies and whole threads', { skip }, async (t) => {
+  const { page, card, url, threads, pin, menu, editor, dialog } = await openThread(t, { replies: true });
+  const comments = button(card, 'Comment actions');
+  assert.equal(await comments.count(), 3);
+  await comments.nth(1).click();
+  await button(page, 'Edit comment').click();
+  assert.equal(await editor.inputValue(), 'Which title?');
+  await editor.fill('Which heading?');
+  await button(page, 'Save').click();
+  await card.getByText('Which heading?').waitFor();
+  await page.reload();
+  const reply = card.locator('.message').filter({ hasText: 'Which heading?' });
+  await reply.getByText(/edited by you/i).waitFor();
+  assert.match(await reply.innerText(), /Agent/);
+  const [edited] = threads();
+  assert.equal(edited.messages[1].author, 'agent');
+  assert.ok(edited.messages[1].editedAt);
+
+  await comments.nth(1).click();
+  await button(page, 'Delete comment').click();
+  await button(page, 'Undo').waitFor();
+  await reply.waitFor({ state: 'hidden' });
+  assert.deepEqual(threads()[0].messages, [edited.messages[0], edited.messages[2]]);
+  await button(page, 'Undo').click();
+  await reply.waitFor();
+  assert.deepEqual(threads()[0].messages, edited.messages);
+
+  await menu.click();
+  await button(page, 'Delete thread').click();
+  await button(dialog, 'Cancel').click();
+  await dialog.waitFor({ state: 'hidden' });
+  const [before] = threads();
+  const row = page.locator('#panel').getByText('Change the title', { exact: true });
+  await row.waitFor();
+  await menu.click();
+  await button(page, 'Delete thread').click();
+  await button(dialog, 'Delete thread').click();
+  await row.waitFor({ state: 'hidden' });
+  await pin.waitFor({ state: 'hidden' });
+  assert.deepEqual(threads(), []);
+  await button(page, 'Undo').click();
+  await row.waitFor();
+  await pin.waitFor();
+  assert.deepEqual(threads(), [{
+    ...before,
+    revision: before.revision + 2,
+    reviewerRevision: before.revision + 2,
+  }]);
+  await page.goto(url);
+  await reply.waitFor();
+  await card.getByText('The main heading').waitFor();
+  await card.getByText('Agent started work').waitFor();
+
+  await comments.last().click();
+  await button(page, 'Delete comment').click();
+  const sidebar = page.locator('#panel .threadhead');
+  await sidebar.locator('.preview').filter({ hasText: 'Which heading?' }).waitFor();
+  assert.match(await sidebar.locator('.preview').innerText(), /Agent.*edited by you/i);
+  await comments.first().click();
+  await button(page, 'Delete comment').click();
+  await sidebar.locator('.summary').filter({ hasText: 'Which heading?' }).waitFor();
+  assert.match(await sidebar.innerText(), /Agent[\s\S]*edited by you/i);
+});
+
+for (const fixed of [false, true]) {
+  test('outside clicks preserve drafts and native actions on a ' + (fixed ? 'canvas' : 'document'), { skip }, async t => {
+    const { page, card, pin, root, threads } = await openThread(t, { fixed });
+    const frame = page.frameLocator('iframe');
+    const reply = card.locator('.reply');
+    const draft = '  first\nline  ';
+    await reply.fill(draft);
+    const heading = await boxOf(frame.getByRole('heading'));
+    await page.mouse.move(heading.x + 4, heading.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(heading.x + 70, heading.y + 10);
+    await page.mouse.up();
+    await button(card, 'Thread details').click();
+    await clickAt(page, frame.getByRole('button'));
+    await frame.getByText('Saved').waitFor();
+    await card.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).searchParams.has('thread'), false);
+    assert.equal(threads()[0].messages.length, 1);
+    await pin.click();
+    assert.equal(await reply.inputValue(), draft);
+    const field = frame.frameLocator('iframe').locator('input');
+    await clickAt(page, field);
+    await card.waitFor({ state: 'hidden' });
+    await page.keyboard.type('test');
+    assert.equal(await field.inputValue(), 'test');
+
+    const anchor = { kind: 'point', label: 'Other', x: 0.8, y: 0.8 };
+    await updateThread(root, { action: 'create', pageId: 'review', anchor, text: 'Other' }, 'user');
+    await button(page, 'Open thread 2').click();
+    assert.equal(await reply.inputValue(), '');
+    await reply.fill('Second');
+    await page.locator('.threadhead[data-thread="1"]').click();
+    assert.equal(await reply.inputValue(), draft);
+    await button(card, 'Reply').click();
+    await card.getByText('first line').waitFor();
+    await button(page, 'Open thread 2').click();
+    assert.equal(await reply.inputValue(), 'Second');
+    await pin.click();
+    assert.equal(await reply.inputValue(), '');
+  });
+}
+
+test('a tap outside dismisses the conversation without discarding an unposted comment', { skip }, async t => {
+  const { page, card, pin } = await openThread(t, { mobile: true });
+  await card.locator('.reply').fill('Keep this');
+  await page.frameLocator('iframe').getByRole('heading').tap();
+  await card.waitFor({ state: 'hidden' });
+  await pin.tap();
+  assert.equal(await card.locator('.reply').inputValue(), 'Keep this');
+  await button(page, 'Place a comment').tap();
+  await page.touchscreen.tap(150, 250);
+  await card.locator('#newText').fill('New');
+  await page.touchscreen.tap(30, 100);
+  assert.equal(await card.locator('#newText').inputValue(), 'New');
+});
+
+test('a pending reply only clears the original draft when it succeeds', { skip }, async t => {
+  const { page, pin, card } = await openThread(t);
+  const reply = card.locator('.reply');
+  for (const next of ['', 'More to add']) {
+    const pending = Promise.withResolvers();
+    await page.route('**/api/threads', async route => {
+      if (route.request().method() === 'POST') await pending.promise;
+      await route.continue();
+    });
+    const text = next ? 'Another reply' : 'First reply';
+    await reply.fill(text);
+    const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/threads'));
+    await button(card, 'Reply').click();
+    await request;
+    await page.locator('#theme-toggle').click();
+    await card.waitFor({ state: 'hidden' });
+    await pin.click();
+    assert.equal(await reply.inputValue(), text);
+    if (next) await reply.fill(next);
+    pending.resolve();
+    await card.getByText(text, { exact: true }).waitFor();
+    assert.equal(await reply.inputValue(), next);
+    await page.unroute('**/api/threads');
+  }
+});

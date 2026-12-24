@@ -1,7 +1,7 @@
 {
   "name": "visual-docs",
-  "version": "1.12.11",
-  "description": "Fully local visual plans and recaps with diagrams, rich diffs, live reload, and a browser feedback loop.",
+  "version": "1.12.12",
+  "description": "Fully local visual plans and recaps with diagrams, rich diffs, live reload, and a browser feedback loop. Visual Canvas takes precedence when both are installed.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/visual-docs",
   "license": "MIT",
@@ -9,8 +9,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Visual Docs",
-    "shortDescription": "Review plans and completed work visually.",
-    "longDescription": "Creates local browser-based implementation plans and change recaps with diagrams, diffs, API cards, live reload, and comments.",
+    "shortDescription": "Visual plans and recaps. Visual Canvas takes precedence when installed.",
+    "longDescription": "Creates local browser-based implementation plans and change recaps with diagrams, diffs, API cards, live reload, and comments. Visual Canvas takes precedence when both are installed.",
     "developerName": "Patrick D'appollonio",
     "category": "Productivity",
     "capabilities": ["Visualize", "Plan", "Review"],

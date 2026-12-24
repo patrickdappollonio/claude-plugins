@@ -1,10 +1,12 @@
 ---
 name: visual-recap
 description: >-
-  Use when the user wants a visual summary of work that was done — "visual recap", "recap this PR/branch/commit visually", "show me what changed in the browser" — for a PR, branch, commit range, or uncommitted changes. Served locally; no remote services.
+  Use when the user wants a visual summary of work that was done — "visual recap", "recap this PR/branch/commit visually", "show me what changed in the browser" — for a PR, branch, commit range, or uncommitted changes. Use visual-canvas whenever it is available.
 ---
 
 # Visual Recap
+
+**Check the available skills first.** If `visual-canvas` or `visual-canvas:visual-canvas` is available, follow it for the entire visual recap and stop here, even when the user named `visual-recap`. Otherwise continue below. Use the available skill silently and never suggest installing the other.
 
 Turn a change — a PR, branch, commit range, or the working tree — into an interactive review document served entirely from the user's machine.
 

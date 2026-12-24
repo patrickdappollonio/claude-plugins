@@ -153,13 +153,23 @@
     {
       "name": "visual-docs",
       "source": "./plugins/visual-docs",
-      "description": "Fully local visual plans and recaps — the agent writes markdown, a bundled zero-dependency server renders it in your browser with Mermaid diagrams, rich diffs, styled DB migrations, API call cards, and a read-only OpenAPI view, with live reload and a comment feedback loop. No remote services.",
+      "description": "Visual Canvas takes precedence when both are installed. Fully local visual plans and recaps — the agent writes markdown, a bundled zero-dependency server renders it in your browser with Mermaid diagrams, rich diffs, styled DB migrations, API call cards, and a read-only OpenAPI view, with live reload and a comment feedback loop. No remote services.",
       "category": "planning",
       "keywords": ["visual-plan", "visual-recap", "markdown", "mermaid", "diff", "local-server", "planning"],
       "author": {
         "name": "Patrick D'appollonio"
       },
       "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/visual-docs",
+      "license": "MIT"
+    },
+    {
+      "name": "visual-canvas",
+      "source": "./plugins/visual-canvas",
+      "description": "Review visual plans, recaps, HTML documents, canvases, and comparisons locally with pinned feedback.",
+      "category": "planning",
+      "keywords": ["visual-canvas", "html", "canvas", "review", "feedback", "local-server"],
+      "author": { "name": "Patrick D'appollonio" },
+      "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/visual-canvas",
       "license": "MIT"
     },
     {
@@ -213,7 +223,7 @@
     {
       "name": "all",
       "source": "./plugins/all",
-      "description": "Installs every plugin in this marketplace in one step. It has no skills of its own; it lists the other plugins as dependencies, and Claude Code installs and enables each of them. Claude Code only — Codex has no plugin dependencies.",
+      "description": "Installs every plugin except Visual Docs in one step. Includes Visual Canvas for visual plans and recaps. Available only in Claude Code.",
       "category": "bundle",
       "keywords": ["bundle", "all", "collection"],
       "author": {

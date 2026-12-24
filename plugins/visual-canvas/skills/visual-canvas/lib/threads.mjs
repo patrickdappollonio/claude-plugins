@@ -1,0 +1,359 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { pathInfo, readState, stateDir, withLock, writeAtomic, writeState } from './state.mjs';
+import { describeWorkspace, isRecord } from './workspace.mjs';
+
+export class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const statuses = ['submitted', 'reviewed', 'completed'];
+const anchorKinds = new Set(['html', 'image', 'preview', 'board', 'point', 'import']);
+const threadId = /^[1-9]\d*$/;
+const maxTextLength = 20_000;
+const cropPrefix = 'data:image/png;base64,';
+const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngCrop(value, overview = false) {
+  if (typeof value !== 'string' || !value.startsWith(cropPrefix) || value.length > (overview ? 589824 : 2_000_000)) return null;
+  const encoded = value.slice(cropPrefix.length);
+  const data = Buffer.from(encoded, 'base64');
+  if (data.toString('base64') !== encoded || !data.subarray(0, 8).equals(pngSignature)) return null;
+  let idat = false;
+  for (let offset = 8; offset + 12 <= data.length;) {
+    const length = data.readUInt32BE(offset);
+    const crcOffset = offset + 8 + length;
+    if (crcOffset + 4 > data.length || data.readUInt32BE(crcOffset) !== crc32(data.subarray(offset + 4, crcOffset))) return null;
+    const type = data.toString('ascii', offset + 4, offset + 8);
+    if (offset === 8) {
+      if (type !== 'IHDR' || length !== 13) return null;
+      const width = data.readUInt32BE(offset + 8);
+      const height = data.readUInt32BE(offset + 12);
+      if (!width || !height || (overview && Math.max(width, height) > 320)) return null;
+    }
+    if (type === 'IDAT' && length > 0) idat = true;
+    if (type === 'IEND') return idat && length === 0 && crcOffset + 4 === data.length ? data : null;
+    offset = crcOffset + 4;
+  }
+  return null;
+}
+
+const fraction = value => Number.isFinite(value) && value >= 0 && value <= 1;
+const validPixel = (value, size) => Number.isInteger(size) && size > 0 && size <= 65535 &&
+  Number.isInteger(value) && value >= 0 && value < size;
+
+function validPreviewFrame(frame) {
+  return isRecord(frame) && Number.isSafeInteger(frame.width) && Number.isSafeInteger(frame.height) &&
+    Number.isFinite(frame.x) && frame.x >= 0 && frame.x < frame.width &&
+    Number.isFinite(frame.y) && frame.y >= 0 && frame.y < frame.height;
+}
+
+function checkAnchor(anchor, pageId, pages) {
+  if (!isRecord(anchor) || !anchorKinds.has(anchor.kind) || typeof anchor.label !== 'string' ||
+      ![anchor.x, anchor.y].every(fraction)) {
+    throw new RequestError(400, 'Anchor requires a kind, a label, and x and y fractions from 0 to 1.');
+  }
+  for (const field of ['element', 'quote', 'imageId', 'surface', 'childId', 'pageRevision']) {
+    if (anchor[field] !== undefined && typeof anchor[field] !== 'string') {
+      throw new RequestError(400, `Anchor ${field} must be a string.`);
+    }
+  }
+  const { frames } = anchor;
+  if (frames !== undefined && (!['html', 'image'].includes(anchor.kind) ||
+      !Array.isArray(frames) || frames.length < 1 || frames.length > 8 ||
+      frames.some(selector => typeof selector !== 'string' || !selector.trim() || selector.length > 512))) {
+    throw new RequestError(400, 'Only HTML and image anchors accept frames. Supply 1 to 8 selectors of 1 to 512 characters each.');
+  }
+  for (const space of ['element', 'document']) {
+    const pair = [anchor[space + 'X'], anchor[space + 'Y']];
+    if (pair.some(value => value !== undefined) && !pair.every(fraction)) {
+      throw new RequestError(400, `Anchor ${space} coordinates must be a pair of fractions from 0 to 1.`);
+    }
+  }
+  const { pixelX, pixelY, imageWidth, imageHeight } = anchor;
+  if (anchor.kind === 'image' || [pixelX, pixelY, imageWidth, imageHeight].some(value => value !== undefined)) {
+    if (!validPixel(pixelX, imageWidth) || !validPixel(pixelY, imageHeight)) {
+      throw new RequestError(400, 'Image anchors require integer pixel coordinates within the image dimensions.');
+    }
+  }
+  if (anchor.kind === 'preview' || anchor.childId !== undefined || anchor.previewFrame !== undefined) {
+    if (anchor.kind !== 'preview' || pageId !== 'board' || !pages.some(page => page.id === anchor.childId)) {
+      throw new RequestError(400, 'A preview must reference a page on the board.');
+    }
+    if (anchor.previewFrame != null && !validPreviewFrame(anchor.previewFrame)) {
+      throw new RequestError(400, 'Preview coordinates must lie within the iframe viewport.');
+    }
+  }
+  if (anchor.overview !== undefined && (anchor.kind !== 'image' || !pngCrop(anchor.overview, true))) {
+    throw new RequestError(400, 'Image overview must be a PNG data URL up to 589824 characters and 320 × 320 pixels.');
+  }
+  if (anchor.crop !== undefined && !pngCrop(anchor.crop)) throw new RequestError(400, 'Crop must be a valid PNG data URL.');
+  return anchor;
+}
+
+function commentText(text) {
+  if (typeof text !== 'string' || !text.trim() || text.length > maxTextLength) {
+    throw new RequestError(400, `Comment text must have 1 to ${maxTextLength} characters.`);
+  }
+  return text.trim();
+}
+
+function message(text, author, at) {
+  return { author, text: commentText(text), at };
+}
+
+const authors = new Set(['user', 'agent']);
+const validEntry = entry => isRecord(entry) && authors.has(entry.author) && typeof entry.at === 'string';
+
+function readStore(root) {
+  const data = readState(join(stateDir(root), 'threads.json'));
+  if (data === undefined) return { threads: [], lastId: '0' };
+  const ids = new Set();
+  if ((data?.lastId !== undefined && (typeof data.lastId !== 'string' || !/^\d+$/.test(data.lastId))) ||
+      !Array.isArray(data?.threads) || !data.threads.every(thread => {
+    if (!isRecord(thread) || typeof thread.id !== 'string' || !threadId.test(thread.id) || ids.has(thread.id) ||
+        !Number.isSafeInteger(thread.revision ?? 0) || (thread.revision ?? 0) < 0 ||
+        typeof thread.pageId !== 'string' || !isRecord(thread.anchor) || !statuses.includes(thread.status) ||
+        !Array.isArray(thread.messages) || !thread.messages.every(entry => validEntry(entry) && typeof entry.text === 'string') ||
+        !Array.isArray(thread.history) || !thread.history.every(entry => validEntry(entry) && statuses.includes(entry.status))) return false;
+    ids.add(thread.id);
+    return true;
+  })) {
+    throw new Error('The Visual Canvas thread store contains invalid data.');
+  }
+  const lastId = data.threads.reduce((max, item) => BigInt(item.id) > max ? BigInt(item.id) : max, BigInt(data.lastId ?? 0));
+  return { threads: data.threads, lastId: String(lastId) };
+}
+
+export function readThreads(root) {
+  return readStore(root).threads;
+}
+
+export function threadsVersion(root) {
+  const info = pathInfo(join(stateDir(root), 'threads.json'), { bigint: true });
+  return info ? `${info.ino}:${info.size}:${info.mtimeNs}` : '';
+}
+
+function setStatus(thread, status, author, at) {
+  thread.status = status;
+  thread.history.push({ status, at, author });
+}
+
+function restore(threads, deletion) {
+  if (!deletion || Date.now() >= deletion.expires) throw new RequestError(409, 'Undo is no longer available.');
+  const current = threads.find(item => item.id === deletion.id);
+  if (deletion.thread) {
+    if (current) throw new RequestError(409, 'Thread already exists.');
+    const next = threads.findIndex(item => BigInt(item.id) > BigInt(deletion.id));
+    const restored = { ...deletion.thread };
+    threads.splice(next < 0 ? threads.length : next, 0, restored);
+    return restored;
+  }
+  if (!current || current.lastRemoval !== deletion.revision) {
+    throw new RequestError(409, 'Another deletion changed this thread.');
+  }
+  current.messages.splice(deletion.index, 0, deletion.entry);
+  current.lastRemoval = deletion.previousRemoval;
+  return current;
+}
+
+function moderate(threads, thread, input, at) {
+  const { action, index, revision } = input;
+  if (action !== 'deleteThread' && (!Number.isInteger(index) || index < 0 || index >= thread.messages.length)) {
+    throw new RequestError(400, 'Invalid comment index.');
+  }
+  if (action === 'edit') {
+    const entry = thread.messages[index];
+    entry.text = commentText(input.text);
+    entry.editedAt = at;
+    return;
+  }
+  if (action === 'deleteThread' || thread.messages.length === 1) {
+    threads.splice(threads.indexOf(thread), 1);
+    return { id: thread.id, thread };
+  }
+  const [entry] = thread.messages.splice(index, 1);
+  const previousRemoval = thread.lastRemoval;
+  thread.lastRemoval = revision + 1;
+  return { id: thread.id, index, entry, revision: thread.lastRemoval, previousRemoval };
+}
+
+async function mutate(root, input, author, undos) {
+  if (!isRecord(input)) throw new RequestError(400, 'Send a JSON object.');
+  const { action, pageId, id, anchor, text, status } = input;
+  if (!['create', 'reply', 'status'].includes(action) &&
+      !(undos && ['edit', 'deleteMessage', 'deleteThread', 'undo'].includes(action))) {
+    throw new RequestError(400, 'Unknown thread action.');
+  }
+  const directory = stateDir(root, true);
+  return withLock(directory, 'threads', () => {
+    const store = readStore(root);
+    const { threads } = store;
+    const at = new Date().toISOString();
+    let thread;
+    let deletion;
+    if (action === 'create') {
+      const workspace = describeWorkspace(root);
+      if (!workspace.pages.some(page => page.id === pageId) && !(workspace.board && pageId === 'board')) {
+        throw new RequestError(400, 'Unknown page ID.');
+      }
+      store.lastId = String(BigInt(store.lastId) + 1n);
+      thread = {
+        id: store.lastId,
+        revision: 0,
+        pageId,
+        anchor: checkAnchor(anchor, pageId, workspace.pages),
+        status: 'submitted',
+        messages: [message(text, author, at)],
+        history: [{ status: 'submitted', at, author }],
+      };
+      threads.push(thread);
+    } else if (action === 'undo') {
+      thread = restore(threads, undos.get(input.undoToken));
+    } else {
+      thread = threads.find(item => item.id === id);
+      if (!thread) throw new RequestError(404, 'Thread not found.');
+      const requiresRevision = action === 'status'
+        ? author === 'user' || status === 'completed'
+        : action !== 'reply';
+      if ((requiresRevision || input.revision !== undefined) && input.revision !== (thread.revision ?? 0)) {
+        throw new RequestError(409, 'Thread changed. Check the latest comments and try again.');
+      }
+      if (action === 'reply') {
+        thread.messages.push(message(text, author, at));
+        if (thread.status === 'completed') setStatus(thread, 'submitted', author, at);
+      } else if (action === 'status') {
+        if (!statuses.includes(status)) throw new RequestError(400, `Status must be ${statuses.join(', ')}.`);
+        if (thread.status === status) return { thread };
+        setStatus(thread, status, author, at);
+      } else {
+        deletion = moderate(threads, thread, input, at);
+      }
+    }
+    if (action !== 'create') thread.revision = (thread.revision ?? 0) + 1;
+    if (author === 'user') thread.reviewerRevision = thread.revision;
+    writeState(join(directory, 'threads.json'), store);
+    if (action === 'undo') undos.delete(input.undoToken);
+    if (!deletion) return { thread };
+    const undoToken = randomUUID();
+    const lifetime = 15_000;
+    undos.set(undoToken, { ...deletion, expires: Date.now() + lifetime });
+    setTimeout(() => undos.delete(undoToken), lifetime).unref();
+    return { thread: deletion.thread ? null : thread, undoToken };
+  });
+}
+
+export async function updateThread(root, input, author) {
+  return (await mutate(root, input, author)).thread;
+}
+
+export function reviewerActions(root) {
+  const undos = new Map();
+  return input => mutate(root, input, 'user', undos);
+}
+
+const printable = text => String(text ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/gi, '[PNG]');
+const percentage = value => `${(100 * value).toFixed(1)}%`;
+
+function describeImport(lines, original) {
+  if (!isRecord(original)) return;
+  const fields = [original.path, original.line && `line ${original.line}`, original.title,
+    original.section !== original.title && original.section, original.status];
+  lines.push('  Visual Docs: ' + fields.filter(Boolean).map(value => printable(value).replace(/\s+/g, ' ')).join(' · '));
+  const target = original.anchor;
+  if (target?.kind === 'text' && (target.prefix || target.suffix)) {
+    const context = [target.prefix, target.quote, target.suffix].map(printable).join('');
+    lines.push('  Context: ' + context.replaceAll('\n', '\n    '));
+  }
+}
+
+export function formatThreads(root, { all, ids }, links) {
+  let threads = readThreads(root);
+  if (ids !== undefined) {
+    const requested = [...new Set(ids.split(','))];
+    if (!requested.every(id => threadId.test(id))) {
+      throw new Error('--thread requires comma-separated positive integer IDs, such as 1,2.');
+    }
+    const byId = new Map(threads.map(thread => [thread.id, thread]));
+    threads = requested.map(id => byId.get(id) ?? { id });
+  } else if (!all) {
+    threads = threads.filter(thread => thread.status !== 'completed');
+  }
+  if (!threads.length) return all ? 'No comment threads.' : 'No open comment threads.';
+  const pages = new Map([['board', { title: 'Board' }]]);
+  try {
+    for (const page of describeWorkspace(root).pages) pages.set(page.id, page);
+  } catch {
+    // Threads remain readable while the workspace is being edited.
+  }
+  return threads.map(thread => {
+    const { anchor } = thread;
+    if (!anchor) return `Thread #${thread.id} · missing or deleted`;
+    const page = pages.get(thread.pageId)?.title ?? thread.pageId;
+    const lines = [`Thread #${thread.id} · ${thread.status} · revision ${thread.revision ?? 0}`, `  Page: ${printable(page)} (${printable(thread.pageId)})`];
+    const source = pages.get(anchor.kind === 'preview' ? anchor.childId : thread.pageId);
+    if (source?.file) lines.push(`  Source: ${printable(source.file)}`);
+    if (source?.revision && anchor.pageRevision && source.revision !== anchor.pageRevision) {
+      lines.push('  Page changed since capture. Compare the original pin with the current page before editing.');
+    }
+    if (links) lines.push(`  URL: ${links(thread.id).replaceAll('\n', '\n  ')}`);
+    const boardText = anchor.kind === 'board' && ['title', 'description'].includes(anchor.surface);
+    const location = [boardText ? 'board ' + anchor.surface : anchor.kind, anchor.label].filter(Boolean).map(printable);
+    if (anchor.kind === 'import') describeImport(lines, anchor.visualDocs);
+    const surface = anchor.kind === 'preview' ? 'visible card (clipped preview) ' : '';
+    for (const [space, x, y] of [
+      [surface, anchor.x, anchor.y], ['document ', anchor.documentX, anchor.documentY], ['element ', anchor.elementX, anchor.elementY],
+    ]) {
+      if (anchor.kind !== 'import' && fraction(x) && fraction(y)) location.push(`${space}x ${percentage(x)}, y ${percentage(y)}`);
+    }
+    if (Number.isFinite(anchor.pixelX) && Number.isFinite(anchor.pixelY)) {
+      const size = Number.isFinite(anchor.imageWidth) && Number.isFinite(anchor.imageHeight) ? ` of ${anchor.imageWidth} × ${anchor.imageHeight}` : '';
+      location.push(`pixel ${anchor.pixelX}, ${anchor.pixelY}${size}`);
+    }
+    if (location.length) lines.push(`  Anchor: ${location.join(' · ')}`);
+    if (anchor.kind === 'point') lines.push('  Target unverified. The UI state may have changed.');
+    if (Array.isArray(anchor.frames)) lines.push(`  Frames: ${anchor.frames.map(printable).join(' → ')}`);
+    if (anchor.element) lines.push(`  ${boardText ? 'Card page' : 'Element'}: ${printable(anchor.element)}`);
+    if (anchor.childId) lines.push(`  Preview page: ${printable(anchor.childId)}`);
+    if (anchor.kind === 'preview') {
+      const frame = anchor.previewFrame;
+      if (frame === null) {
+        lines.push('  Pin is outside the iframe in the preview margin.');
+      } else if (validPreviewFrame(frame)) {
+        const { width, height, x, y } = frame;
+        lines.push(`  Render the source at the original iframe viewport ${width} × ${height} CSS px. Inspect x ${x.toFixed(1)}, y ${y.toFixed(1)} from its top left (position only).`);
+      } else {
+        lines.push('  Iframe position unknown. The card percentages may include margins or clipping. Check the board pin before identifying a target.');
+      }
+    }
+    if (anchor.quote) lines.push(`  Quote: ${printable(anchor.quote)}`);
+    if (anchor.kind === 'image') {
+      lines.push('  Image details reflect pin time. Verify the current image before editing. If it changed, confirm the intended target.');
+    }
+    for (const field of ['crop', 'overview']) {
+      const png = pngCrop(anchor[field], field === 'overview');
+      if (!png) continue;
+      const digest = createHash('sha256').update(png).digest('hex');
+      const path = join(stateDir(root, true), `${field}-${thread.id}-${digest}.png`);
+      writeAtomic(path, png);
+      lines.push(`  ${field === 'crop' ? 'Crop' : 'Overview'}: ${path}`);
+    }
+    for (const entry of thread.messages) {
+      const edit = entry.editedAt ? `, edited by reviewer ${printable(entry.editedAt)}` : '';
+      lines.push(`  ${entry.author} (${printable(entry.at)}${edit}): ${printable(entry.text).replaceAll('\n', '\n    ')}`);
+    }
+    return lines.join('\n');
+  }).join('\n\n');
+}

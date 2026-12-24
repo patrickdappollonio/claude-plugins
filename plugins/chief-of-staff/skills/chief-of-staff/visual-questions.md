@@ -23,13 +23,14 @@ Take the first one that exists and can draw the page. Check in this order, once 
 | Order | Renderer | Use it when |
 |---|---|---|
 | 1 | The harness's own artifact tool: Claude artifacts, Antigravity artifacts, and the like | The tool's own description says the page is private to the user by default |
-| 2 | The visual-docs renderer | The `visual-recap` or `visual-plan` skill is installed, **and the page is diagrams or tables only** |
-| 3 | One HTML file served on this machine | A language that can serve files is installed: Python, PHP, Node, Go |
-| 4 | No page | None of the above works |
+| 2 | `visual-canvas` | The skill is available, including under a plugin namespace |
+| 3 | The visual-docs renderer | The `visual-recap` or `visual-plan` skill is installed, **and the page is diagrams or tables only** |
+| 4 | One HTML file served on this machine | A language that can serve files is installed: Python, PHP, Node, Go |
+| 5 | No page | None of the above works |
 
-- **A mock of a screen is always HTML:** renderer 1 or 3, never visual-docs, even when it is installed. visual-docs renders markdown and cannot draw a screen. Never draw a screen as text art in a code block or as a table standing in for a layout.
+- **A mock of a screen is always HTML:** renderer 1, 2 or 4, never visual-docs, even when it is installed. visual-docs renders markdown and cannot draw a screen. Never draw a screen as text art in a code block or as a table standing in for a layout.
 - **A page with both a screen and a diagram is HTML,** all of it, on one page.
-- **Never name visual-docs when it is not installed.** Do not offer it, suggest it, or say the page would be better with it.
+- **Never name a missing viewer.** Do not offer it, suggest it, or say the page would be better with it.
 - **Never ask which renderer to use**, and never ask permission to make the page. Pick, make it, and say where it is in one line.
 - **When a renderer fails, take the next one.** With no page, ask the question in text and say nothing about the page.
 
@@ -86,7 +87,11 @@ Report: the full path of the file, what each option's drawing shows, and anythin
 - **Update in place.** A redrawn page is published to the same address, so the link in the chat stays good.
 - **Watch for comments when the harness can.** See *Comments*.
 
-## Renderer 2: visual-docs
+## Renderer 2 — Visual Canvas
+
+Follow the installed `visual-canvas` skill to lint and serve the self-contained HTML page in its own scratch directory on loopback. Keep the page ID stable for pinned feedback. Use the skill’s commands to read comments and stop the server.
+
+## Renderer 3: visual-docs
 
 Use the renderer inside the installed skill's own directory. Do not run the `visual-recap` or `visual-plan` workflow: those build a recap of a change or a plan, and this page is neither. In the commands below, `<skill>` is the directory `visual-recap` or `visual-plan` was installed in.
 
@@ -98,7 +103,7 @@ Use the renderer inside the installed skill's own directory. Do not run the `vis
 
 A harness with a sandbox may block the server from listening. Run steps 4 and 5 outside the sandbox when the harness allows it; when it does not, take the next renderer.
 
-## Renderer 3: one HTML file, served on this machine
+## Renderer 4: one HTML file, served on this machine
 
 The page is a single self-contained HTML file named `index.html`, alone in a new directory in the scratchpad. Serve that directory with the first of these that is installed. Each one binds to this machine only.
 
@@ -121,7 +126,7 @@ The page is a single self-contained HTML file named `index.html`, alone in a new
 
 A page served from this machine is reachable from this machine only. **Open it wider only when the user asks, in words, at that moment** ("put it on Tailscale", "I want to open it on my phone"). An earlier mention of a phone or a network is not a request.
 
-- **Bind to that one address, never to every interface.** For visual-docs: `--serve "<directory>" --restart --host=tailscale`, or `--host=<the address or interface they named>`. For the HTML file: the same command with that one address in place of `127.0.0.1`.
+- **Bind to that one address, never to every interface.** For Visual Canvas, follow its trusted network instructions. For visual-docs: `--serve "<directory>" --restart --host=tailscale`, or `--host=<the address or interface they named>`. For the HTML file: the same command with that one address in place of `127.0.0.1`.
 - **Say once, in the same message as the new address:** the page has no password, so anyone on that network can open it.
 - **A public link is never yours to make.** No tunnel, no upload to a paste or hosting service, no public artifact.
 
@@ -139,7 +144,7 @@ Wireframes of the two layouts are here: <address> (private to you). The question
 
 ## Comments
 
-Some renderers let the user write on the page: a harness artifact you can watch, and visual-docs (`node "<skill>/server/bin/visual-docs-server.js" --comments "<directory>"`, which prints them ready to read). Meet the user there:
+Some renderers let the user write on the page: a harness artifact you can watch, Visual Canvas pins, and visual-docs (`node "<skill>/server/bin/visual-docs-server.js" --comments "<directory>"`, which prints them ready to read). Meet the user there:
 
 - **While the question is open, read the page's comments at the start of each turn,** and when the harness tells you a comment arrived.
 - **A comment about the drawing** ("show it with twenty invoices", "the red is too strong") is a request to redraw. Send a new builder subagent, update the page at the same address, and say in the chat what changed.
@@ -150,5 +155,5 @@ Some renderers let the user write on the page: a harness artifact you can watch,
 ## After the answer
 
 - The page stays as it was when the user decided. Do not edit it to mark the winner.
-- Stop a server you started (*Renderer 3*), and update the record: the question closed, the page's address, the server stopped.
+- Stop a server you started, and update the record: the question closed, the page's address, the server stopped.
 - An artifact stays where it is. Deleting it is the user's choice.

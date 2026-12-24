@@ -1,0 +1,117 @@
+# visual-canvas
+
+Review local HTML documents, fixed canvases, and side-by-side design comparisons in a browser. The agent creates a workspace, starts a local server, and reads and replies to pinned feedback on pages or the board. Changes reload in the viewer.
+
+Ask for a visual plan before implementation or a visual recap of a change. **Visual Canvas takes precedence when both plugins are installed**, even for requests that name `visual-plan` or `visual-recap`. Either plugin works on its own.
+
+![Visual Canvas showing three pins, the Threads sidebar, and an agent replying to a request for sunlight on the lake](../../assets/visual-canvas-viewer.png)
+
+## Install
+
+```text
+# Claude Code
+/plugin marketplace add patrickdappollonio/claude-plugins
+/plugin install visual-canvas@patrickdappollonio
+
+# Codex CLI
+codex plugin marketplace add patrickdappollonio/claude-plugins
+codex plugin add visual-canvas@patrickdappollonio
+
+# Standalone skill
+npx skills add patrickdappollonio/claude-plugins --skill visual-canvas
+```
+
+The skill includes its runtime and requires Node.js 22 or newer, with no dependency installation. Ask your agent to show a visual comparison or review a design. Copy the bundled `examples/demo` into a writable workspace to explore it.
+
+## Add a local image
+
+A workspace can open directly on one page or show a board of direct children. Each child is a document or a fixed canvas. Keep all pages in the top-level `pages` list. An iframe inside a page stays part of its HTML.
+
+For example, add `<img id="lake" alt="Pines beside the lake">` to a page with ID `overview`. From the skill directory, run the following command with your workspace and image paths.
+
+```sh
+node canvas.mjs --embed-image ./review overview lake ./photos/lake.jpg
+```
+
+Use a unique image ID in a standalone `<img>` in the page source. The command accepts PNG, JPEG, GIF, WebP, AVIF, SVG, BMP, and ICO. It skips dynamic markup and rejects `<picture>` and `srcset` targets.
+
+The command embeds the complete image file in the page as a base64 data URL. You can replace it later with the same command. Anyone who can open the page can access the image and its metadata.
+
+## Review a page
+
+Select the **Visual Canvas** logo to return to the top of the workspace. On a board with several pages, use the current page title to switch pages.
+
+When you open a page, its contents zoom in from the board preview. They shrink back into the same preview when you return. Pages slide left or right in board order when you switch between them. Selecting a thread on another page uses the same transitions. If its preview is offscreen, the page opens from the center. Navigation is immediate when reduced motion is on or the browser lacks view transition support.
+
+On desktop, **Threads** opens alongside the artifact, even before anyone leaves a comment. The list covers the board and its pages. Select a thread to open its page and jump to its pin. The conversation opens at the bottom so you can see the latest message or status change. Collapse the sidebar for a full-width view. On a phone, tap **Threads** to open the list. Drag the top of the drawer down or tap the page above it to close it.
+
+A dot by the page selector means another page has unseen changes. Open the selector to find new pages, updated content, or changes to conversations. Visiting a page clears its dot. The open thread count stays visible until those threads are resolved.
+
+While the agent works on the shared canvas, three dots appear at the bottom center. The indicator can describe a task or show how many items the agent is handling. Click to minimize it, then click the dots in the lower right to reopen it. On phones, the dots sit beside the board and document zoom controls when space allows. A green check marks completion for six seconds of viewing time. Switching tabs or focusing another window pauses the countdown.
+
+The skill signals activity with `node <skill-dir>/canvas.mjs --activity DIR working`, optionally adding `--label "Adjusting the page headings"` or `--count 7`. It sends `done` on success or `idle` to clear the indicator. Activity is shared across the workspace. The comment listener and thread statuses do not trigger it. An interrupted task clears after 15 minutes without a refresh.
+
+For a clean screenshot, use the eye icon beside **Threads** to hide pins and floating comments. You can then collapse the sidebar or browse other pages with the markers hidden. Use the eye again, select a thread, or start a comment to bring them back. Reloading the viewer also restores the markers.
+
+Choose **Comment**, then click or tap anywhere. A hint follows your pointer, and a purple outline shows which element will receive the pin. On a phone, a brief message explains where to tap. The highlighted crosshair stays active after the message disappears. Scroll a document with the wheel or swipe while choosing a spot. To exit placement, tap the crosshair, choose **Cancel** on desktop, or press Escape. Press Ctrl+Enter or Cmd+Enter to send.
+
+To place a pin with the keyboard, Tab to **Comment** and press Enter or Space. The crosshair starts in the center of the visible canvas. Its coordinates are displayed in screen CSS pixels within the canvas. A pin on an image records the corresponding pixel in the source image, including when the image is mirrored.
+
+| Key | Action |
+| --- | --- |
+| Arrow | Move 8 pixels |
+| Shift + Arrow | Move 48 pixels |
+| Ctrl + Arrow | Move 1 pixel |
+| Page Up or Page Down | Scroll vertically |
+| Shift + Page Up or Page Down | Scroll horizontally |
+| Enter | Place the pin and start typing |
+| Ctrl + Enter or Cmd + Enter | Send the comment |
+| Escape | Cancel placement |
+
+On the board, you can pin a comment to a card’s title, its description, or a spot in the preview. The agent sees which part you selected. Pins on previews record the exact position within the preview. A document preview keeps the layout width of its first preview pin, even after resolution, so the pin stays in place across screen sizes. Open the page first to target an HTML element or a specific image pixel.
+
+Use **−** and **+** to zoom, or select the percentage and type a value like `125` or `125%`. Press Enter or click away to apply it. Press Escape to cancel. The top bar, Threads sidebar, and pins keep their size. Choose **Reset** to return a board or document to 100%, or **Fit** to fit a fixed canvas in the available space. Documents reflow at the new zoom level. On phones, tap the arrow to move board or document zoom controls between the top and bottom of the screen.
+
+Hold Space and drag with the left mouse button, or hold the middle mouse button and drag. In a document, drag up or down to scroll. Drag sideways whenever the content extends beyond the visible width, even at 100% zoom. If both directions overflow, drag diagonally. Documents stop at their edges. On a board or fixed canvas, pan freely in any direction.
+
+Use **Reset** on the board or **Fit** on a fixed canvas to get back to the starting view. On a touchscreen, swipe to scroll the board. On a fixed canvas, pan and pinch to explore, then choose **Interact** to operate the embedded app.
+
+Open a pin to read the conversation and reply. The info icon opens **Thread details**, where you can check the status and see what the comment refers to, including the HTML selector or the marked image pixel. Select the checkmark to resolve the thread. If someone replies while you’re resolving it, the thread stays open so you can review the new message.
+
+For new pins on embedded images, the agent gets the original pixel coordinates and a marked close-up. Larger images also include a marked overview when available. These snapshots stay with the thread if the image changes. The comment report flags a changed page revision, including edits to a page shown in a board preview. A file timestamp change alone can trigger that reminder.
+
+If wording changes on a pinned element with a unique ID, the pin follows the element and shows a warning. The original quote stays in the thread. If a row moves and the pin may point to a different item, select the notice above the conversation to compare the original label with the current one in **Thread details**. For account or tab controls, include the selection in a visible heading so the label captures it. When the target is missing or ambiguous, use **Threads** to find the conversation.
+
+For embedded HTML, the agent receives the path through the frames to the selected element. Use `iframe srcdoc` or import a folder containing the parent and its local HTML frames together. The importer embeds snapshots of eligible relative HTML files, up to eight levels and 16 MiB of added markup per import. It never fetches remote pages. A frame that cannot report its contents may yield only a position. This can happen if scripts are disabled and the browser lacks iframe CSP support. For dynamic frames, assign HTML through the `iframe.srcdoc` property. Frames created through HTML strings or `setAttribute` may only report a position.
+
+Consecutive messages from the same author share one heading when each arrives within 10 minutes of the previous message. A different author, a status change, or a longer pause starts a new group. Each message keeps its own menu.
+
+Use the three-dot menu beside a message to **Edit comment** or **Delete comment**. To remove the entire conversation and its pin, choose **Delete thread** in the thread header and confirm. A single comment shares the header menu. Deleting that last comment also asks for confirmation. Choose **Undo** within 10 seconds to restore a deletion.
+
+When writing a new comment, close it with the × button or Escape to save the pin and text in this tab. Each page and the board can hold one unsent comment. Choose **Draft** on that page to resume it. **Discard** removes it and frees the page for a different pin. The browser may warn before leaving with unsent comments. Reloading or closing the tab clears them.
+
+Click or tap outside an open conversation to close it. Reopen the same thread to continue your unsent reply. Draft replies stay in memory while the viewer stays open in that tab. Reloading or closing the tab clears them.
+
+To share a conversation, choose **Copy link** in **Thread details** or copy the address bar while the conversation is open. A link such as `/?thread=1` opens the page and jumps to the thread, even after resolution. The recipient needs access to the running viewer. The link gives access to the whole workspace.
+
+New threads start as **Submitted**. Amber **In progress** means the agent is working on the feedback. Green **Resolved** marks finished work. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant returns the conversation to **Open** as **Submitted** and keeps its history.
+
+## Download a page
+
+Choose the download arrow beside a board card’s title or in the toolbar of an open document or canvas. The browser saves the latest page source as `canvas-<id>.html`, including embedded images, styles, scripts, and inline frames. The download excludes the review toolbar, pins, thread history, and other pages. For migrated Visual Docs pages, the download also removes question answers, including any stored for questions that have since been deleted.
+
+The file starts in its original state when opened. Temporary changes inside an interactive app are not saved. External dependencies are not bundled. Only open downloads from authors you trust, because scripts run outside the viewer’s sandbox.
+
+## Get replies without a chat prompt
+
+When the agent can receive background output, it starts `node <skill-dir>/canvas.mjs --watch-comments DIR` before sharing the URL. The watcher prints `Visual Canvas listener ready` on stderr and lists changed thread IDs on stdout when you leave feedback. If server events are unavailable or interrupted, it reports the switch on stderr and checks local file metadata once a second while reconnecting. The agent reads all threads at startup. When up to ten threads change, the watcher suggests a command such as `node <skill-dir>/canvas.mjs --comments DIR --thread 1,2`. It reads only those conversations, includes resolved threads, and flags missing or deleted IDs. For larger batches and fixed Codex notices, the agent reads all threads with `--comments DIR --all`.
+
+A background shell alone cannot deliver notices to the agent. If you explicitly request Codex notifications, the watcher can use `--codex` with `CODEX_THREAD_ID`. Waking an idle session may require the Codex daemon. If the watcher fails to report readiness within five seconds or notices cannot reach the session, the agent tells you and runs `node <skill-dir>/canvas.mjs --comments DIR --all` on the next turn or when asked.
+
+## Network access and storage
+
+The server binds to loopback by default and has no authentication. Anyone who can open the viewer can edit or delete comments, including agent replies. An explicit `--host=IP`, `--host=INTERFACE`, or `--host=tailscale` option makes it reachable on an additional address and should only be used on a trusted network. Workspace threads and server state live in `.visual-canvas/` inside the workspace. Feedback can be read after the server stops. The skill documents the commands, content trust limits, and import limitations.
+
+## Refresh the README screenshot
+
+When the viewer or the lake demo changes appearance, regenerate `assets/visual-canvas-viewer.png` for both READMEs. Set `VISUAL_CANVAS_PLAYWRIGHT` to the absolute path of `playwright-core/index.mjs` and `VISUAL_CANVAS_CHROMIUM` to the Chromium executable, as in the [browser test workflow](../../.github/workflows/visual-canvas.yml). From the repository root, run `node scripts/screenshot-visual-canvas.mjs`. The script opens a temporary copy of the demo on loopback and adds fictional comments. Check that all three pins, the conversation, and the sidebar are visible.

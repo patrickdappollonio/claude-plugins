@@ -1,8 +1,8 @@
 # all
 
-Installs every plugin in this marketplace with one command, in Claude Code.
+Claude Code installs and enables every plugin except [Visual Docs](../visual-docs) with one command.
 
-This plugin has no skills of its own. Its manifest lists every other plugin in the marketplace as a dependency, and Claude Code installs and enables each of them at the same scope.
+The bundle includes [Visual Canvas](../visual-canvas) for visual plans and recaps. The `visual-plan` and `visual-recap` skills remain available separately through Visual Docs.
 
 ```text
 /plugin install all@patrickdappollonio
