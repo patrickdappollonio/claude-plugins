@@ -1,7 +1,7 @@
 {
   "name": "visual-canvas",
   "description": "Review visual plans, recaps, HTML documents, canvases, and comparisons locally with pinned feedback.",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

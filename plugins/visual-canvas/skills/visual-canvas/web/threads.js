@@ -287,12 +287,12 @@ export class ThreadUI {
     byId('resolvedTab').setAttribute('aria-pressed', String(tab === 'resolved'));
     const shown = tab === 'open' ? open : resolved;
     const key = JSON.stringify([tab, selected, [...titles], shown.map((thread) => [thread, isStale(thread.id)])]);
-    if (key === this.listKey) return shown;
+    if (key === this.listKey) return;
     this.listKey = key;
     const previousFocus = this.list.contains(document.activeElement) ? document.activeElement.dataset.thread : null;
     if (!shown.length) {
       this.list.replaceChildren(element('div', 'empty', 'No threads here yet.'));
-      return shown;
+      return;
     }
     this.list.replaceChildren(...shown.map((thread) =>
       this.threadRow(thread, thread.id === selected, isStale(thread.id), titles.get(thread.pageId))));
@@ -300,7 +300,6 @@ export class ThreadUI {
       const focused = [...this.list.querySelectorAll('button')].find((item) => item.dataset.thread === previousFocus);
       focused?.focus({ preventScroll: true });
     }
-    return shown;
   }
 
   threadRow(thread, selected, stale, pageTitle) {
@@ -432,6 +431,14 @@ export class ThreadUI {
   }
 
   mountConversation(thread) {
+    // Switching pins reuses the visible popup, so its CSS entrance won't run again.
+    if (this.thread && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      this.switchAnimation?.cancel();
+      this.switchAnimation = this.floating.animate(
+        { opacity: [0, 1], translate: ['0 7px', 'none'] },
+        { duration: 160, easing: 'cubic-bezier(.2,.7,.25,1)' },
+      );
+    }
     this.timelineKey = '';
     const form = element('form', 'conversation');
     const head = element('div', 'conversation-head');
@@ -490,6 +497,7 @@ export class ThreadUI {
   }
 
   async closeFloat() {
+    this.switchAnimation?.cancel();
     this.replyLayout?.disconnect();
     this.floating.hidden = true;
     this.floating.inert = true;

@@ -98,7 +98,7 @@ Click or tap outside an open conversation to close it. Reopen the same thread to
 
 To share a conversation, choose **Copy link** in **Thread details** or copy the address bar while the conversation is open. A link such as `/?thread=1` opens the page and jumps to the thread, even after resolution. The recipient needs access to the running viewer. The link gives access to the whole workspace.
 
-New threads start as **Submitted**. Purple **Acknowledged** means the agent has read the feedback and plans to start soon. Sending another reply or editing a message while the thread is acknowledged returns it to **Submitted**. Amber **In progress** means the agent is working on the feedback. Green **Resolved** marks finished work. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant returns the conversation to **Open** as **Submitted** and keeps its history.
+New threads start as **Submitted**. Purple **Acknowledged** means the agent has read the feedback and plans to start soon. Sending another reply or editing a message while the thread is acknowledged returns it to **Submitted**. Amber **In progress** means the agent is working on the feedback. Green **Resolved** marks finished work. Resolved pins disappear when you close the conversation. Select a thread in **Resolved** or follow its link to see its pin again. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant returns the conversation to **Open** as **Submitted** and keeps its history.
 
 ## Download a page
 

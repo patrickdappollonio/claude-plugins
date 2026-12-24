@@ -415,6 +415,48 @@ test('preview and image pins, live agent review, reopening and source changes', 
   assert.equal(await card.isVisible(), false);
 });
 
+test('switching resolved threads on the board animates each new selection', { skip }, async t => {
+  const { page, origin, root } = await demo(t);
+  const threads = ['2', '3'].map(id => ({
+    id, pageId: 'board', status: 'completed', history: [],
+    anchor: { kind: 'board', x: .2 * Number(id), y: .4, label: 'Board' },
+    messages: [{ author: 'user', text: 'Note ' + id, at: '2026-01-01T10:00:00Z' }],
+  }));
+  await mkdir(join(root, '.visual-canvas'), { recursive: true });
+  await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads }));
+  await page.goto(origin);
+  await page.locator('#resolvedTab').click();
+  const card = page.locator('#floating');
+  const pins = () => page.locator('.pin').evaluateAll(nodes => nodes.map(node => node.dataset.thread));
+  await page.locator('.threadhead[data-thread="2"]').waitFor();
+  assert.deepEqual(await pins(), []);
+  async function select(id, animated) {
+    const moving = await page.locator('.threadhead[data-thread="' + id + '"]').evaluate(row => {
+      row.click();
+      return document.querySelector('#floating').getAnimations().some(animation =>
+        animation.effect.getKeyframes().some(frame => frame.translate));
+    });
+    assert.equal(moving, animated);
+    assert.deepEqual(await pins(), [String(id)]);
+    await card.getByText('Note ' + id, { exact: true }).waitFor();
+    await waitForThreadAnimation(card);
+  }
+  await select(2, true);
+  await select(3, true);
+  await select(2, true);
+  await select(2, false);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await select(3, false);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await pins(), []);
+  await select(2, false);
+  await card.getByRole('button', { name: 'Reopen' }).click();
+  await card.getByRole('button', { name: 'Resolve', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#resolvedTab').click();
+  assert.deepEqual(await pins(), ['2']);
+});
+
 test('board thread jumps expand from the preview after reveal and shrink back on return', { skip }, async t => {
   const { page, origin, root } = await demo(t);
   const threads = [{
@@ -437,6 +479,8 @@ test('board thread jumps expand from the preview after reveal and shrink back on
   await row.click();
   const enter = await movement(page, 1);
   assert.equal(enter.revealed, true);
+  assert.equal(enter.conversationHidden, true);
+  await page.locator('#floating').waitFor();
   await checkSettledConversation(page);
   assert.equal(page.url(), origin + '/?page=studio-settings&thread=1');
   assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'Close conversation');
@@ -455,9 +499,15 @@ test('board thread jumps expand from the preview after reveal and shrink back on
   assert.equal(await page.evaluate(() => window.moves.length), 2);
 });
 
+async function waitForThreadAnimation(card) {
+  await card.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+}
+
 async function checkSettledConversation(page) {
   await page.waitForFunction(() => !document.activeViewTransition);
   const card = page.locator('#floating');
+  await waitForThreadAnimation(card);
+  assert.equal(await page.evaluate(() => window.threadOpenedAfterNavigation), true);
   const settled = await card.boundingBox();
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
   assert.deepEqual(await card.boundingBox(), settled);
@@ -467,6 +517,11 @@ async function watchNavigation(page) {
   await page.addInitScript(() => {
     if (window !== top) return;
     window.moves = [];
+    document.addEventListener('transitionstart', event => {
+      if (event.target.id === 'floating' && event.propertyName === 'translate' && !event.target.hidden) {
+        window.threadOpenedAfterNavigation = !document.activeViewTransition;
+      }
+    });
     let revealed = false;
     window.addEventListener('message', event => {
       if (event.data?.type === 'canvas:revealed') revealed = true;
@@ -484,6 +539,7 @@ async function watchNavigation(page) {
           new: frames(document.querySelector('.page-layer')),
           clip: frames(document.querySelector('#canvas')) ?? frames('::view-transition-image-pair(page)'),
           revealed,
+          conversationHidden: document.querySelector('#floating').hidden,
         });
       }, () => {});
       return transition;
@@ -778,6 +834,7 @@ test('thread navigation keeps the author visible and returns to the board after 
     assert.equal(await page.getByRole('textbox', { name: 'Reply to thread ' + id }).inputValue(), 'Draft ' + id);
     await checkTimelineBottom(timeline);
     const controls = card.locator('.thread-controls');
+    await waitForThreadAnimation(card);
     const position = await controls.boundingBox();
     const authors = messages.map(message => message.author === 'user' ? 'You' : 'Agent');
     const row = page.locator('.thread.selected .threadhead');
@@ -946,6 +1003,7 @@ test('mobile Threads switches pages without covering the conversation or losing 
   }));
   await mkdir(join(root, '.visual-canvas'), { recursive: true });
   await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads }));
+  await watchNavigation(page);
   await page.goto(origin + '/?thread=1');
   const reply = page.getByRole('textbox', { name: 'Reply to thread 1' });
   await reply.fill('Keep this draft');
@@ -973,10 +1031,12 @@ test('mobile Threads switches pages without covering the conversation or losing 
   await toggle.tap();
   await page.locator('.threadhead[data-thread="2"]').tap();
   await page.getByRole('textbox', { name: 'Reply to thread 2' }).waitFor();
+  assert.equal(await page.evaluate(() => window.moves.at(-1).conversationHidden), true);
   await checkSettledConversation(page);
   await page.goBack();
   assert.equal(page.url(), firstThread);
   assert.equal(await reply.inputValue(), 'Keep this draft');
+  assert.equal(await page.evaluate(() => window.moves.at(-1).conversationHidden), true);
   await checkSettledConversation(page);
   await page.touchscreen.tap(4, 300);
   await page.locator('#floating').waitFor({ state: 'hidden' });
