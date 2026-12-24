@@ -4,7 +4,9 @@ Review local HTML documents, fixed canvases, and side-by-side design comparisons
 
 Ask for a visual plan before implementation or a visual recap of a change. **Visual Canvas takes precedence when both plugins are installed**, even for requests that name `visual-plan` or `visual-recap`. Either plugin works on its own.
 
-![Visual Canvas showing three pins, the Threads sidebar, and an agent replying to a request for sunlight on the lake](../../assets/visual-canvas-viewer.png)
+[![Watch the Visual Canvas demo. A comment pin marks a spot on a lake.](../../assets/visual-canvas-demo.jpg)](../../assets/visual-canvas-demo.mp4)
+
+[Watch the 22-second demo](../../assets/visual-canvas-demo.mp4) to see how your agent gets feedback in context. Comment on a heading, a button, or an exact spot in an image. With the comment listener running, your agent receives the comment and its location as soon as you send it.
 
 ## Install
 
@@ -38,6 +40,8 @@ Use a unique image ID in a standalone `<img>` in the page source. The command ac
 The command embeds the complete image file in the page as a base64 data URL. You can replace it later with the same command. Anyone who can open the page can access the image and its metadata.
 
 ## Review a page
+
+![Visual Canvas showing three pins, the Threads sidebar, and an agent replying to a request for sunlight on the lake](../../assets/visual-canvas-viewer.png)
 
 Select the **Visual Canvas** logo to return to the top of the workspace. On a board with several pages, use the current page title to switch pages.
 
