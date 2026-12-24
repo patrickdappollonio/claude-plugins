@@ -206,6 +206,8 @@ test('adding a second document creates a board and preserves the original thread
   await page.locator('#boardBtn .update-dot').waitFor();
   await heading.waitFor();
   assert.equal(await card.locator('#newText').inputValue(), 'Unsent comment');
+  // The later full-page navigation would otherwise trigger the unsaved draft warning.
+  await card.getByRole('button', { name: 'Discard' }).click();
   await page.locator('#boardBtn').click();
   await page.locator('.switch-option[data-page="details"] .update-dot').waitFor();
   await page.locator('#backBtn').click();

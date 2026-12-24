@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
-import { boxOf } from './box.mjs';
+import { boxOf, clickPlacement } from './box.mjs';
 
 const skill = fileURLToPath(new URL('../../plugins/visual-canvas/skills/visual-canvas/', import.meta.url));
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
@@ -613,9 +613,12 @@ test('the first stationary click reaches only visible iframe content during navi
       const covered = id === 'lake-walk' ? [940, 850] : [50, 400];
       await page.mouse.move(...(visible ? [500, 400] : covered));
       await pauseNavigation(page, id, 90);
+      // The isolated frame paints independently of the paused parent animation.
+      const button = page.frameLocator('.frame-wrapper iframe').locator('button');
+      await button.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       await page.mouse.down();
       await page.mouse.up();
-      const button = page.frameLocator('.frame-wrapper iframe').locator('button');
+      if (visible) await button.filter({ hasText: 'true' }).waitFor();
       assert.equal(await button.innerText(), visible ? 'true' : 'Ready', id);
       await page.evaluate(() => document.getAnimations().filter(a => a.id === 'navigation').forEach(a => a.finish()));
       await page.waitForFunction(() => !document.activeViewTransition);
@@ -1185,18 +1188,22 @@ test('docking preserves a draft and workspace rows reveal offscreen targets', { 
   await page.goto(origin + '/?page=search-comparison');
   const target = page.frameLocator('iframe').locator('#note');
   await target.evaluate(node => node.scrollIntoView({ block: 'center' }));
-  const { x, y } = await target.boundingBox();
+  const note = await target.boundingBox();
+  const { x, y } = note;
   await page.locator('#commentBtn').click();
-  await page.mouse.click(x + 10, y + 10);
+  await clickPlacement(page, note, 10 / note.width, 10 / note.height);
   await page.locator('#newLocation').filter({ hasText: '#note' }).waitFor();
   const draft = page.locator('#newText');
   await draft.fill('Update the button');
   const markers = page.getByRole('button', { name: 'Comment markers on canvas' });
   await markers.click();
+  await page.locator('#markersBtn[aria-pressed="false"]').waitFor();
   await page.locator('#close').click();
+  await page.locator('#panel').waitFor({ state: 'hidden' });
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.pin:visible, #floating:visible').count(), 0);
   await page.locator('#threadsBtn').click();
+  await page.locator('#panel').evaluate(panel => Promise.all(panel.getAnimations().map(a => a.finished)));
   await markers.click();
   await page.locator('.pending-pin').waitFor();
   assert.equal(await draft.inputValue(), 'Update the button');
@@ -1582,7 +1589,9 @@ test('row comments retain the active account across reloads and account switches
   await page.goto(origin + '/?page=search-comparison');
   const frame = page.frameLocator('iframe');
   const team = frame.getByRole('button', { name: 'Team' });
+  await team.hover();
   await team.click();
+  await frame.getByRole('heading', { name: 'Team account' }).waitFor();
   const { x, y } = await boxOf(frame.locator('section button').first());
   await place(page, x + 10, y + 10, 'Disable', 'Require confirmation');
   await checkPin(page, 1, x + 10, y + 10);
