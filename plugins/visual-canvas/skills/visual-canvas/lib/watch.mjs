@@ -25,13 +25,13 @@ function feedbackVersions(root) {
   return new Map(readThreads(root).map(thread => [thread.id, thread.reviewerRevision ?? 0]));
 }
 
-async function listen(port, onReady, onComment) {
+async function listen(port, onReady, onComment, signal) {
   const controller = new AbortController();
   let timeout = setTimeout(() => controller.abort(), 2000);
   let buffer = '';
   try {
     const response = await fetch(`http://127.0.0.1:${port}/api/events`, {
-      signal: controller.signal,
+      signal: AbortSignal.any([signal, controller.signal]),
       redirect: 'error',
     });
     if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) return;
@@ -56,7 +56,9 @@ async function listen(port, onReady, onComment) {
   }
 }
 
-export async function watchComments(root, codex) {
+export async function watchComments(root, mode) {
+  const codex = mode === '--codex';
+  const stop = new AbortController();
   const threadId = process.env.CODEX_THREAD_ID;
   if (codex && !threadId) throw new Error(`Set CODEX_THREAD_ID to use --watch-comments with --codex. ${fallback}`);
   let version = threadsVersion(root);
@@ -88,7 +90,11 @@ export async function watchComments(root, codex) {
       if (!codex) {
         const ids = changed.slice(0, 10).map(id => `#${id}`).join(', ') + (count > 10 ? ', …' : '');
         const filter = count > 10 ? '--all' : `--thread ${changed.join(',')}`;
-        console.log(`Visual Canvas has new reviewer feedback in ${count} thread${count === 1 ? '' : 's'} (${ids}). Run --comments DIR ${filter} to read it.`);
+        const instruction = mode === '--once'
+          ? 'Restart the watcher, then run --comments DIR --all to include feedback received during restart.'
+          : `Run --comments DIR ${filter} to read it.`;
+        console.log(`Visual Canvas has new reviewer feedback in ${count} thread${count === 1 ? '' : 's'} (${ids}). ${instruction}`);
+        if (mode === '--once') stop.abort();
         return;
       }
       queue = queue.then(() => queueForCodex(threadId)).catch(() => {
@@ -104,17 +110,18 @@ export async function watchComments(root, codex) {
     batch();
   }
 
-  for (;;) {
+  while (!stop.signal.aborted) {
     let reason = 'Server unavailable.';
     try {
       const state = serverState(root);
       if (state) {
-        if (await isRunning(state)) await listen(state.port, connected, batch);
+        if (await isRunning(state)) await listen(state.port, connected, batch, stop.signal);
         reason = 'Server events interrupted.';
       }
     } catch (error) {
       reason = `Server events interrupted (${error.cause?.cause?.code ?? error.cause?.code ?? error.name}).`;
     }
+    if (stop.signal.aborted) return;
     if (!local) {
       local = true;
       console.error(`Visual Canvas listener ready. ${reason} Watching local thread changes. ${fallback}`);
@@ -125,7 +132,10 @@ export async function watchComments(root, codex) {
         version = current;
         batch();
       }
-      await delay(1000);
+      await delay(1000, undefined, { signal: stop.signal }).catch(error => {
+        if (!stop.signal.aborted) throw error;
+      });
+      if (stop.signal.aborted) return;
     }
   }
 }

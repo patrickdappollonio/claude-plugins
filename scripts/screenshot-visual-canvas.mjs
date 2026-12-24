@@ -46,6 +46,7 @@ test('Capture the Field notes review for both READMEs', async t => {
 
   await pin(1, '#title', .51, .5, 'Could we name the lake in the headline?');
   await pin(2, '#landscape', .055, .78, 'Keep these trees in the mobile crop.');
+  await updateThread(root, { action: 'status', id: '2', status: 'acknowledged', revision: 0 }, 'agent');
   await pin(3, '#landscape', .75, .76, 'Could the sun reflect on the lake?');
   const text = 'I’ll add a golden reflection.';
   await updateThread(root, { action: 'reply', id: '3', text }, 'agent');

@@ -9,6 +9,8 @@ Keep one local workspace for the whole review so the user’s links and feedback
 
 **Listen for comments before sharing the URL.** If a background monitor can deliver output to this session, start `--watch-comments DIR` by default so the user can reply in the viewer without prompting you in chat.
 
+**Confirm receipt before starting work.** When you read a new submitted request you plan to handle, mark it `acknowledged` with its current revision. This tells the reviewer you saw it and will start soon. A listener notice alone is not an acknowledgment. For a batch, acknowledge each submitted thread before starting the first task. Several messages in one thread need only one acknowledgment of its latest revision. Reread on a revision conflict. Keep work already underway in progress.
+
 **Show activity during live work.** When you start acting on feedback or revising a shared canvas, run `node <skill-dir>/canvas.mjs --activity DIR working` once for the whole task. Keep the indicator active through verification and replies. For long tasks, repeat `working` at milestones before 15 minutes elapse. Run `--activity DIR done` after the last change is verified, or `--activity DIR idle` if blocked, waiting for input, canceled, or unsuccessful. Only the coordinating agent should set activity. Listening for comments, checking for updates, and leaving threads open are idle time.
 
 For one task, add a short public description such as `--label "Adjusting the page headings"` when useful. Aim for about five words, up to 72 characters. Keep private details and quoted feedback out of the label. For a batch, use `--count 7` with the number of items you’re actually handling, regardless of how many threads are open. Update the label or count when the work changes. Omit both for “Agent is working.”
@@ -72,8 +74,10 @@ Reviewers can download a single page from the arrow on its board card or in the 
 A pin scopes feedback to the indicated item unless the reviewer asks for a broader change. Check which siblings share the CSS rule, layout, or template. Keep the edit local when possible. If reducing one gap would also move other cards, explain which gaps would change and confirm the wider scope before editing. Verify unaffected siblings afterward.
 
 1. Lint the workspace and start the viewer. Run one watcher per workspace in a background monitor that forwards stdout to this session and exposes stderr for diagnostics. Reuse it across edits. A background shell alone cannot notify you.
+
+   If the harness reports command completion but buffers output until exit, use `--watch-comments DIR --once` in the background instead. It exits on the first batch of reviewer changes. After each exit, immediately start the next watcher, wait for readiness, then read `--comments DIR --all` to catch changes during the handoff. Compare revisions with the last read. Do not limit this read to the IDs in the notice. Command completion alone cannot wake an idle session in every harness.
 2. Allow up to five seconds for `Visual Canvas listener ready` on stderr. The watcher uses server events or watches local thread changes while reconnecting. Either mode is ready. Run `--comments DIR --all` once to catch earlier feedback, then share the printed viewer URL. Leave the watcher running without polling from the model.
-3. For up to ten changed threads, read only the IDs in the watcher’s stdout notice with `--comments DIR --thread 1,2`, replacing the example IDs. Use `--comments DIR --all` for larger batches or a notice without IDs, including Codex notifications. Read the latest messages and anchors before acting. For nested content, follow the frame selectors from outermost to innermost, then locate the element. Skip missing or deleted threads. Use the thread number for `ID`. Mark work in progress, make and verify changes, then check feedback again. Reply in the thread when useful and resolve it only when finished.
+3. For a continuous watcher with up to ten changed threads, read only the IDs in the watcher’s stdout notice with `--comments DIR --thread 1,2`, replacing the example IDs. Use `--comments DIR --all` for larger batches or a notice without IDs, including Codex notifications. Read the latest messages and anchors before acting. For nested content, follow the frame selectors from outermost to innermost, then locate the element. Skip missing or deleted threads. Use the thread number for `ID`. Mark work in progress, make and verify changes, then check feedback again. Reply in the thread when useful and resolve it only when finished.
 4. Stop the monitor explicitly when the review ends. `--stop DIR` stops only the viewer.
 
 Use the revision number from `--comments` for `N`. Each successful command with `--revision` prints the revision to use next. Resolving a thread requires this check. If the thread changed, reread it and address any new feedback before trying again.
@@ -94,6 +98,7 @@ If readiness times out, the watcher exits unexpectedly, or notifications cannot 
 | Show or refresh the workspace activity indicator | `node <skill-dir>/canvas.mjs --activity DIR working` |
 | Signal successful completion | `node <skill-dir>/canvas.mjs --activity DIR done` |
 | Clear activity without signaling success | `node <skill-dir>/canvas.mjs --activity DIR idle` |
+| Confirm **Acknowledged** after reading | `node <skill-dir>/canvas.mjs --status DIR ID acknowledged --revision N` |
 | Mark work **In progress** when starting | `node <skill-dir>/canvas.mjs --status DIR ID reviewed --revision N` |
 | Explain a decision or send a final reply | `node <skill-dir>/canvas.mjs --reply DIR ID "Your reply" --revision N` |
 | Mark **Resolved** after the final reply | `node <skill-dir>/canvas.mjs --status DIR ID completed --revision N` |

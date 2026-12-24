@@ -130,7 +130,7 @@ test('copies a Visual Docs workspace with images, anchored comments, history, an
   assert.deepEqual(threads.map(({ pageId }) => pageId), [page.id, page.id, page.id]);
   assert.deepEqual(threads[1].history, [
     { author: 'user', status: 'submitted', at },
-    { author: 'agent', status: 'reviewed', at: reviewedAt },
+    { author: 'agent', status: 'acknowledged', at: reviewedAt },
     { author: 'agent', status: 'completed', at: completedAt },
   ]);
   assert.equal(threads[1].anchor.element, '#shore');

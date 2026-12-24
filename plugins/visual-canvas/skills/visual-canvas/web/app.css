@@ -749,6 +749,7 @@ body:has(#markersBtn[aria-pressed="false"]) :is(.pin-layer, .float-thread),
 }
 .status svg { width: 14px; height: 14px; }
 .submitted { color: color-mix(in srgb, var(--ink-soft) 65%, var(--ink)); }
+.acknowledged { color: var(--accent-ink); }
 .reviewed { color: var(--progress); }
 .completed { color: var(--resolved); }
 .threadhead .stale { color: color-mix(in srgb, var(--warn) 60%, var(--ink)); }
@@ -941,6 +942,7 @@ time, .reply::placeholder { color: color-mix(in srgb, var(--ink-soft) 85%, var(-
   font-weight: 500;
   background: color-mix(in srgb, currentColor 10%, var(--surface));
 }
+.event.acknowledged { background: var(--accent-soft); }
 .event.reviewed { background: color-mix(in srgb, #f4b319 18%, var(--surface)); }
 .event svg { width: 18px; height: 18px; }
 .event time { margin-left: auto; color: inherit; font-weight: 400; font-variant-numeric: tabular-nums; }

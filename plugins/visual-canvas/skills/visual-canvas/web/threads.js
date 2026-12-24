@@ -3,6 +3,7 @@ import { byId, button, element, icon } from './dom.js';
 
 const statuses = {
   submitted: { label: 'Submitted', action: 'submitted this thread', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18' },
+  acknowledged: { label: 'Acknowledged', action: 'saw your feedback and will start soon', path: 'M2 12l5 5L18 6M11 15l2 2 9-9' },
   reviewed: { label: 'In progress', action: 'started work', path: 'M12 3a9 9 0 1 1-9 9M4 8l.5-1M7 4.5 8 4M12 7v5l3 2' },
   completed: { label: 'Resolved', action: 'resolved this thread', path: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 12l3 3 5-6' },
 };
@@ -47,9 +48,11 @@ function chronological(thread) {
     kind: 'status',
     reopened: thread.history[index - 1]?.status === 'completed' && event.status === 'submitted',
   }));
-  if (history[0]?.status === 'submitted' && history[0].at === thread.messages[0]?.at) history.shift();
+  // A follow-up awaiting acknowledgment is already visible as a message.
+  const events = history.filter((event, i) => event.status !== 'submitted' ||
+    (i === 0 ? event.at !== thread.messages[0]?.at : history[i - 1].status !== 'acknowledged'));
   const entries = thread.messages.map((message, index) => ({ ...message, index, kind: 'message' }));
-  entries.splice(1, 0, ...history);
+  entries.splice(1, 0, ...events);
   return entries
     .sort((a, b) => a.at.localeCompare(b.at));
 }

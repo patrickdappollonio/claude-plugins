@@ -98,7 +98,7 @@ Click or tap outside an open conversation to close it. Reopen the same thread to
 
 To share a conversation, choose **Copy link** in **Thread details** or copy the address bar while the conversation is open. A link such as `/?thread=1` opens the page and jumps to the thread, even after resolution. The recipient needs access to the running viewer. The link gives access to the whole workspace.
 
-New threads start as **Submitted**. Amber **In progress** means the agent is working on the feedback. Green **Resolved** marks finished work. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant returns the conversation to **Open** as **Submitted** and keeps its history.
+New threads start as **Submitted**. Purple **Acknowledged** means the agent has read the feedback and plans to start soon. Sending another reply or editing a message while the thread is acknowledged returns it to **Submitted**. Amber **In progress** means the agent is working on the feedback. Green **Resolved** marks finished work. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant returns the conversation to **Open** as **Submitted** and keeps its history.
 
 ## Download a page
 
@@ -109,6 +109,8 @@ The file starts in its original state when opened. Temporary changes inside an i
 ## Get replies without a chat prompt
 
 When the agent can receive background output, it starts `node <skill-dir>/canvas.mjs --watch-comments DIR` before sharing the URL. The watcher prints `Visual Canvas listener ready` on stderr and lists changed thread IDs on stdout when you leave feedback. If server events are unavailable or interrupted, it reports the switch on stderr and checks local file metadata once a second while reconnecting. The agent reads all threads at startup. When up to ten threads change, the watcher suggests a command such as `node <skill-dir>/canvas.mjs --comments DIR --thread 1,2`. It reads only those conversations, includes resolved threads, and flags missing or deleted IDs. For larger batches and fixed Codex notices, the agent reads all threads with `--comments DIR --all`.
+
+If the agent only receives output when a command exits, use `--watch-comments DIR --once`. It reports the first batch of changed threads and exits. Restart it before reading all threads so comments sent between listeners are included. The listener never acknowledges feedback. After reading a submitted thread, the agent confirms receipt with `--status DIR ID acknowledged --revision N`.
 
 A background shell alone cannot deliver notices to the agent. If you explicitly request Codex notifications, the watcher can use `--codex` with `CODEX_THREAD_ID`. Waking an idle session may require the Codex daemon. If the watcher fails to report readiness within five seconds or notices cannot reach the session, the agent tells you and runs `node <skill-dir>/canvas.mjs --comments DIR --all` on the next turn or when asked.
 

@@ -726,3 +726,63 @@ test('activity recovers from invalid state and retains the ID of work completed 
   await command('--activity', dir, 'working');
   assert.equal((await next()).state, 'working');
 });
+
+test('only the agent can acknowledge the revision it read, and new feedback needs a fresh receipt', async t => {
+  const { dir } = await workspace(t);
+  const url = await serve(dir);
+  const { token } = await (await get(url, '/api/workspace')).json();
+  const post = body => writeThread(url, token, body);
+  const { thread: { id } } = await (await post({
+    action: 'create', pageId: 'overview', anchor: { kind: 'point', x: 0, y: 0, label: 'Title' }, text: 'Review',
+  })).json();
+  const ack = (...args) => command('--status', dir, id, 'acknowledged', ...args);
+  assert.equal((await post({ action: 'status', id, status: 'acknowledged', revision: 0 })).status, 400);
+  await assert.rejects(ack(), /--revision/);
+  assert.match((await ack('--revision', '0')).stdout, /acknowledged.*revision 1/);
+  assert.match((await ack('--revision', '1')).stdout, /revision 1/);
+  for (let i = 1; i <= 6; i++) {
+    const { thread } = await (await post({ action: 'reply', id, text: 'Detail ' + i })).json();
+    assert.equal(thread.status, 'submitted');
+    assert.equal(thread.messages.length, i + 1);
+  }
+  await assert.rejects(ack('--revision', '1'), /Thread changed/);
+  await ack('--revision', '7');
+  await command('--status', dir, id, 'reviewed', '--revision', '8');
+  await assert.rejects(ack('--revision', '9'), /submitted/i);
+  await command('--status', dir, id, 'completed', '--revision', '9');
+  await assert.rejects(ack('--revision', '10'), /submitted/i);
+});
+
+test('one-shot watcher exits on a batch of six pins without claiming agent receipt', async t => {
+  const { dir } = await workspace(t);
+  const url = await serve(dir);
+  const { token } = await (await get(url, '/api/workspace')).json();
+  const result = run(process.execPath, [cli, '--watch-comments', dir, '--once'], { timeout: 6000 });
+  const ready = new Promise(resolve => result.child.stderr.once('data', resolve));
+  assert.match(String(await Promise.race([ready, result])), /listener ready/);
+  const pin = i => writeThread(url, token, {
+    action: 'create', pageId: 'overview', anchor: { kind: 'point', x: i / 10, y: .5, label: 'Note' }, text: 'Note ' + i,
+  });
+  for (let i = 1; i <= 6; i++) assert.equal((await pin(i)).status, 201);
+  assert.match((await result).stdout, /6 threads.*#1, #2, #3, #4, #5, #6.*--all/);
+  const threads = (await (await get(url, '/api/threads')).json()).threads;
+  assert.ok(threads.every(thread => thread.status === 'submitted'));
+  await Promise.all(threads.map(thread => command('--status', dir, thread.id, 'acknowledged', '--revision', '0')));
+  assert.equal((await command('--comments', dir)).stdout.match(/acknowledged · revision 1/g)?.length, 6);
+});
+
+test('offline one-shot watcher groups replies and a full read includes feedback during restart', async t => {
+  const { dir } = await workspace(t);
+  await updateThread(dir, {
+    action: 'create', pageId: 'overview', anchor: { kind: 'point', x: 0, y: 0, label: 'Title' }, text: 'Review',
+  }, 'user');
+  const result = command('--watch-comments', dir, '--once');
+  const ready = new Promise(resolve => result.child.stderr.once('data', resolve));
+  assert.match(String(await Promise.race([ready, result])), /Watching local thread changes/);
+  const reply = i => updateThread(dir, { action: 'reply', id: '1', text: 'Detail ' + i }, 'user');
+  for (let i = 1; i <= 6; i++) await reply(i);
+  assert.match((await result).stdout, /1 thread .*#1.*--all/);
+  await reply(7);
+  const { stdout } = await command('--comments', dir, '--all');
+  assert.equal(stdout.match(/Detail /g)?.length, 7);
+});
