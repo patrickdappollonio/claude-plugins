@@ -301,7 +301,10 @@ function finishTransition(interrupted = false) {
   returningDocument?.pageLayer.remove();
   returningDocument = null;
   transition = null;
-  positionFloat();
+  if (selected && !threadUI.thread) {
+    renderThreads();
+    finishThreadSelection(true);
+  } else positionFloat();
 }
 
 function cancelTransition(event) {
@@ -435,10 +438,13 @@ function renderThreads() {
     if (threadUI.thread?.id !== selected || threadUI.thread.status !== thread.status) {
       tab = thread.status === 'completed' ? 'resolved' : 'open';
     }
-    const marker = surface.markers.get(thread.id);
-    threadUI.conversation(thread, !hasPage(thread.pageId) || marker?.stale, marker?.changedLabel);
+    // Reveal the pin in the incoming page, but keep the popup out of the transition snapshot.
+    if (!transition) {
+      const marker = surface.markers.get(thread.id);
+      threadUI.conversation(thread, !hasPage(thread.pageId) || marker?.stale, marker?.changedLabel);
+    }
   }
-  const shown = threadUI.updateList({
+  threadUI.updateList({
     threads,
     tab,
     selected,
@@ -447,8 +453,9 @@ function renderThreads() {
   });
   if (route === 'board') surface.counts(threads);
   renderSwitcher();
-  const pins = shown.filter(item => item.pageId === route);
-  if (thread?.pageId === route && !pins.includes(thread)) pins.push(thread);
+  // Browsing resolved feedback should only reveal the pin for the selected thread.
+  const pins = threads.filter(item => item.pageId === route &&
+    (item.status !== 'completed' || item.id === selected));
   surface.setPins(pins, draft?.anchor, selected);
 }
 
@@ -547,11 +554,11 @@ function closeFloat(focus = true) {
   if (focus !== false) (pin ?? commentButton).focus({ preventScroll: true });
 }
 
-function selectThread(id, { reveal = false, focus = true, push = true } = {}) {
+function selectThread(id, { reveal = false, push = true } = {}) {
   const thread = threads.find((item) => item.id === id);
   if (!thread) return;
   if (thread.pageId !== route && hasPage(thread.pageId)) {
-    return navigate(thread.pageId, false, () => selectThread(id, { reveal, focus, push }));
+    return navigate(thread.pageId, false, () => selectThread(id, { reveal, push }));
   }
   draft = null;
   const opening = threadUI.thread?.id !== id;
@@ -568,9 +575,13 @@ function selectThread(id, { reveal = false, focus = true, push = true } = {}) {
       if (selected === id) surface.reveal(id);
     }, { once: true });
   } else if (reveal) surface.reveal(id);
+  if (!transition) finishThreadSelection(opening);
+}
+
+function finishThreadSelection(opening) {
   positionFloat();
   if (opening) threadUI.scrollToBottom();
-  if (focus) threadUI.closeButton.focus({ preventScroll: true });
+  threadUI.closeButton.focus({ preventScroll: true });
 }
 
 function capturePlacement(event) {

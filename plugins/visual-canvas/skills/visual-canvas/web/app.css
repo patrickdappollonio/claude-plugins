@@ -1229,6 +1229,7 @@ time { white-space: nowrap; }
   }
 
   .switch-menu, .comment-menu { --offset: 0 -5px; }
+  .float-thread:has(.conversation) { --offset: 0 7px; }
 
   .panel, .switch-menu, .comment-menu, .float-thread {
     transition: opacity 140ms ease-out, clip-path 160ms ease-out, translate 160ms cubic-bezier(.2,.7,.25,1);
