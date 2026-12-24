@@ -1,7 +1,7 @@
 {
   "name": "chief-of-staff",
   "description": "Turns the main agent into a chief of staff for a session: one-shot subagents routed by task make every change, results are reviewed as if wrong with an unbiased second opinion, internal decisions and proof-of-concept checks happen without asking, full test suites run one at a time, the record stays outside the work tree, and replies stay conversational while work reports cover what was done, decided, pending, and next.",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

@@ -52,4 +52,4 @@ If you installed with `-g`, update with `-g` in place of `-y`. A session that is
 
 or ask for a quick plan in your own words.
 
-It works alone. When `planning-flow`, `visual-plan`, `adversarial-review-fast`, `implement-plan`, or `effective-communicator` from this marketplace are installed, it uses them where they fit; when they are not, it carries what it needs.
+It works alone. It presents the plan through `visual-canvas` first, then `visual-plan` if available, then plan mode or chat. When `planning-flow`, `adversarial-review-fast`, `implement-plan`, or `effective-communicator` from this marketplace are installed, it uses them where they fit; when they are not, it carries what it needs.

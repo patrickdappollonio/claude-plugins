@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mixing desk</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: light dark; }
+  body { margin: 0; background: light-dark(#f8faf7, #171b20); color: light-dark(#17221c, #edf1ea); font: 14px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: auto; padding: clamp(18px, 5vw, 42px); }
+  h1 { margin: 0 0 8px; font-size: clamp(30px, 7vw, 50px); font-weight: 760; letter-spacing: -.055em; line-height: 1.05; }
+  header p { margin: 0; color: light-dark(#48594f, #bac4bc); }
+  .display { margin: 24px 0 18px; padding: 12px 16px; background: #101618; border: 1px solid #3f5147; border-radius: 10px; }
+  .display-header { display: flex; justify-content: space-between; gap: 8px; color: #addeb7; font: .75rem/1.4 ui-monospace, monospace; }
+  .display svg { display: block; width: 100%; height: clamp(52px, 10vw, 80px); }
+  .display path { fill: none; stroke: #9ee9ae; stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .display line { stroke: #283c30; }
+  .presets { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .presets > span { padding-right: 2px; color: light-dark(#48594f, #bac4bc); font-size: .8rem; }
+  button, input { font: inherit; }
+  button { padding: 6px 12px; min-height: 38px; border: 1px solid light-dark(#a6b7ac, #56655c); border-radius: 6px; background: light-dark(#ffffff, #282f30); color: light-dark(#17221c, #edf1ea); cursor: pointer; }
+  button:hover { border-color: light-dark(#436550, #bad0bd); }
+  :focus-visible { outline: 2px solid light-dark(#216131, #c0efc2); outline-offset: 2px; }
+  .presets button[aria-pressed="true"] { border-color: #b8e8b9; background: #b8e8b9; color: #152219; }
+  .channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); margin-top: 18px; }
+  .channel { padding: clamp(8px, 2vw, 14px); border: 1px solid light-dark(#cad7cf, #424e49); border-radius: 9px; background: light-dark(#edf3ee, #252c2d); }
+  .channel label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 5px; font-weight: 700; }
+  .channel output { color: light-dark(#495f50, #bcc8be); font: .75rem/1.7 ui-monospace, monospace; }
+  .channel input { display: block; width: 100%; margin: 15px 0; accent-color: light-dark(#277743, #b5e8b7); }
+  .channel button { width: 100%; padding-inline: 2px; font-size: .8rem; }
+  .channel button[aria-pressed="true"] { border-color: #e2b47a; background: #e2b47a; color: #261c12; }
+</style>
+</head>
+<body>
+<main id="mixing-desk">
+  <header>
+    <h1 id="title">Make some space.</h1>
+    <p id="intro">Blend rain, tape, and tone to shape a visual mix.</p>
+  </header>
+  <section class="display" id="mix-display" aria-label="Mix waveform">
+    <div class="display-header"><span>Visual output</span><output id="level" aria-label="Combined level">53%</output></div>
+    <svg viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="0" x2="600" y1="40" y2="40"></line>
+      <path id="wave"></path>
+    </svg>
+  </section>
+  <div class="presets" id="presets" role="group" aria-labelledby="scene-label">
+    <span id="scene-label">Scenes</span>
+    <button type="button" id="preset-air" data-scene="air" aria-pressed="true">Air</button>
+    <button type="button" id="preset-warm" data-scene="warm" aria-pressed="false">Warm</button>
+    <button type="button" id="preset-focus" data-scene="focus" aria-pressed="false">Focus</button>
+  </div>
+  <div class="channels" id="channels">
+    <div class="channel" id="channel-rain">
+      <label for="level-rain">Rain <output id="value-rain" for="level-rain">62%</output></label>
+      <input id="level-rain" type="range" min="0" max="100" value="62">
+      <button type="button" id="mute-rain" aria-label="Mute rain" aria-pressed="false">Mute</button>
+    </div>
+    <div class="channel" id="channel-tape">
+      <label for="level-tape">Tape <output id="value-tape" for="level-tape">42%</output></label>
+      <input id="level-tape" type="range" min="0" max="100" value="42">
+      <button type="button" id="mute-tape" aria-label="Mute tape" aria-pressed="false">Mute</button>
+    </div>
+    <div class="channel" id="channel-tone">
+      <label for="level-tone">Tone <output id="value-tone" for="level-tone">55%</output></label>
+      <input id="level-tone" type="range" min="0" max="100" value="55">
+      <button type="button" id="mute-tone" aria-label="Mute tone" aria-pressed="false">Mute</button>
+    </div>
+  </div>
+</main>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const presets = { air: [62, 42, 55], warm: [35, 75, 62], focus: [25, 28, 80] };
+  const sceneButtons = [...byId('presets').querySelectorAll('button')];
+  const channels = ['rain', 'tape', 'tone'].map((name) => ({
+    level: byId('level-' + name),
+    readout: byId('value-' + name),
+    mute: byId('mute-' + name),
+  }));
+
+  function drawMix() {
+    const levels = channels.map(({ level, readout, mute }) => {
+      readout.value = level.value + '%';
+      return mute.getAttribute('aria-pressed') === 'true' ? 0 : level.valueAsNumber;
+    });
+    const [rain, tape, tone] = levels;
+    const points = [];
+    for (let x = 0; x <= 600; x += 5) {
+      const y = 40 + Math.sin(x / 16) * rain / 8 + Math.sin(x / 33) * tape / 7 + Math.sin(x / 7) * tone / 15;
+      points.push(x + ' ' + y.toFixed(1));
+    }
+    byId('level').value = Math.round((rain + tape + tone) / 3) + '%';
+    byId('wave').setAttribute('d', 'M' + points.join(' L'));
+  }
+
+  function selectScene(selected) {
+    for (const button of sceneButtons) button.setAttribute('aria-pressed', String(button === selected));
+  }
+
+  for (const { level, mute } of channels) {
+    level.addEventListener('input', () => {
+      selectScene();
+      drawMix();
+    });
+    mute.addEventListener('click', () => {
+      const muted = mute.getAttribute('aria-pressed') !== 'true';
+      mute.setAttribute('aria-pressed', String(muted));
+      mute.textContent = muted ? 'Muted' : 'Mute';
+      selectScene();
+      drawMix();
+    });
+  }
+
+  for (const button of sceneButtons) {
+    button.addEventListener('click', () => {
+      channels.forEach(({ level, mute }, index) => {
+        level.value = presets[button.dataset.scene][index];
+        mute.setAttribute('aria-pressed', 'false');
+        mute.textContent = 'Mute';
+      });
+      selectScene(button);
+      drawMix();
+    });
+  }
+
+  drawMix();
+</script>
+</body>
+</html>

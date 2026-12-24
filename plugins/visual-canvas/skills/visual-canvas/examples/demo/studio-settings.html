@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio settings</title>
+<style>
+  * { box-sizing: border-box; }
+  body { width: 900px; min-height: 700px; margin: 0; background: #fff; color: #292d2b; font: 14px/1.5 system-ui, sans-serif; }
+  main { padding: 84px; }
+  .breadcrumb { color: #636e64; font-size: 12px; }
+  h1 { margin: 8px 0; font-size: 34px; line-height: 1.1; letter-spacing: -.045em; }
+  p { color: #5d6b60; }
+  .layout { display: grid; grid-template-columns: 145px 1fr; gap: 24px; margin-top: 36px; }
+  .sidebar { display: grid; align-content: start; gap: 3px; padding: 0; margin: 0; list-style: none; }
+  .sidebar li { padding: 8px 11px; color: #5d6b60; }
+  .sidebar [aria-current] { background: #eef3ec; border-radius: 6px; color: #344d3a; font-weight: 650; }
+  section { padding: 22px; border: 1px solid #e0e8de; border-radius: 10px; }
+  h2 { font-size: 17px; margin: 0; }
+  section > p { margin: 4px 0 16px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid #e0e8de; }
+  label { display: block; color: #292d2b; font-weight: 650; }
+  small { display: block; color: #5d6b60; margin-top: 2px; }
+  input, select, button { font: inherit; }
+  :focus-visible { outline: 2px solid #527d5a; outline-offset: 2px; }
+  input[type="text"], select { width: 148px; padding: 6px 8px; border: 1px solid #d8e1d4; border-radius: 5px; color: #292d2b; background: #fbfdfa; }
+  input[type="checkbox"] { appearance: none; width: 36px; height: 21px; margin: 0; border-radius: 12px; background: #87918a; padding: 3px; cursor: pointer; }
+  input[type="checkbox"]:checked { background: #527960; }
+  input[type="checkbox"]::before { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: white; }
+  input[type="checkbox"]:checked::before { transform: translateX(15px); }
+  .actions { display: flex; align-items: center; gap: 10px; }
+  button { padding: 8px 13px; border: 0; border-radius: 6px; color: #fff; background: #3d6248; cursor: pointer; }
+  output { color: #42604a; font-size: 12px; }
+</style>
+</head>
+<body>
+<main id="studio-artboard">
+  <header>
+    <span class="breadcrumb">Workspace / Preferences</span>
+    <h1 id="title">Studio settings</h1>
+    <p id="intro">Make this space work for your team.</p>
+  </header>
+  <div class="layout">
+    <ul class="sidebar" id="settings-navigation" aria-label="Settings sections">
+      <li aria-current="page">General</li>
+      <li>Notifications</li>
+      <li>Members</li>
+      <li>Billing</li>
+    </ul>
+    <section aria-labelledby="workspace-details">
+      <h2 id="workspace-details">Workspace details</h2>
+      <p>Manage the basics of your shared space.</p>
+      <div class="row" id="name-setting">
+        <div><label for="workspace-name">Workspace name</label><small id="name-help">Visible to everyone in your studio</small></div>
+        <input id="workspace-name" type="text" aria-describedby="name-help" value="Field Studio">
+      </div>
+      <div class="row" id="digest-setting">
+        <div><label for="weekly-digest">Weekly digest</label><small id="digest-help">Get a summary of activity each Monday</small></div>
+        <input id="weekly-digest" type="checkbox" role="switch" aria-describedby="digest-help" checked>
+      </div>
+      <div class="row" id="visibility-setting">
+        <div><label for="default-visibility">Default visibility</label><small id="visibility-help">Choose who can see new canvases</small></div>
+        <select id="default-visibility" aria-describedby="visibility-help"><option>Team members</option><option>Invited people</option></select>
+      </div>
+      <div class="actions">
+        <button id="save-settings" type="button">Save changes</button>
+        <output id="save-status" aria-live="polite"></output>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  const status = document.querySelector('#save-status');
+  document.querySelector('main').addEventListener('input', () => { status.textContent = ''; });
+  document.querySelector('#save-settings').addEventListener('click', () => { status.textContent = 'Saved for this preview'; });
+</script>
+</body>
+</html>

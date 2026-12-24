@@ -1,0 +1,10 @@
+{
+  "title": "Field notes",
+  "board": true,
+  "pages": [
+    { "id": "lake-walk", "title": "A walk by the lake", "type": "document", "file": "lake-walk.html" },
+    { "id": "search-comparison", "title": "Finding a field note", "type": "document", "file": "search-comparison.html" },
+    { "id": "studio-settings", "title": "Studio settings", "type": "canvas", "file": "studio-settings.html", "width": 900, "height": 700 },
+    { "id": "mixing-desk", "title": "Mixing desk", "type": "document", "file": "mixing-desk.html" }
+  ]
+}

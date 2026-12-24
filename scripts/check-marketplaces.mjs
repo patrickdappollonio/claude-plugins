@@ -1,19 +1,5 @@
 #!/usr/bin/env node
-/**
- * Fail when the plugin lists drift apart or a description exceeds 500 characters.
- *
- * The Claude Code and Codex marketplaces must list the same plugins in the
- * same order, except the Claude-only `all` bundle. The bundle's dependencies
- * must name every other Claude Code plugin, so a new plugin cannot be left out
- * of "install everything". Each plugin's two manifests must carry the same
- * name, version, description, author, homepage, license, and keywords; the
- * order of keywords and of author keys does not matter. Every plugin manifest
- * under plugins/ and every marketplace plugin entry description must stay at
- * MAX_DESCRIPTION characters or fewer. A file that is not valid JSON is
- * reported by path and the checks that do not need it still run.
- *
- * Usage: node scripts/check-marketplaces.mjs
- */
+// Codex has no bundles. Both marketplaces offer visual-docs as a separate install.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -21,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = "all";
+const STANDALONE = "visual-docs";
 const MAX_DESCRIPTION = 500;
 
 const errors = [];
@@ -68,8 +55,13 @@ if (plugins && codex && plugins.join("\n") !== codex.join("\n")) {
   errors.push(`the marketplaces differ (ignoring "${BUNDLE}"):\n  Claude Code: ${plugins.join(", ")}\n  Codex:       ${codex.join(", ")}`);
 }
 
-if (plugins && deps) {
-  const missing = plugins.filter((n) => !deps.includes(n));
+if (!Array.isArray(deps)) {
+  errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json must list dependencies as an array`);
+} else if (plugins) {
+  if (deps.includes(STANDALONE)) {
+    errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json must not depend on: ${STANDALONE}`);
+  }
+  const missing = plugins.filter((n) => n !== STANDALONE && !deps.includes(n));
   const unknown = deps.filter((n) => !plugins.includes(n));
   if (missing.length) {
     errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json does not depend on: ${missing.join(", ")}`);
@@ -122,4 +114,4 @@ if (errors.length) {
   for (const e of errors) console.error(`error: ${e}`);
   process.exit(1);
 }
-console.log(`ok: ${plugins.length} plugins in both marketplaces, all listed in the "${BUNDLE}" bundle, manifests agree`);
+console.log(`ok: ${plugins.length} plugins in both marketplaces, ${deps.length} dependencies in the "${BUNDLE}" bundle, manifests agree`);

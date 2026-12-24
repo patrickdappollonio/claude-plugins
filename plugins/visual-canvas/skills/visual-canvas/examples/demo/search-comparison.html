@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finding a field note</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fff;
+    --ink: #37352f;
+    --ink-soft: #787671;
+    --line: #e8e6e1;
+    --surface-2: #f3f1ee;
+    --accent-soft: #efedfb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #191919; --ink: #e9e9e7; --ink-soft: #9b9a97; --line: #2e2e2c; --surface-2: #2a2a28; --accent-soft: #241f3d; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 860px; margin: auto; padding: 60px 56px 72px; }
+  header { padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 30px; }
+  h1 { margin: 10px 0 14px; font-size: 2.45rem; font-weight: 700; letter-spacing: -.6px; line-height: 1.12; text-wrap: balance; }
+  h2 { margin: 2em 0 .5em; font-size: 1.55rem; font-weight: 600; letter-spacing: -.3px; line-height: 1.2; scroll-margin-top: 28px; }
+  p { line-height: 1.7; }
+  @media (max-width: 760px) {
+    main { padding: 28px 20px 72px; }
+    h1 { font-size: 1.8rem; }
+  }
+  header p { margin: 0; color: var(--ink-soft); }
+  .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .option { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .option h2 { margin-top: 0; font-size: 1.2rem; }
+  .option > p { margin-top: 0; }
+  .mock { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .mock-header { border-bottom: 1px solid var(--line); padding: 10px 13px; font-size: .9rem; font-weight: 650; }
+  .query { margin: 12px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: .875rem; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 10px 13px; font-size: .85rem; }
+  li + li { border-top: 1px solid var(--line); }
+  .details { display: block; color: var(--ink-soft); font-size: .78rem; }
+  .match { background: var(--accent-soft); }
+  @media (max-width: 620px) { .comparison { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main id="search-review">
+  <header>
+    <h1 id="title">Finding a field note</h1>
+    <p id="comparison-question">How can someone tell which note they’re opening when several have similar names?</p>
+  </header>
+  <div class="comparison" id="comparison">
+    <section class="option" id="before" aria-labelledby="before-title">
+      <h2 id="before-title">Before · Titles only</h2>
+      <p id="before-description">Matches are short, but the result list gives little context when every title mentions the lake.</p>
+      <div class="mock" id="before-results">
+        <div class="mock-header">Search field notes</div>
+        <div class="query">lake</div>
+        <ul aria-label="Search results">
+          <li class="match" id="before-first-result">A walk by the lake</li>
+          <li>Lake observations</li>
+          <li>Lake trail map</li>
+        </ul>
+      </div>
+    </section>
+    <section class="option" id="after" aria-labelledby="after-title">
+      <h2 id="after-title">After · Results in context</h2>
+      <p id="after-description">A short detail line distinguishes the guide, the observations, and the map at a glance.</p>
+      <div class="mock" id="after-results">
+        <div class="mock-header">Search field notes</div>
+        <div class="query">lake</div>
+        <ul aria-label="Search results">
+          <li class="match" id="after-first-result">A walk by the lake<span class="details">Spring field guide · May 14</span></li>
+          <li>Lake observations<span class="details">Survey notes · May 11</span></li>
+          <li>Lake trail map<span class="details">Trail reference · May 9</span></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+  <section class="decision" aria-labelledby="decision-title">
+    <h2 id="decision-title">Which details belong in a result?</h2>
+    <p id="decision-note">Collections and dates distinguish these notes. For an untitled collection, a short excerpt could give the reader more context.</p>
+  </section>
+</main>
+</body>
+</html>

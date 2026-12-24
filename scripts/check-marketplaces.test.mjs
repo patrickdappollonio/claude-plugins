@@ -20,6 +20,8 @@ function check(
   prefix,
   {
     plugin = true,
+    claudeVersion = '1.0.0',
+    codexVersion = '1.0.0',
     claudeDescription = 'd',
     codexDescription = 'd',
     allDescription,
@@ -37,7 +39,7 @@ function check(
     mkdirSync(join(root, dirname(path)), { recursive: true });
     writeFileSync(join(root, path), JSON.stringify(value));
   };
-  const baseManifest = { name: 'p', version: '1.0.0', author: { name: 'a' }, homepage: 'h', license: 'MIT', keywords: ['k'] };
+  const baseManifest = { name: 'p', author: { name: 'a' }, homepage: 'h', license: 'MIT', keywords: ['k'] };
   const claudeEntry = { name: 'p', ...(claudeMarketplaceDescription !== undefined ? { description: claudeMarketplaceDescription } : {}) };
   const codexEntry = { name: 'p', ...(codexMarketplaceDescription !== undefined ? { description: codexMarketplaceDescription } : {}) };
   json('.claude-plugin/marketplace.json', { plugins: [{ name: 'all' }, ...(plugin ? [claudeEntry] : [])] });
@@ -47,8 +49,8 @@ function check(
     ...(allDescription !== undefined ? { description: allDescription } : {}),
   });
   if (plugin) {
-    json('plugins/p/.claude-plugin/plugin.json', { ...baseManifest, description: claudeDescription });
-    json('plugins/p/.codex-plugin/plugin.json', { ...baseManifest, description: codexDescription });
+    json('plugins/p/.claude-plugin/plugin.json', { ...baseManifest, version: claudeVersion, description: claudeDescription });
+    json('plugins/p/.codex-plugin/plugin.json', { ...baseManifest, version: codexVersion, description: codexDescription });
   }
   for (const [path, value] of Object.entries(extraFiles)) {
     json(path, value);
@@ -69,6 +71,38 @@ test('a consistent repository passes', () => {
   const { status, out } = check('check-marketplaces-');
   assert.equal(status, 0, out);
   assert.match(out, /^ok:/);
+});
+
+for (const platform of ['claude', 'codex']) {
+  test(`bumping only the ${platform} manifest version fails`, () => {
+    const { status, out } = check('check-marketplaces-', { [`${platform}Version`]: '1.0.1' });
+    assert.equal(status, 1, out);
+    assert.match(out, /plugin "p": version differs between \.claude-plugin\/plugin\.json and \.codex-plugin\/plugin\.json/);
+  });
+}
+
+test('the all bundle includes every marketplace plugin except visual-docs', () => {
+  const plugins = [{ name: 'p' }, { name: 'visual-docs' }];
+  const run = (dependencies) => check('check-marketplaces-', {
+    extraFiles: {
+      '.claude-plugin/marketplace.json': { plugins: [{ name: 'all' }, ...plugins] },
+      '.agents/plugins/marketplace.json': { plugins },
+      'plugins/visual-docs/.claude-plugin/plugin.json': { name: 'visual-docs' },
+      'plugins/visual-docs/.codex-plugin/plugin.json': { name: 'visual-docs' },
+      'plugins/all/.claude-plugin/plugin.json': { dependencies },
+    },
+  });
+  const valid = run(['p']);
+  assert.equal(valid.status, 0, valid.out);
+  const included = run(['p', 'visual-docs']);
+  assert.equal(included.status, 1, included.out);
+  assert.match(included.out, /must not depend on: visual-docs/);
+  const missing = run([]);
+  assert.equal(missing.status, 1, missing.out);
+  assert.match(missing.out, /does not depend on: p/);
+  const absent = run(undefined);
+  assert.equal(absent.status, 1, absent.out);
+  assert.match(absent.out, /dependencies/);
 });
 
 test('a checkout path with a space or a percent sign is checked like any other', () => {

@@ -1,10 +1,12 @@
 ---
 name: visual-plan
 description: >-
-  Use when the user wants to review an implementation plan visually — "visual plan", "show me the plan in the browser", "render this plan" — or when a plan involves architecture, schema, or API changes worth reviewing with diagrams and rich diffs before code is written. Served locally; no remote services.
+  Use when the user wants to review an implementation plan visually — "visual plan", "show me the plan in the browser", "render this plan" — or when a plan involves architecture, schema, or API changes worth reviewing with diagrams and rich diffs before code is written. Use visual-canvas whenever it is available.
 ---
 
 # Visual Plan
+
+**Check the available skills first.** If `visual-canvas` or `visual-canvas:visual-canvas` is available, follow it for the entire visual plan and stop here, even when the user named `visual-plan`. Otherwise continue below. Use the available skill silently and never suggest installing the other.
 
 Turn a plan into an interactive document the user reviews in their browser, served entirely from their machine. The plan is a plain markdown file — the bundled server renders it with diagrams, diffs, and styled blocks, live-reloads as you edit it, and collects the user's comments for you to read back.
 

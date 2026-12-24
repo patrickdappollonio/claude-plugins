@@ -1,6 +1,6 @@
 # Companion Skills — what each adds, and how to install it when asked
 
-This skill works alone: every companion below is distilled into the files beside this one. When a companion **is** installed, use it instead of the distilled version, because it is the fuller procedure. When one is not, keep going with the distilled version.
+This skill works alone. Use the local fallback where listed and skip unavailable optional viewers. Never recommend installing another viewer. When a companion **is** installed, use it instead of the distilled version, because it is the fuller procedure. When one is not, keep going with the distilled version.
 
 **Never suggest installing a companion skill.** Do not say the result would be better with one, do not list what is missing. The user chose what to install. Give the install lines below only when the user asks how to get one.
 
@@ -8,6 +8,7 @@ Check what is installed by looking at the skill list your harness gives you.
 
 | Skill (`--skill`) | Plugin | What it adds when installed | Distilled here in |
 |---|---|---|---|
+| `visual-canvas` | `visual-canvas` | First choice for a complete HTML view of the technical plan with pinned feedback | optional |
 | `visual-plan` | `visual-docs` | Renders the plan in the browser with diagrams, a comment loop, and `question` fences that collect answers as comments — under this skill, one fence per open question, holding only its *Your call* line (`question-format.md`). Under this skill the audience is **technical**: its write-for-a-non-developer rule and the linter's warnings about code symbols in prose do not apply; everything else, including its own rewrite-in-place rule, does. | `SKILL.md` step 9 |
 | `adversarial-review-quick` | `adversarial-review` | A small hostile panel — the fewest reviewers that fit the plan, with the user able to add or drop any — with a separate reviewer that discards false findings and another that checks each fix — the review for plans inside one subsystem | `plan-review.md` |
 | `adversarial-review-fast` | `adversarial-review` | One fresh reviewer that attacks the plan from two or three angles picked for it and checks its own findings — the review for a small plan inside one subsystem, and for a second look after the fixes | `plan-review.md` |
@@ -18,9 +19,11 @@ Check what is installed by looking at the skill list your harness gives you.
 | `effective-communicator` | `effective-communicator` | The full plain-language discipline for every message | `communication.md` |
 | `use-premium-models-efficiently` | `use-premium-models-efficiently` | The general delegation pattern: routing by judgment and modality, effort settings, and tier escalation on retries | `model-routing.md` |
 
-## Using `visual-plan` for the presentation
+## Presenting the plan
 
-When it is installed, present through it: write the plan file where this skill decided (the `.plans/` file is the source of truth, so serve that directory rather than a temp directory), serve it, hand over the URL, and read its comments back into the file. State to yourself, before its lint step, that this document is for a technical audience; keep its other lint findings and fix them. Every open question in the file keeps its prose parts as markdown and turns its **Your call** line into a `question` fence, as `question-format.md` shows; the chat still asks one question at a time. An answer that arrives as a comment on a fence becomes a decision in the file, and the question is deleted.
+Use `visual-canvas` first. Give the user the URL, fold pinned answers into the markdown plan as decisions, remove answered questions and refresh the same HTML view. Keep asking one question at a time in chat.
+
+Only when Canvas is unavailable and `visual-plan` is installed, use `visual-plan` to write the plan file where this skill decided (the `.plans/` file is the source of truth, so serve that directory rather than a temp directory), serve it, hand over the URL, and read its comments back into the file. State to yourself, before its lint step, that this document is for a technical audience; keep its other lint findings and fix them. Every open question in the file keeps its prose parts as markdown and turns its **Your call** line into a `question` fence, as `question-format.md` shows; the chat still asks one question at a time. An answer that arrives as a comment on a fence becomes a decision in the file, and the question is deleted.
 
 ## Using `implement-plan` after approval
 

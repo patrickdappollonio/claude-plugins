@@ -1,7 +1,7 @@
 {
   "name": "implement-plan",
   "description": "Implement an agreed plan hands-free: worktree executors under TDD with docs updated in the same diff, an item-by-item check against the plan, an adversarial review, and decisions kept where they belong.",
-  "version": "1.35.0",
+  "version": "1.35.1",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

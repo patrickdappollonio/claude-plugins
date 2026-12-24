@@ -2,7 +2,7 @@
 
 Turn an agreed plan into merged, reviewed, tested, documented code — mostly hands-free, and without deciding for you what is yours to decide. Every decision it has for you is written in one fixed shape — the situation, a numbered flow of what you would run into, the fix, its cost, and your call — into the plan file, and asked in chat one at a time, so it works in any agent and can be answered while you are away.
 
-You planned the work (plan mode, a `visual-plan`, a plan file, or a design you agreed in chat). This skill is the "now build it" step: the agent splits the plan into independent slices, gives each one a git worktree and a cheaper executor working under strict TDD, then does the part that usually gets skipped — it checks every slice **against the plan, item by item**, cleans up the merged code, asks which adversarial review you want (fast, quick, full, or none), runs that one review, and fixes what it finds. Technical decisions are the agent's and get logged at the end of the plan in plain language; operational and functional decisions are yours and get parked with a recommendation, never assumed.
+You planned the work (plan mode, a visual plan, a plan file, or a design you agreed in chat). This skill is the "now build it" step: the agent splits the plan into independent slices, gives each one a git worktree and a cheaper executor working under strict TDD, then does the part that usually gets skipped — it checks every slice **against the plan, item by item**, cleans up the merged code, asks which adversarial review you want (fast, quick, full, or none), runs that one review, and fixes what it finds. Technical decisions are the agent's and get logged at the end of the plan in plain language; operational and functional decisions are yours and get parked with a recommendation, never assumed.
 
 ## What it does
 
@@ -63,7 +63,7 @@ or invoke it explicitly:
 /implement-plan:implement-plan
 ```
 
-It pairs with, but does not require, the `visual-plan`, `adversarial-review`, `adversarial-review-quick`, `adversarial-review-fast`, `use-premium-models-efficiently`, and `use-claude-limits-efficiently` skills from this marketplace: when they are installed it uses them; when they are not, it carries a distilled version of each so it works standalone — and if you ask, it tells you how to install any of them on Claude Code, Codex, or via `npx skills`. When a slice shows that the plan's design cannot work, it asks you before changing course, recommending the fallback the plan recorded; when the plan records none and the `arena-design` skill is installed, that question also offers an arena, which runs only if you say yes.
+For visual plans and recaps, it uses `visual-canvas` first, then the corresponding `visual-plan` or `visual-recap` skill when available. It pairs with, but does not require, the `adversarial-review`, `adversarial-review-quick`, `adversarial-review-fast`, `use-premium-models-efficiently`, and `use-claude-limits-efficiently` skills from this marketplace: when they are installed it uses them; when they are not, it carries a distilled version of each so it works standalone — and if you ask, it tells you how to install any of them on Claude Code, Codex, or via `npx skills`. When a slice shows that the plan's design cannot work, it asks you before changing course, recommending the fallback the plan recorded; when the plan records none and the `arena-design` skill is installed, that question also offers an arena, which runs only if you say yes.
 
 ## Credit
 

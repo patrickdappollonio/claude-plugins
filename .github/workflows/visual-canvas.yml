@@ -1,0 +1,41 @@
+name: visual-canvas
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugins/visual-canvas/**"
+      - "tests/visual-canvas/**"
+      - ".github/workflows/visual-canvas.yml"
+  pull_request:
+    paths:
+      - "plugins/visual-canvas/**"
+      - "tests/visual-canvas/**"
+      - ".github/workflows/visual-canvas.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install browser test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --no-save --ignore-scripts playwright-core@1.65.1
+          cd "$RUNNER_TEMP"
+          node node_modules/playwright-core/cli.js install --with-deps --no-shell chromium
+          chromium=$(node -p "require('playwright-core').chromium.executablePath()")
+          test -x "$chromium"
+          echo "VISUAL_CANVAS_PLAYWRIGHT=$RUNNER_TEMP/node_modules/playwright-core/index.mjs" >> "$GITHUB_ENV"
+          echo "VISUAL_CANVAS_CHROMIUM=$chromium" >> "$GITHUB_ENV"
+      - name: Run Visual Canvas tests with Chromium
+        run: |
+          test -f "$VISUAL_CANVAS_PLAYWRIGHT"
+          test -x "$VISUAL_CANVAS_CHROMIUM"
+          node --test tests/visual-canvas/*.test.mjs

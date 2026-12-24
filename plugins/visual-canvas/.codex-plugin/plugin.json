@@ -1,0 +1,35 @@
+{
+  "name": "visual-canvas",
+  "description": "Review visual plans, recaps, HTML documents, canvases, and comparisons locally with pinned feedback.",
+  "version": "0.14.1",
+  "author": {
+    "name": "Patrick D'appollonio",
+    "email": "patrickdappollonio@gmail.com"
+  },
+  "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/visual-canvas",
+  "license": "MIT",
+  "keywords": [
+    "visual-canvas",
+    "html",
+    "canvas",
+    "review",
+    "feedback",
+    "local-server"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Visual Canvas",
+    "shortDescription": "Review visual work in a local browser.",
+    "longDescription": "Presents visual plans, recaps, local HTML documents, and canvases for visual review with pinned feedback and agent replies.",
+    "developerName": "Patrick D'appollonio",
+    "category": "Productivity",
+    "capabilities": [
+      "Visualize",
+      "Review"
+    ],
+    "defaultPrompt": [
+      "Show me a visual comparison.",
+      "Review this design on a canvas."
+    ]
+  }
+}

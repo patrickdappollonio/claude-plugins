@@ -1,5 +1,7 @@
 # visual-docs
 
+**Visual Canvas takes precedence when both plugins are installed**, even for requests that name `visual-plan` or `visual-recap`. Either plugin works on its own.
+
 Visual plans and visual recaps for coding agents — **fully local**. Your agent writes a plan (or a summary of a change) as a markdown file, and a tiny bundled web server renders it in your browser as a rich, interactive document: Mermaid diagrams, syntax-highlighted code, side-by-side diffs, styled database migrations, API request/response cards, and a read-only OpenAPI view.
 
 Inspired by [BuilderIO's `/visual-plan` and `/visual-recap`](https://github.com/BuilderIO/skills), but with one key difference: **nothing leaves your machine**. There is no hosted service, no account, and no remote page trying to connect to your localhost (the thing browsers like Brave block by default). The page you open is served *by* the local server itself, so everything just works.
