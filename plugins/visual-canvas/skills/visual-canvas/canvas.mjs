@@ -22,12 +22,13 @@ const usage = `Visual Canvas
   --comments DIR --thread ID[,ID...]   Read selected threads, including completed ones
   --reply DIR ID TEXT [--revision N]    Add an agent reply and check N if supplied
   --status DIR ID STATUS [--revision N] Set status to ${statuses.join(', ')}
-                                      Completion requires N from --comments or a guarded reply
+                                      Acknowledgment and completion require N from --comments or a guarded reply
   --activity DIR working [--label TEXT | --count N]
                                       Show a short label (up to 72 characters) or the number
                                       of items taken on. Expires after 15 minutes.
   --activity DIR done|idle              Finish or clear workspace activity
-  --watch-comments DIR [--codex]        Listen for new reviewer feedback
+  --watch-comments DIR [--once | --codex] Listen for new reviewer feedback
+                                      --once exits after the first batch
                                       Notices suggest --thread for up to 10 IDs, else --all
                                       --codex queues an --all notice for CODEX_THREAD_ID
   --help                               Show this help
@@ -97,7 +98,7 @@ async function main([command, dir, ...args]) {
     case '--status': {
       const [id, value, flag, number] = args;
       const reply = command === '--reply';
-      const required = !reply && value === 'completed';
+      const required = !reply && ['acknowledged', 'completed'].includes(value);
       const guarded = args.length === 4 && flag === '--revision' && /^\d+$/.test(number) && Number.isSafeInteger(Number(number));
       checkArgs(guarded || (!required && args.length === 2),
         `${command} DIR ID ${reply ? 'TEXT' : 'STATUS'} ${required ? '--revision N' : '[--revision N]'}`);
@@ -123,8 +124,8 @@ async function main([command, dir, ...args]) {
       return `Workspace activity is ${state}.`;
     }
     case '--watch-comments':
-      checkArgs(!args.length || (args.length === 1 && args[0] === '--codex'), '--watch-comments DIR [--codex]');
-      return watchComments(root, args.length > 0);
+      checkArgs(!args.length || (args.length === 1 && ['--once', '--codex'].includes(args[0])), '--watch-comments DIR [--once | --codex]');
+      return watchComments(root, args[0]);
     default:
       throw new Error(`Unknown command ${command}. See --help.`);
   }

@@ -3,7 +3,7 @@ import { readFileFrom } from './import-files.mjs';
 
 const states = new Map([
   ['new', 'submitted'],
-  ['acknowledged', 'reviewed'],
+  ['acknowledged', 'acknowledged'],
   ['resolved', 'completed'],
   ['dismissed', 'completed'],
 ]);

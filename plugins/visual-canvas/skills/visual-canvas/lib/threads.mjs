@@ -10,7 +10,7 @@ export class RequestError extends Error {
   }
 }
 
-export const statuses = ['submitted', 'reviewed', 'completed'];
+export const statuses = ['submitted', 'acknowledged', 'reviewed', 'completed'];
 const anchorKinds = new Set(['html', 'image', 'preview', 'board', 'point', 'import']);
 const threadId = /^[1-9]\d*$/;
 const maxTextLength = 20_000;
@@ -226,20 +226,27 @@ async function mutate(root, input, author, undos) {
       thread = threads.find(item => item.id === id);
       if (!thread) throw new RequestError(404, 'Thread not found.');
       const requiresRevision = action === 'status'
-        ? author === 'user' || status === 'completed'
+        ? author === 'user' || status === 'completed' || status === 'acknowledged'
         : action !== 'reply';
       if ((requiresRevision || input.revision !== undefined) && input.revision !== (thread.revision ?? 0)) {
         throw new RequestError(409, 'Thread changed. Check the latest comments and try again.');
       }
       if (action === 'reply') {
         thread.messages.push(message(text, author, at));
-        if (thread.status === 'completed') setStatus(thread, 'submitted', author, at);
+        if (thread.status === 'completed' || (author === 'user' && thread.status === 'acknowledged')) {
+          setStatus(thread, 'submitted', author, at);
+        }
       } else if (action === 'status') {
         if (!statuses.includes(status)) throw new RequestError(400, `Status must be ${statuses.join(', ')}.`);
+        if (status === 'acknowledged' && author !== 'agent') throw new RequestError(400, 'Only the agent can acknowledge feedback.');
         if (thread.status === status) return { thread };
+        if (status === 'acknowledged' && thread.status !== 'submitted') {
+          throw new RequestError(409, 'Only submitted feedback can be acknowledged.');
+        }
         setStatus(thread, status, author, at);
       } else {
         deletion = moderate(threads, thread, input, at);
+        if (action === 'edit' && thread.status === 'acknowledged') setStatus(thread, 'submitted', author, at);
       }
     }
     if (action !== 'create') thread.revision = (thread.revision ?? 0) + 1;
