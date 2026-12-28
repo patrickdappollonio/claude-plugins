@@ -69,6 +69,8 @@ Reviewers can download a single page from the arrow on its board card or in the 
 
 ## Serve and review
 
+**Link directly to the item you’re discussing.** On a large canvas or long document, use `--link` after starting the viewer and share the printed URL with a descriptive label. No thread is needed. Prefer a unique HTML ID in the page itself, such as `--element pricing` for `id="pricing"`. For an unlabeled spot, `--point 0.75 0.25` marks a point 75% across and 25% down the full page. Use fractions from 0 to 1. Document positions can shift as text reflows.
+
 **Check the target and scope before editing.** Compare the saved label, quote, and image evidence with the current page. A positional selector can land on another row after sorting, even if both buttons say “View.” Use the original row or item when uniquely identifiable. If a replacement changes what the edit would affect, ask which version to change. For an image, inspect both the overview and the exact pixel. If the pin hits a detail inside a larger object and the request fits both, name both possibilities and ask which to change before acting.
 
 A pin scopes feedback to the indicated item unless the reviewer asks for a broader change. Check which siblings share the CSS rule, layout, or template. Keep the edit local when possible. If reducing one gap would also move other cards, explain which gaps would change and confirm the wider scope before editing. Verify unaffected siblings afterward.
@@ -101,12 +103,18 @@ Use the revision number from `--comments` for `N`. Each successful command with 
 
 If none of these methods can deliver live feedback to this session, tell the user that live delivery is unavailable. Use `--comments DIR --all` once before sharing the URL, on demand, and on the next turn.
 
+Use `--ask` to post a numbered question in an existing thread. Pass the prompt and each choice as separate quoted arguments. The reviewer can select a choice or write a reply. When exactly one question in the thread is awaiting a decision, a number or exact choice label records a choice if it identifies only one option. Other replies stay in the conversation. A numbered list sent with `--reply` is an ordinary comment.
+
+If a reviewer clearly chooses an option in their own words, use `--decide` with the question's message number, the reviewer's reply number, and the option number from `--comments`. The report keeps the original reply and identifies which decision the agent recorded from it. If the reply leaves the choice unclear, ask for clarification and leave the question open.
+
 | Task | Command |
 | --- | --- |
 | Embed a local file in an image element | `node <skill-dir>/canvas.mjs --embed-image DIR PAGE_ID IMAGE_ID FILE` |
 | Validate edits and fix any errors | `node <skill-dir>/canvas.mjs --lint DIR` |
 | Start the detached viewer | `node <skill-dir>/canvas.mjs --serve DIR` |
 | Read all threads or wait for reviewer changes since a cursor | `node <skill-dir>/canvas.mjs --wait-comments DIR [CURSOR]` |
+| Link to a section or item by HTML ID | `node <skill-dir>/canvas.mjs --link DIR PAGE_ID --element ID` |
+| Link to a position from the top left | `node <skill-dir>/canvas.mjs --link DIR PAGE_ID --point X Y` |
 | Listen for comments and replies in the background | `node <skill-dir>/canvas.mjs --watch-comments DIR` |
 | Read selected threads, including resolved ones | `node <skill-dir>/canvas.mjs --comments DIR --thread ID[,ID...]` |
 | Read all threads at startup or when a notice omits IDs | `node <skill-dir>/canvas.mjs --comments DIR --all` |
@@ -116,6 +124,8 @@ If none of these methods can deliver live feedback to this session, tell the use
 | Clear activity without signaling success | `node <skill-dir>/canvas.mjs --activity DIR idle` |
 | Confirm **Acknowledged** after reading | `node <skill-dir>/canvas.mjs --status DIR ID acknowledged --revision N` |
 | Mark work **In progress** when starting | `node <skill-dir>/canvas.mjs --status DIR ID reviewed --revision N` |
+| Ask a numbered question | `node <skill-dir>/canvas.mjs --ask DIR ID "Which layout?" "Stacked" "Side by side" --revision N` |
+| Record a clear choice from the reviewer's words | `node <skill-dir>/canvas.mjs --decide DIR ID QUESTION_MESSAGE REVIEWER_MESSAGE CHOICE --revision N` |
 | Explain a decision or send a final reply | `node <skill-dir>/canvas.mjs --reply DIR ID "Your reply" --revision N` |
 | Mark **Resolved** after the final reply | `node <skill-dir>/canvas.mjs --status DIR ID completed --revision N` |
 | Stop before moving the workspace, when finished, or on request | `node <skill-dir>/canvas.mjs --stop DIR` |

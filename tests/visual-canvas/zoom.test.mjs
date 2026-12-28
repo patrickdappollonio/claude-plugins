@@ -36,6 +36,10 @@ async function viewer(t, type, mobile = false) {
 
 const target = page => page.frameLocator('iframe').locator('button');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+const viewportCenter = page => page.locator('#canvas').evaluate(node => {
+  const { x, y } = node.getBoundingClientRect();
+  return { x: x + node.clientWidth / 2, y: y + node.clientHeight / 2 };
+});
 const level = async page => parseInt(await page.getByLabel('Zoom level').inputValue(), 10);
 
 async function chrome(page) {
@@ -61,6 +65,7 @@ for (const type of ['board', 'document', 'canvas']) {
     const input = page.getByRole('textbox', { name: 'Zoom level' });
     await input.fill('100');
     await input.press('Enter');
+    assert.equal(await input.inputValue(), '100%');
     const width = async () => (await boxOf(target(page))).width;
     const initial = await width();
     await input.click();
@@ -80,9 +85,11 @@ for (const type of ['board', 'document', 'canvas']) {
       await input.press('Enter');
       assert.equal(await width(), enlarged);
     }
-    await input.fill('999');
-    await input.press('Tab');
-    assert.equal(await level(page), type === 'canvas' ? 400 : 300);
+    for (const key of ['Tab', 'Enter']) {
+      await input.fill('999');
+      await input.press(key);
+      assert.equal(await input.inputValue(), type === 'canvas' ? '400%' : '300%');
+    }
     await input.fill('1');
     await input.press('Enter');
     assert.equal(await level(page), type === 'canvas' ? 5 : 50);
@@ -95,11 +102,17 @@ for (const type of ['board', 'document', 'canvas']) {
     const before = await boxOf(target(page));
     const bars = await chrome(page);
     assert.ok(bars[1], 'thread panel open');
+    const center = await viewportCenter(page);
     await button(page, 'Zoom in').click();
     const enlarged = await boxOf(target(page));
     assert.ok(enlarged.width > before.width && enlarged.height > before.height);
     assert.ok(Math.abs(enlarged.width / before.width - await level(page) / initial) < 0.02);
     assert.deepEqual(await chrome(page), bars);
+    if (type !== 'document') {
+      const ratio = enlarged.width / before.width;
+      assert.ok(Math.abs(enlarged.x - center.x - (before.x - center.x) * ratio) < 2, 'zoom center x');
+      assert.ok(Math.abs(enlarged.y - center.y - (before.y - center.y) * ratio) < 2, 'zoom center y');
+    }
 
     await page.locator('#commentBtn').click();
     if (type === 'document') await clickPlacement(page, enlarged, 0.7, 0.3);
@@ -118,6 +131,51 @@ for (const type of ['board', 'document', 'canvas']) {
     assert.deepEqual(await checkPin(page), size);
   });
 }
+
+test('document zoom centers reflowing and horizontally overflowing content', { skip }, async t => {
+  const page = await viewer(t, 'document');
+  const save = target(page);
+  const child = await (await save.elementHandle()).ownerFrame();
+  await save.evaluate(node => {
+    document.body.style.cssText = 'margin: 0; min-height: 1800px';
+    node.style.cssText = 'display: block; width: min(90%, 700px); margin: 420px auto 0';
+  });
+  await child.evaluate(() => scrollTo(0, 250));
+  const center = await viewportCenter(page);
+  const before = await boxOf(save);
+  await button(page, 'Zoom in').click();
+  await child.waitForFunction(() => scrollY > 250);
+  const after = await zoomedButtonBox(page, save);
+  assert.ok(Math.abs(after.x + after.width / 2 - center.x) < 2, 'centered responsive content');
+  assert.ok(Math.abs(after.y - center.y - (before.y - center.y) * 1.2) < 2, 'document zoom center y');
+
+  await save.evaluate(node => {
+    document.body.style.minWidth = '1600px';
+    node.style.width = '100px';
+  });
+  await child.evaluate(() => scrollTo(360, 350));
+  const panned = await boxOf(save);
+  const input = page.getByRole('textbox', { name: 'Zoom level' });
+  await input.fill('150');
+  await input.press('Enter');
+  await child.waitForFunction(() => scrollX > 360);
+  const enlarged = await zoomedButtonBox(page, save);
+  assert.ok(Math.abs(enlarged.x - center.x - (panned.x - center.x) * 1.25) < 2, 'document zoom center x');
+  assert.ok(Math.abs(enlarged.y - center.y - (panned.y - center.y) * 1.25) < 2, 'panned document zoom center y');
+
+  await child.evaluate(() => scrollTo(document.body.scrollWidth, document.body.scrollHeight));
+  await zoomedButtonBox(page, save);
+  await button(page, 'Zoom out').click();
+  await zoomedButtonBox(page, save);
+  const edge = await child.evaluate(() => {
+    const root = document.scrollingElement;
+    return {
+      x: root.scrollWidth - root.clientWidth - scrollX,
+      y: root.scrollHeight - root.clientHeight - scrollY,
+    };
+  });
+  assert.ok(Math.abs(edge.x) < 1 && Math.abs(edge.y) < 1, 'zoom out at the bottom right keeps the visible center within scroll limits');
+});
 
 test('touch zoom hint clears Interact beside the thread panel', { skip }, async t => {
   const page = await viewer(t, 'canvas', true);
@@ -169,6 +227,16 @@ test('phone reviewers can zoom a board, open a document, zoom and interact, then
   if (await level(page) !== 100) await button(page, 'Reset').tap();
   assert.equal(await level(page), 100);
   assert.ok(Math.abs((await boxOf(target(page))).width - preview.width) < 1);
+
+  await button(page, 'Move zoom controls to top').tap();
+  const center = await viewportCenter(page);
+  const card = page.locator('.board-card');
+  const before = await card.boundingBox();
+  const input = page.getByLabel('Zoom level');
+  await input.fill('200');
+  await input.press('Enter');
+  const after = await card.boundingBox();
+  assert.ok(Math.abs(after.y - center.y - (before.y - center.y) * 2) < 2, 'mobile board zoom center y');
 });
 
 test('board pins follow a card title through zoom and still accept clicks in the margins', { skip }, async t => {

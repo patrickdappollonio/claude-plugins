@@ -1,4 +1,5 @@
 import { actionMenu, positionCommentMenu } from './comment-actions.js';
+import { commentText } from './comment-text.js';
 import { byId, button, element, icon } from './dom.js';
 
 const statuses = {
@@ -99,7 +100,28 @@ function groupEntries(entries) {
   return groups;
 }
 
-function timelineEntry(group, compact, thread, mutate) {
+function questionOptions(question, choose) {
+  const list = element('ol', 'question-options');
+  list.setAttribute('aria-label', 'Answer choices');
+  const selected = question.decision?.choice;
+  for (const [index, label] of question.choices.entries()) {
+    const item = element('li');
+    const choice = index + 1;
+    if (selected === undefined) {
+      const option = button('question-option', label);
+      option.addEventListener('click', () => choose(question.id, choice, option));
+      item.append(option);
+    } else {
+      if (selected === choice) item.setAttribute('aria-current', 'true');
+      else item.className = 'dismissed-option';
+      item.append(element('span', 'question-option', label));
+    }
+    list.append(item);
+  }
+  return list;
+}
+
+function timelineEntry(group, compact, thread, { mutate, choose }) {
   const [item] = group;
   if (item.kind === 'status') {
     const node = element('div', 'event ' + item.status);
@@ -121,7 +143,10 @@ function timelineEntry(group, compact, thread, mutate) {
       body.append(actionMenu(thread, message.index, false, mutate, body.title));
       row.append(body);
     }
-    body.append(element('p', '', message.text));
+    body.append(commentText(message.text));
+    if (message.question) {
+      body.append(questionOptions(message.question, (id, choice, option) => choose(thread, id, choice, option)));
+    }
     if (message.editedAt) {
       const edited = element('small', 'edited', 'edited by You');
       edited.title = new Date(message.editedAt).toLocaleString();
@@ -376,8 +401,9 @@ export class ThreadUI {
   }
 
   conversation(thread, stale, currentLabel) {
-    if (this.thread?.id !== thread.id) this.mountConversation(thread);
-    else if (this.thread.status !== thread.status) this.details.querySelector('.status').replaceWith(statusLabel(thread.status));
+    const previous = this.thread;
+    if (previous?.id !== thread.id) this.mountConversation(thread);
+    else if (previous.status !== thread.status) this.details.querySelector('.status').replaceWith(statusLabel(thread.status));
     this.thread = thread;
     const completed = thread.status === 'completed';
     const action = completed ? 'Reopen' : 'Resolve';
@@ -395,7 +421,7 @@ export class ThreadUI {
     showExcerpt(this.excerpt, thread.anchor, currentLabel);
     const key = JSON.stringify([thread.revision, thread.history, thread.messages]);
     if (key !== this.timelineKey) {
-      this.replyLayout?.disconnect();
+      this.stopFollowingReplies();
       const nearBottom = this.timeline.scrollHeight - this.timeline.scrollTop - this.timeline.clientHeight < 28;
       const entries = chronological(thread);
       const compact = entries.length === 1 && entries[0].kind === 'message';
@@ -403,7 +429,8 @@ export class ThreadUI {
         ? messageHeader(entries[0])
         : element('strong', '', 'Thread ' + thread.id));
       this.menuSlot.replaceChildren(actionMenu(thread, compact ? 0 : undefined, true, this.actions.mutate));
-      this.timeline.replaceChildren(...groupEntries(entries).map(group => timelineEntry(group, compact, thread, this.actions.mutate)));
+      this.timeline.replaceChildren(...groupEntries(entries).map(group => timelineEntry(group, compact, thread, this.actions)));
+      if (previous?.id === thread.id) this.announceDecisions(previous, thread);
       if (nearBottom && this.timelineKey) this.timeline.scrollTop = this.timeline.scrollHeight;
       this.timelineKey = key;
     }
@@ -411,18 +438,41 @@ export class ThreadUI {
     this.floating.inert = false;
   }
 
+  announceDecisions(previous, thread) {
+    const previousChoices = new Map(previous.messages
+      .filter(message => message.question?.decision)
+      .map(({ question }) => [question.id, question.decision.choice]));
+    const announcements = [];
+    for (const { question } of thread.messages) {
+      const choice = question?.decision?.choice;
+      if (choice !== undefined && choice !== previousChoices.get(question.id)) {
+        announcements.push(`Selected option ${choice}, ${question.choices[choice - 1]}.`);
+      }
+    }
+    this.questionStatus.textContent = announcements.join(' ');
+  }
+
   scrollToBottom() {
-    const timeline = this.timeline;
-    let offset = timeline.scrollTop;
-    const align = () => {
-      if (timeline.scrollTop !== offset) return observer.disconnect();
-      timeline.scrollTop = timeline.scrollHeight;
-      offset = timeline.scrollTop;
-    };
-    const observer = new ResizeObserver(align);
-    this.replyLayout = observer;
-    align();
-    observer.observe(timeline);
+    this.replyLayout?.disconnect();
+    this.replyLayout = new ResizeObserver(() => this.restoreTimeline(this.timeline.scrollTop));
+    this.replyOffset = this.timeline.scrollTop;
+    this.restoreTimeline(this.replyOffset);
+    this.replyLayout.observe(this.timeline);
+  }
+
+  stopFollowingReplies() {
+    this.replyLayout?.disconnect();
+    this.replyLayout = null;
+  }
+
+  restoreTimeline(top) {
+    if (this.replyLayout && top === this.replyOffset) {
+      this.timeline.scrollTop = this.timeline.scrollHeight;
+      this.replyOffset = this.timeline.scrollTop;
+    } else {
+      this.stopFollowingReplies();
+      this.timeline.scrollTop = top;
+    }
   }
 
   clearReply(id, sent) {
@@ -488,17 +538,19 @@ export class ThreadUI {
     const error = element('p', 'form-error');
     error.hidden = true;
     error.setAttribute('role', 'alert');
-    form.append(this.targetStatus, head, this.details, this.timeline, row, error);
+    this.questionStatus = element('div', 'question-announcement');
+    this.questionStatus.setAttribute('role', 'status');
+    form.append(this.targetStatus, head, this.details, this.timeline, row, error, this.questionStatus);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      this.actions.reply(thread.id, this.editor.value, form);
+      this.actions.reply(this.thread, this.editor.value, form);
     });
     this.floating.replaceChildren(form);
   }
 
   async closeFloat() {
     this.switchAnimation?.cancel();
-    this.replyLayout?.disconnect();
+    this.stopFollowingReplies();
     this.floating.hidden = true;
     this.floating.inert = true;
     this.thread = null;
@@ -561,7 +613,7 @@ export class ThreadUI {
         y = Math.max(top + pad, rect.top - gap - this.floating.offsetHeight);
       }
     }
-    if (this.timeline) this.timeline.scrollTop = timelineTop;
+    if (this.timeline) this.restoreTimeline(timelineTop);
     this.floating.scrollTop = scrollTop;
     this.floating.style.left = x + 'px';
     this.floating.style.top = y + 'px';

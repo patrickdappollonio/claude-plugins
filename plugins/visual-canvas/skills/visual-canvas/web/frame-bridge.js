@@ -637,11 +637,15 @@ function followHover() {
   hoverFrame = requestAnimationFrame(followHover);
 }
 
-function sendOutline(rect) {
-  const box = rect && {
+function outlineBox(rect) {
+  return rect && {
     left: clampUnit(rect.left / innerWidth), top: clampUnit(rect.top / innerHeight),
     right: clampUnit(rect.right / innerWidth), bottom: clampUnit(rect.bottom / innerHeight),
   };
+}
+
+function sendOutline(rect) {
+  const box = outlineBox(rect);
   const key = JSON.stringify(box);
   if (hover.outline === key) return;
   hover.outline = key;
@@ -699,6 +703,31 @@ function locate(message) {
   } else {
     reply(targetAt(picked, x, y));
   }
+}
+
+function revealLink({ request, target }) {
+  let box;
+  let point;
+  if (target.element) {
+    const node = targetElement({ kind: 'html', element: '#' + CSS.escape(target.element) });
+    if (node?.getClientRects().length) {
+      const block = node.getBoundingClientRect().height > innerHeight ? 'start' : 'center';
+      node.scrollIntoView({ block, inline: 'center', behavior: 'instant' });
+      const rect = node.getBoundingClientRect();
+      if (rect.width && rect.height) box = outlineBox(rect);
+      else point = fractionsAt(rect.left + rect.width / 2, rect.top + rect.height / 2, viewport());
+    }
+  } else {
+    const { width, height } = documentBounds();
+    const root = document.scrollingElement ?? document.documentElement;
+    const left = getComputedStyle(document.documentElement).direction === 'rtl' ? root.clientWidth - width : 0;
+    const x = left + width * target.x;
+    const y = height * target.y;
+    scrollTo({ left: x - innerWidth / 2, top: y - innerHeight / 2, behavior: 'instant' });
+    point = fractionsAt(x - scrollX, y - scrollY, viewport());
+  }
+  sendLayout();
+  send({ type: 'canvas:linked', request, box, point }, '*');
 }
 
 function reveal(item) {
@@ -768,8 +797,18 @@ addEventListener('message', (event) => {
   if (message.type === 'canvas:page') scrollBy(0, message.direction * innerHeight * 0.875);
   if (message.type === 'canvas:stop-hover') stopHover();
   if (message.type === 'canvas:scroll') scrollAt(message);
+  if (message.type === 'canvas:zoom') {
+    const root = document.scrollingElement;
+    const atRightEdge = root.scrollWidth - root.clientWidth - scrollX < 1;
+    const atBottomEdge = root.scrollHeight - root.clientHeight - scrollY < 1;
+    const left = atRightEdge ? Math.max(scrollX, message.x) : scrollX;
+    const top = atBottomEdge ? Math.max(scrollY, message.y) : scrollY;
+    scrollTo({ left: left + message.dx, top: top + message.dy, behavior: 'instant' });
+    scheduleLayout();
+  }
   if (message.type === 'canvas:locate' || message.type === 'canvas:hover') locate(message);
   if (message.type === 'canvas:track') track(message);
+  if (message.type === 'canvas:link') revealLink(message);
   if (message.type === 'canvas:restore') {
     scrollTo({ left: message.x, top: message.y, behavior: 'instant' });
     scheduleLayout();

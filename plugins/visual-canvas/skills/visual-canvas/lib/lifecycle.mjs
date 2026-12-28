@@ -199,6 +199,16 @@ export async function threadLinks(root) {
   }
 }
 
+export async function pageLink(root, params) {
+  const page = params.get('page');
+  if (!describeWorkspace(root).pages.some(item => item.id === page)) {
+    throw new Error(`Unknown page "${page}". Run --lint to list page IDs.`);
+  }
+  const state = serverState(root);
+  if (!state || !await isRunning(state)) throw new Error('Start the viewer with --serve DIR before linking.');
+  return formatUrls(state, '?' + params);
+}
+
 export async function stop(root) {
   const directory = stateDir(root);
   if (!pathInfo(directory)) return 'Visual Canvas is stopped.';

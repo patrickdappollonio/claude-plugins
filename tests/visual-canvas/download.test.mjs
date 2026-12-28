@@ -37,7 +37,7 @@ test('Download saves only the selected page source and reopens offline', { skip 
   page.setDefaultTimeout(5000);
   await page.goto('http://127.0.0.1:' + server.port);
   const top = page.locator('.top');
-  async function download(container, title, expected, keyboard = false) {
+  async function download(container, title, filename, expected, keyboard = false) {
     const label = 'Download ' + title + ' as HTML';
     const button = container.getByRole('button', { name: label, exact: true });
     await button.waitFor();
@@ -49,7 +49,7 @@ test('Download saves only the selected page source and reopens offline', { skip 
       page.waitForEvent('download'),
       keyboard ? button.press('Enter') : button.tap(),
     ]);
-    assert.match(file.suggestedFilename(), /^canvas-[a-z0-9_-]+\.html$/);
+    assert.equal(file.suggestedFilename(), filename);
     const path = join(output, file.suggestedFilename());
     await file.saveAs(path);
     assert.equal((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''), expected);
@@ -59,26 +59,36 @@ test('Download saves only the selected page source and reopens offline', { skip 
   await page.locator('.board-view').waitFor();
   assert.equal(await top.getByRole('button', { name: /Download/ }).count(), 0);
   await page.locator('#commentBtn').tap();
-  await download(page.locator('.board-grid'), pages[0].title, notes);
+  await download(page.locator('.board-grid'), pages[0].title, 'Résumé Notes.html', notes);
   assert.equal(await page.locator('#commentBtn').getAttribute('aria-pressed'), 'true');
   await page.locator('h2 [data-page=con]').tap();
   await page.locator('#newText').fill('Private feedback');
   await page.getByRole('button', { name: 'Add comment' }).tap();
   await page.locator('.pin:not(.pending-pin)').first().waitFor();
   await page.keyboard.press('Escape');
-  await download(page.locator('.board-grid'), 'Art', art, true);
+  await download(page.locator('.board-grid'), 'Art', 'Art.html', art, true);
   await page.getByRole('button', { name: 'Art', exact: true }).tap();
-  await download(top, 'Art', art);
+  await download(top, 'Art', 'Art.html', art);
   const title = top.locator('#crumbTitle');
   assert.ok(await title.evaluate(node => node.clientWidth >= node.scrollWidth));
   assert.ok(await top.getByRole('link', { name: 'Visual Canvas' }).isVisible());
   const updated = art.replace('冬', '春');
   await writeFile(join(root, 'art.html'), updated);
   await page.frameLocator('iframe.fixed-canvas').getByText('春 ❄').waitFor();
-  const path = await download(top, 'Art', updated, true);
+  const renamed = { ...pages[1], title: 'Methodology & Noise Check' };
+  await manifest([pages[0], renamed]);
+  const path = await download(top, renamed.title, 'Methodology and Noise Check.html', updated, true);
   await manifest(pages.slice(0, 1));
   await page.getByRole('heading', { name: pages[0].title }).waitFor();
-  await download(top, pages[0].title, notes);
+  await download(top, pages[0].title, 'Résumé Notes.html', notes);
+  for (const [title, filename] of [
+    ['CON.txt', '_CON.txt.html'],
+    ['...', 'canvas-con.html'],
+    ['冬'.repeat(100), '冬'.repeat(83) + '.html'],
+  ]) {
+    await manifest([{ ...pages[0], title }]);
+    await download(top, title, filename, notes);
+  }
   assert.equal(await readFile(join(root, 'art.html'), 'utf8'), updated);
 
   const offline = await browser.newPage({ offline: true });

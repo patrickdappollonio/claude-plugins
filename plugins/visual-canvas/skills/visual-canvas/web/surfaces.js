@@ -2,7 +2,7 @@ import { boardPan } from './board-pan.js';
 import { fixedCanvas, localZoom } from './canvas-view.js';
 import { button, downloadButton, element, setDownload } from './dom.js';
 import { fractionsAt, pointInRect } from './geometry.js';
-import { sandboxDocument, validateHit, validateLayout, validOutline } from './frame-policy.js';
+import { point as validPoint, sandboxDocument, validateHit, validateLayout, validOutline } from './frame-policy.js';
 
 function isolatedFrame(page, bridge) {
   const frame = element('iframe', isCanvas(page) ? 'fixed-canvas' : '');
@@ -268,6 +268,7 @@ export class Surface {
 
   reset(scene) {
     this.clearOutline();
+    this.clearLink();
     this.canvas?.dispose();
     this.gestures?.dispose();
     this.gestures = null;
@@ -303,7 +304,7 @@ export class Surface {
       const space = element('div', 'board-space');
       space.append(stage);
       this.main.append(space);
-      this.boardPan = boardPan(this.main, space, this.onPosition);
+      this.boardPan = boardPan(this.main, space, this.grid, this.onPosition);
       const size = () => {
         // At initial zoom the grid is still empty. Let layout size it for the return snapshot.
         if (!this.grid.childElementCount) return;
@@ -312,7 +313,11 @@ export class Surface {
       };
       this.boardSize = new ResizeObserver(size);
       this.boardSize.observe(content);
-      localZoom(this.main, space, size, this.boardPan.reset);
+      localZoom(this.main, space, {
+        onPosition: size,
+        onZoom: this.boardPan.zoom,
+        onReset: this.boardPan.reset,
+      });
     }
     const present = new Set(pages.map((page) => page.id));
     for (const [id, card] of this.cards) {
@@ -382,12 +387,16 @@ export class Surface {
         this.canvas = fixedCanvas(this.main, this.frameShell, page, this.onPosition);
       } else {
         this.gestures = documentGestures(this.main, shield, message => this.post(message));
-        localZoom(this.main, this.frameShell, this.onPosition);
+        localZoom(this.main, this.frameShell, {
+          onPosition: this.onPosition,
+          onZoom: draw => this.zoomDocument(draw),
+        });
       }
     }
     this.current = page;
     if (!this.frame || !samePage || previous.html !== page.html) {
       this.clearOutline();
+      this.clearLink();
       this.markers.clear();
       this.trackKey = '';
       const frame = isolatedFrame(page, bridge);
@@ -409,12 +418,31 @@ export class Surface {
     }
   }
 
+  zoomDocument(draw) {
+    this.clearLink();
+    const { clientWidth, clientHeight } = this.frame;
+    const { x, y } = this.scroll;
+    draw();
+    this.post({
+      type: 'canvas:zoom', x, y,
+      dx: (clientWidth - this.frame.clientWidth) / 2,
+      dy: (clientHeight - this.frame.clientHeight) / 2,
+    });
+  }
+
   post(message) {
     this.frame?.contentWindow?.postMessage(message, '*');
   }
 
   receive(event) {
     if (!this.frame || event.source !== this.frame.contentWindow || event.origin !== 'null') return;
+    if (event.data?.type === 'canvas:linked' && this.linkRequest && event.data.request === this.linkRequest) {
+      this.linkRequest = null;
+      const { box, point } = event.data;
+      if (validOutline(box)) this.highlightLink((box.left + box.right) / 2, (box.top + box.bottom) / 2, box);
+      else if (validPoint(point)) this.highlightLink(point.x, point.y);
+      return;
+    }
     if (this.canvas && event.data?.type === 'canvas:pan') return this.canvas.pan(event.data);
     if (document.activeElement === this.frame) {
       if (event.data?.type === 'canvas:click') return this.onFrameClick();
@@ -449,6 +477,7 @@ export class Surface {
     if (!layout || layout.revision !== this.revision ||
         layout.markers.length !== this.activeAnchors.length ||
         !layout.markers.every((marker, index) => marker.id === this.activeAnchors[index].id)) return;
+    if (this.highlight && (this.scroll.x !== layout.scroll.x || this.scroll.y !== layout.scroll.y)) this.clearLink();
     this.scroll = layout.scroll;
     // Compare in the viewer so saved context never goes back into the sandbox.
     let staleChanged = false;
@@ -595,6 +624,40 @@ export class Surface {
 
   stale(id) {
     return !!this.markers.get(id)?.stale;
+  }
+
+  clearLink() {
+    this.linkRequest = null;
+    this.highlight?.remove();
+    this.highlight = null;
+  }
+
+  revealLink(target) {
+    this.clearLink();
+    if (!this.frame || !target) return;
+    if (this.canvas && !target.element) return this.highlightLink(target.x, target.y);
+    const request = this.linkRequest = ++this.request;
+    const reveal = () => {
+      if (this.linkRequest === request) this.post({ type: 'canvas:link', request, target });
+    };
+    if (this.frameLoaded) reveal();
+    else this.frame.addEventListener('load', reveal, { once: true });
+  }
+
+  highlightLink(x, y, box) {
+    this.canvas?.center(x, y, box);
+    const marker = this.highlight = element('span', 'link-target');
+    marker.setAttribute('aria-hidden', 'true');
+    marker.style.left = x * 100 + '%';
+    marker.style.top = y * 100 + '%';
+    if (box) {
+      marker.style.width = (box.right - box.left) * 100 + '%';
+      marker.style.height = (box.bottom - box.top) * 100 + '%';
+    } else marker.classList.add('point');
+    this.frameShell.append(marker);
+    marker.addEventListener('animationend', () => {
+      if (this.highlight === marker) this.clearLink();
+    }, { once: true });
   }
 
   reveal(id) {
