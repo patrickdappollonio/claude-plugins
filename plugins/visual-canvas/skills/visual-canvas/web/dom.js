@@ -46,6 +46,29 @@ function downloadSource(html) {
     });
 }
 
+const MAX_DOWNLOAD_STEM_BYTES = 249;
+const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$|clock\$) *(?:\.|$)/i;
+
+function downloadName({ title, id }) {
+  const safe = title
+    .replaceAll('&', ' and ')
+    .replace(/[\p{Bidi_Control}\p{Surrogate}]/gu, '')
+    .replace(/[\p{Cc}<>:"/\\|?*]+/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .replace(/^[. ]+/u, '');
+  const encoder = new TextEncoder();
+  let stem = '';
+  let bytes = 0;
+  for (const char of safe) {
+    bytes += encoder.encode(char).length;
+    if (bytes > MAX_DOWNLOAD_STEM_BYTES) break;
+    stem += char;
+  }
+  stem = stem.replace(/[. ]+$/u, '');
+  if (WINDOWS_DEVICE_NAME.test(stem)) stem = '_' + stem;
+  return (stem || 'canvas-' + id.slice(0, 160)) + '.html';
+}
+
 export function setDownload(node, page) {
   node.hidden = !page;
   node.onclick = null;
@@ -56,7 +79,7 @@ export function setDownload(node, page) {
     const source = downloadSource(page.html);
     const html = source.startsWith('\uFEFF') ? source : '\uFEFF' + source;
     const link = element('a');
-    link.download = 'canvas-' + page.id.slice(0, 160) + '.html';
+    link.download = downloadName(page);
     link.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     link.click();
     URL.revokeObjectURL(link.href);

@@ -39,6 +39,19 @@ Use a unique image ID in a standalone `<img>` in the page source. The command ac
 
 The command embeds the complete image file in the page as a base64 data URL. You can replace it later with the same command. Anyone who can open the page can access the image and its metadata.
 
+## Link to a section or a spot
+
+Ask your agent to link directly to a heading, design element, or spot on a large canvas. The viewer briefly highlights the destination without creating a comment. A fixed canvas centers the target at 100% zoom or zooms out enough to fit a large item. A document scrolls to the target.
+
+With the viewer running, these commands print links for a workspace containing the bundled demo.
+
+```sh
+node canvas.mjs --link ./review lake-walk --element follow-the-water
+node canvas.mjs --link ./review studio-settings --point 0.75 0.25
+```
+
+The first link follows the unique HTML ID `follow-the-water` in the page itself, even if the heading moves. Use the ID without a leading `#`. If the ID is missing or duplicated, the page opens without a highlight. The second link marks a spot 75% across and 25% down the full canvas. Both coordinates range from 0 to 1. On a document they refer to the full scrollable page, so use IDs for content that can reflow. The recipient needs access to the running viewer and can open the whole workspace.
+
 ## Review a page
 
 ![Visual Canvas showing three pins, the Threads sidebar, and an agent replying to a request for sunlight on the lake](../../assets/visual-canvas-viewer.png)
@@ -74,13 +87,17 @@ To place a pin with the keyboard, Tab to **Comment** and press Enter or Space. T
 
 On the board, you can pin a comment to a card’s title, its description, or a spot in the preview. The agent sees which part you selected. Pins on previews record the exact position within the preview. A document preview keeps the layout width of its first preview pin, even after resolution, so the pin stays in place across screen sizes. Open the page first to target an HTML element or a specific image pixel.
 
-Use **−** and **+** to zoom, or select the percentage and type a value like `125` or `125%`. Press Enter or click away to apply it. Press Escape to cancel. The top bar, Threads sidebar, and pins keep their size. Choose **Reset** to return a board or document to 100%, or **Fit** to fit a fixed canvas in the available space. Documents reflow at the new zoom level. On phones, tap the arrow to move board or document zoom controls between the top and bottom of the screen.
+Use **−** and **+** to zoom, or select the percentage and type a value like `125` or `125%`. Press Enter or click away to apply it. Press Escape to cancel. Zoom uses the center of the visible content area. The top bar, Threads sidebar, and pins keep their size. Choose **Reset** to return a board or document to 100%, or **Fit** to fit a fixed canvas in the available space. Documents reflow at the new zoom level. On phones, tap the arrow to move board or document zoom controls between the top and bottom of the screen.
 
 Hold Space and drag with the left mouse button, or hold the middle mouse button and drag. In a document, drag up or down to scroll. Drag sideways whenever the content extends beyond the visible width, even at 100% zoom. If both directions overflow, drag diagonally. Documents stop at their edges. On a board or fixed canvas, pan freely in any direction.
 
 Use **Reset** on the board or **Fit** on a fixed canvas to get back to the starting view. On a touchscreen, swipe to scroll the board. On a fixed canvas, pan and pinch to explore, then choose **Interact** to operate the embedded app.
 
 Open a pin to read the conversation and reply. The info icon opens **Thread details**, where you can check the status and see what the comment refers to, including the HTML selector or the marked image pixel. Select the checkmark to resolve the thread. If someone replies while you’re resolving it, the thread stays open so you can review the new message.
+
+The reply field receives focus after you send a comment or reply, so you can keep typing. Conversations format inline code in backticks, fenced code blocks, and flat numbered or bulleted lists. HTML appears as text, and the editor shows the original markup.
+
+When the agent asks a question in a thread, select a numbered choice or reply in your own words. A reply with just the number or exact choice label works when it clearly matches one option in the thread’s only open question. The agent can also record a choice from a clear written reply. Your original reply stays in the conversation.
 
 For new pins on embedded images, the agent gets the original pixel coordinates and a marked close-up. Larger images also include a marked overview when available. These snapshots stay with the thread if the image changes. The comment report flags a changed page revision, including edits to a page shown in a board preview. A file timestamp change alone can trigger that reminder.
 
@@ -102,7 +119,7 @@ New threads start as **Submitted**. Purple **Acknowledged** means the agent has 
 
 ## Download a page
 
-Choose the download arrow beside a board card’s title or in the toolbar of an open document or canvas. The browser saves the latest page source as `canvas-<id>.html`, including embedded images, styles, scripts, and inline frames. The download excludes the review toolbar, pins, thread history, and other pages. For migrated Visual Docs pages, the download also removes question answers, including any stored for questions that have since been deleted.
+Choose the download arrow beside a board card’s title or in the toolbar of an open document or canvas. The browser names the file after the page title, with filesystem-reserved characters removed and ampersands spelled out as “and.” For example, **Methodology & Noise Check** downloads as `Methodology and Noise Check.html`. The file contains the latest page source, including embedded images, styles, scripts, and inline frames. The download excludes the review toolbar, pins, thread history, and other pages. For migrated Visual Docs pages, the download also removes question answers, including any stored for questions that have since been deleted.
 
 The file starts in its original state when opened. Temporary changes inside an interactive app are not saved. External dependencies are not bundled. Only open downloads from authors you trust, because scripts run outside the viewer’s sandbox.
 

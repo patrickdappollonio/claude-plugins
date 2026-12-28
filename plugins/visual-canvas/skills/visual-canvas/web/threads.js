@@ -1,4 +1,5 @@
 import { actionMenu, positionCommentMenu } from './comment-actions.js';
+import { commentText } from './comment-text.js';
 import { byId, button, element, icon } from './dom.js';
 
 const statuses = {
@@ -99,7 +100,28 @@ function groupEntries(entries) {
   return groups;
 }
 
-function timelineEntry(group, compact, thread, mutate) {
+function questionOptions(question, choose) {
+  const list = element('ol', 'question-options');
+  list.setAttribute('aria-label', 'Answer choices');
+  const selected = question.decision?.choice;
+  for (const [index, label] of question.choices.entries()) {
+    const item = element('li');
+    const choice = index + 1;
+    if (selected === undefined) {
+      const option = button('question-option', label);
+      option.addEventListener('click', () => choose(question.id, choice, option));
+      item.append(option);
+    } else {
+      if (selected === choice) item.setAttribute('aria-current', 'true');
+      else item.className = 'dismissed-option';
+      item.append(element('span', 'question-option', label));
+    }
+    list.append(item);
+  }
+  return list;
+}
+
+function timelineEntry(group, compact, thread, { mutate, choose }) {
   const [item] = group;
   if (item.kind === 'status') {
     const node = element('div', 'event ' + item.status);
@@ -121,7 +143,10 @@ function timelineEntry(group, compact, thread, mutate) {
       body.append(actionMenu(thread, message.index, false, mutate, body.title));
       row.append(body);
     }
-    body.append(element('p', '', message.text));
+    body.append(commentText(message.text));
+    if (message.question) {
+      body.append(questionOptions(message.question, (id, choice, option) => choose(thread, id, choice, option)));
+    }
     if (message.editedAt) {
       const edited = element('small', 'edited', 'edited by You');
       edited.title = new Date(message.editedAt).toLocaleString();
@@ -376,8 +401,9 @@ export class ThreadUI {
   }
 
   conversation(thread, stale, currentLabel) {
-    if (this.thread?.id !== thread.id) this.mountConversation(thread);
-    else if (this.thread.status !== thread.status) this.details.querySelector('.status').replaceWith(statusLabel(thread.status));
+    const previous = this.thread;
+    if (previous?.id !== thread.id) this.mountConversation(thread);
+    else if (previous.status !== thread.status) this.details.querySelector('.status').replaceWith(statusLabel(thread.status));
     this.thread = thread;
     const completed = thread.status === 'completed';
     const action = completed ? 'Reopen' : 'Resolve';
@@ -403,12 +429,27 @@ export class ThreadUI {
         ? messageHeader(entries[0])
         : element('strong', '', 'Thread ' + thread.id));
       this.menuSlot.replaceChildren(actionMenu(thread, compact ? 0 : undefined, true, this.actions.mutate));
-      this.timeline.replaceChildren(...groupEntries(entries).map(group => timelineEntry(group, compact, thread, this.actions.mutate)));
+      this.timeline.replaceChildren(...groupEntries(entries).map(group => timelineEntry(group, compact, thread, this.actions)));
+      if (previous?.id === thread.id) this.announceDecisions(previous, thread);
       if (nearBottom && this.timelineKey) this.timeline.scrollTop = this.timeline.scrollHeight;
       this.timelineKey = key;
     }
     this.floating.hidden = false;
     this.floating.inert = false;
+  }
+
+  announceDecisions(previous, thread) {
+    const previousChoices = new Map(previous.messages
+      .filter(message => message.question?.decision)
+      .map(({ question }) => [question.id, question.decision.choice]));
+    const announcements = [];
+    for (const { question } of thread.messages) {
+      const choice = question?.decision?.choice;
+      if (choice !== undefined && choice !== previousChoices.get(question.id)) {
+        announcements.push(`Selected option ${choice}, ${question.choices[choice - 1]}.`);
+      }
+    }
+    this.questionStatus.textContent = announcements.join(' ');
   }
 
   scrollToBottom() {
@@ -488,10 +529,12 @@ export class ThreadUI {
     const error = element('p', 'form-error');
     error.hidden = true;
     error.setAttribute('role', 'alert');
-    form.append(this.targetStatus, head, this.details, this.timeline, row, error);
+    this.questionStatus = element('div', 'question-announcement');
+    this.questionStatus.setAttribute('role', 'status');
+    form.append(this.targetStatus, head, this.details, this.timeline, row, error, this.questionStatus);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      this.actions.reply(thread.id, this.editor.value, form);
+      this.actions.reply(this.thread, this.editor.value, form);
     });
     this.floating.replaceChildren(form);
   }

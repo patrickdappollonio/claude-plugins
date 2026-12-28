@@ -1069,9 +1069,11 @@ test('mobile reviewer can post by touch, pan and pinch', { skip }, async (t) => 
   assert.ok(boxPhone.y >= 0 && boxPhone.y + boxPhone.height <= 700);
   await editor.fill('Mobile feedback');
   await phone.getByRole('button', { name: 'Add comment' }).tap();
+  const mobileReply = phone.getByRole('textbox', { name: 'Reply to thread 1' });
+  await mobileReply.waitFor();
+  assert.ok(await mobileReply.evaluate(node => node.matches(':focus')));
   await phone.getByRole('button', { name: 'Thread details' }).tap();
   await checkDetailsHeader(phone, 1, 'Submitted');
-  const mobileReply = phone.getByRole('textbox', { name: 'Reply to thread 1' });
   await mobileReply.fill('A longer thought. '.repeat(30));
   await phone.waitForFunction(() => {
     const card = document.querySelector('#floating');

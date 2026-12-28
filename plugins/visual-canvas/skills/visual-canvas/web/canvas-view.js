@@ -61,9 +61,11 @@ function zoomControls(viewport, zoom, label, reset) {
   return { controls, showScale };
 }
 
-export function localZoom(viewport, content, onPosition, onReset) {
-  const { controls, showScale } = zoomControls(viewport, draw, 'Reset', () => {
-    onReset?.();
+export function localZoom(viewport, content, { onPosition, onZoom, onReset }) {
+  let scale;
+  const { controls, showScale } = zoomControls(viewport, zoom, 'Reset', () => {
+    if (!onReset) return zoom(1);
+    onReset();
     draw(1);
   });
   const move = button('move-zoom', '');
@@ -85,8 +87,14 @@ export function localZoom(viewport, content, onPosition, onReset) {
   });
   observer.observe(viewport, { childList: true });
 
+  function zoom(requested) {
+    const next = Math.max(0.5, Math.min(3, requested));
+    if (next !== scale) onZoom(() => draw(next), next / scale);
+    else showScale(scale);
+  }
+
   function draw(next) {
-    const scale = Math.max(0.5, Math.min(3, next));
+    scale = next;
     content.style.setProperty('--zoom', scale);
     showScale(scale);
     onPosition();
@@ -253,6 +261,18 @@ export function fixedCanvas(viewport, surface, page, onPosition) {
       if (!suppress || event.detail === 0 || event.target.closest('.canvas-tools')) return false;
       suppress = false;
       return true;
+    },
+    center(x, y, box) {
+      fitted = false;
+      const { clientWidth, clientHeight } = viewport;
+      const scale = box ? fitView(clientWidth, clientHeight,
+        (box.right - box.left) * page.width, (box.bottom - box.top) * page.height).scale : 1;
+      view = {
+        x: clientWidth / 2 - x * page.width * scale,
+        y: clientHeight / 2 - y * page.height * scale,
+        scale,
+      };
+      draw();
     },
     reveal(marker) {
       const bounds = viewport.getBoundingClientRect();

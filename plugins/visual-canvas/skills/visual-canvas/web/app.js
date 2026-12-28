@@ -2,6 +2,7 @@ import { offerUndo } from './comment-actions.js';
 import { byId, button, downloadButton, element, setDownload } from './dom.js';
 import { bundledBridge, onPointerClick } from './frame-policy.js';
 import { keyboardPlacement } from './keyboard-placement.js';
+import { linkTarget } from './link-target.js';
 import { unseenPages, onPageSeen } from './page-updates.js';
 import { Surface } from './surfaces.js';
 import { formError, ThreadUI } from './threads.js';
@@ -30,6 +31,7 @@ let threads = [];
 let threadsLoaded = false;
 let tab = 'open';
 let selected = null;
+let focusReplyOnOpen = false;
 let returningToPage = false;
 let draft = null;
 const drafts = new Map();
@@ -76,21 +78,33 @@ const threadUI = new ThreadUI({
         if (pending.text !== sent) return;
         if (drafts.get(thread.pageId) === pending) drafts.delete(thread.pageId);
         updateDraftState();
-        if (draft === pending) selectThread(thread.id);
+        if (draft === pending) selectThread(thread.id, { focusReply: true });
       });
     } finally {
       pending.sending = false;
     }
   },
-  reply: (id, sent, form) => {
+  reply: ({ id, revision = 0 }, sent, form) => {
     const text = sent.trim();
     if (!text) return;
-    mutate({ action: 'reply', id, text }, form, () => {
+    mutate({ action: 'reply', id, revision, text }, form, () => {
       threadUI.clearReply(id, sent);
       if (threadUI.editor?.form !== form) return;
       threadUI.editor.focus({ preventScroll: true });
       if (mobile.matches) threadUI.scrollToBottom();
     });
+  },
+  choose: async (thread, questionId, choice, option) => {
+    const form = option.form;
+    const restoreFocus = option === document.activeElement;
+    await mutate({ action: 'choose', id: thread.id, revision: thread.revision, questionId, choice }, form, () => {
+      if (threadUI.editor?.form !== form) return;
+      threadUI.editor.focus({ preventScroll: true });
+      if (mobile.matches) threadUI.scrollToBottom();
+    });
+    if (restoreFocus && option.isConnected && document.activeElement === document.body) {
+      option.focus({ preventScroll: true });
+    }
   },
   status: (thread, form) => {
     const status = thread.status === 'completed' ? 'submitted' : 'completed';
@@ -126,6 +140,7 @@ function homeRoute() {
 function writeLocation(push) {
   if (returningToPage) return;
   const url = new URL(location.href);
+  for (const key of ['element', 'x', 'y']) url.searchParams.delete(key);
   const fromPage = selected && !url.searchParams.has('thread') && readRoute() === route;
   if (route === 'board') url.searchParams.delete('page');
   else url.searchParams.set('page', route);
@@ -138,14 +153,16 @@ function writeLocation(push) {
 
 function restoreLocation() {
   if (!workspace) return;
-  const id = new URL(location.href).searchParams.get('thread');
+  const params = new URL(location.href).searchParams;
+  const id = params.get('thread');
   if (id && !threadsLoaded) return;
   const thread = threads.find(item => item.id === id);
   const page = thread && hasPage(thread.pageId) ? thread.pageId : readRoute();
   const restore = () => {
-    if (thread) selectThread(id, { reveal: true, push: false });
-    else if (selected) closeFloat(false);
-    else if (id) writeLocation(false);
+    if (thread) return selectThread(id, { reveal: true, push: false });
+    if (selected) closeFloat(false, { updateLocation: false });
+    if (id) return writeLocation(false);
+    if (route === params.get('page')) surface.revealLink(linkTarget(params));
   };
   if (route !== page) navigate(page, false, restore);
   else restore();
@@ -538,15 +555,15 @@ function updateDraftState() {
   commentButton.querySelector('.mobile-label').textContent = placing ? 'Cancel' : resume ? 'Draft' : 'Comment';
 }
 
-function closeFloat(focus = true) {
+function closeFloat(focus = true, { updateLocation = true } = {}) {
   const pin = selected ? surface.marker(selected) : null;
   draft = null;
   if (selected) {
     selected = null;
-    if (history.state?.returnPage === route && !returningToPage) {
+    if (updateLocation && history.state?.returnPage === route && !returningToPage) {
       returningToPage = true;
       history.back();
-    } else writeLocation(false);
+    } else if (updateLocation) writeLocation(false);
   }
   threadUI.closeFloat();
   updateDraftState();
@@ -554,15 +571,17 @@ function closeFloat(focus = true) {
   if (focus !== false) (pin ?? commentButton).focus({ preventScroll: true });
 }
 
-function selectThread(id, { reveal = false, push = true } = {}) {
+function selectThread(id, { reveal = false, push = true, focusReply = false } = {}) {
   const thread = threads.find((item) => item.id === id);
   if (!thread) return;
   if (thread.pageId !== route && hasPage(thread.pageId)) {
-    return navigate(thread.pageId, false, () => selectThread(id, { reveal, push }));
+    return navigate(thread.pageId, false, () => selectThread(id, { reveal, push, focusReply }));
   }
   draft = null;
+  surface.clearLink();
   const opening = threadUI.thread?.id !== id;
   selected = id;
+  focusReplyOnOpen = focusReply;
   tab = thread.status === 'completed' ? 'resolved' : 'open';
   writeLocation(push);
   if (reveal) setMarkersVisible(true);
@@ -581,7 +600,9 @@ function selectThread(id, { reveal = false, push = true } = {}) {
 function finishThreadSelection(opening) {
   positionFloat();
   if (opening) threadUI.scrollToBottom();
-  threadUI.closeButton.focus({ preventScroll: true });
+  const focusTarget = focusReplyOnOpen ? threadUI.editor : threadUI.closeButton;
+  focusReplyOnOpen = false;
+  focusTarget.focus({ preventScroll: true });
 }
 
 function capturePlacement(event) {
@@ -681,7 +702,7 @@ async function refreshThreads() {
 async function mutate(body, form, afterSave) {
   if (form.dataset.saving) return;
   form.dataset.saving = 'true';
-  const controls = [...form.querySelectorAll('.send,.status-action,.more,.confirm')];
+  const controls = [...form.querySelectorAll('.send,.status-action,.more,.confirm,button.question-option')];
   for (const control of controls) control.disabled = true;
   formError(form, '');
   try {
@@ -981,6 +1002,7 @@ window.addEventListener('popstate', () => {
   if (!returningToPage) return restoreLocation();
   returningToPage = false;
   if (selected || readRoute() !== route) writeLocation(true);
+  else restoreLocation();
 });
 onPageSeen(id => {
   if (workspace && route && id !== route) renderSwitcher();

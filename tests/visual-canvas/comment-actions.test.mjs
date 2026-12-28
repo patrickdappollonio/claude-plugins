@@ -131,6 +131,8 @@ for (const mobile of [false, true]) {
     const group = card.locator('.message').first();
     assert.deepEqual(await group.locator('p').allTextContents(), thread.messages.slice(0, 3).map(m => m.text));
     assert.equal(await group.locator('.message-head time').getAttribute('datetime'), at('00:00'));
+    const messageLeft = await group.locator('p').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left));
+    assert.deepEqual(messageLeft, Array(3).fill((await group.locator('.avatar').boundingBox()).x));
     const actions = button(group, 'Comment actions');
     assert.equal(await actions.count(), 3);
     await actions.nth(1).click();
@@ -238,12 +240,44 @@ test('mobile compact menu edits or deletes the only comment with confirmation an
   await menu.tap();
   await button(page, 'Edit comment').tap();
   assert.equal(await editor.inputValue(), 'Change the title');
-  await editor.fill('Shorten the title');
+  const markdown = [
+    'Shorten the title to `Welcome` and keep <em>this literal</em>.',
+    '',
+    '- Check `draft`',
+    '+ Check mobile',
+    '',
+    '3. Update the copy',
+    '4. Preview the page',
+    '',
+    '```html',
+    '<h1>Welcome</h1>',
+    '  - Keep this code',
+    '```',
+    '',
+    'An unmatched ` backtick stays. [Reference](/example)',
+  ].join('\n');
+  await editor.fill(markdown);
   await button(page, 'Save').tap();
   await card.getByText('Shorten the title').waitFor();
   await page.reload();
-  await card.getByText('Shorten the title').waitFor();
+  const message = card.locator('.timeline .message');
+  await message.getByText('Shorten the title').waitFor();
+  assert.equal(await message.locator('p code').first().textContent(), 'Welcome');
+  assert.equal(await message.locator('p').first().textContent(), 'Shorten the title to Welcome and keep <em>this literal</em>.');
+  assert.deepEqual(await message.locator('ul li').allTextContents(), ['Check draft', 'Check mobile']);
+  assert.equal(await message.locator('ul li code').textContent(), 'draft');
+  assert.equal(await message.locator('ol').getAttribute('start'), '3');
+  assert.deepEqual(await message.locator('ol li').allTextContents(), ['Update the copy', 'Preview the page']);
+  assert.equal(await message.locator('pre code').textContent(), '<h1>Welcome</h1>\n  - Keep this code');
+  assert.equal(await message.locator('p').last().textContent(), 'An unmatched ` backtick stays. [Reference](/example)');
+  assert.equal(await message.locator('em, h1, a').count(), 0);
   const [edited] = threads();
+  assert.equal(edited.messages[0].text, markdown);
+  await menu.tap();
+  await button(page, 'Edit comment').tap();
+  assert.equal(await editor.inputValue(), markdown);
+  await button(page, 'Cancel').tap();
+  await editor.waitFor({ state: 'hidden' });
   await menu.tap();
   await button(page, 'Delete comment').tap();
   await button(dialog, 'Delete thread').waitFor();
@@ -345,6 +379,7 @@ for (const fixed of [false, true]) {
     assert.equal(new URL(page.url()).searchParams.has('thread'), false);
     assert.equal(threads()[0].messages.length, 1);
     await pin.click();
+    assert.ok(await button(card, 'Close conversation').evaluate(node => node.matches(':focus')));
     assert.equal(await reply.inputValue(), draft);
     const field = frame.frameLocator('iframe').locator('input');
     await clickAt(page, field);
@@ -361,6 +396,7 @@ for (const fixed of [false, true]) {
     assert.equal(await reply.inputValue(), draft);
     await button(card, 'Reply').click();
     await card.getByText('first line').waitFor();
+    assert.ok(await reply.evaluate(node => node.matches(':focus')));
     await button(page, 'Open thread 2').click();
     assert.equal(await reply.inputValue(), 'Second');
     await pin.click();

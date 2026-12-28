@@ -103,8 +103,10 @@ function checkAnchor(anchor, pageId, pages) {
   return anchor;
 }
 
+const validText = text => typeof text === 'string' && Boolean(text.trim()) && text.length <= maxTextLength;
+
 function commentText(text) {
-  if (typeof text !== 'string' || !text.trim() || text.length > maxTextLength) {
+  if (!validText(text)) {
     throw new RequestError(400, `Comment text must have 1 to ${maxTextLength} characters.`);
   }
   return text.trim();
@@ -116,6 +118,24 @@ function message(text, author, at) {
 
 const authors = new Set(['user', 'agent']);
 const validEntry = entry => isRecord(entry) && authors.has(entry.author) && typeof entry.at === 'string';
+const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+const validChoices = choices => Array.isArray(choices) && choices.length > 0 && choices.every(validText);
+
+function validMessage(entry) {
+  if (!validEntry(entry) || typeof entry.text !== 'string') return false;
+  const { question, response } = entry;
+  if (question !== undefined && (entry.author !== 'agent' || !isRecord(question) ||
+      typeof question.id !== 'string' || !validChoices(question.choices))) return false;
+  if (response === undefined) return true;
+  if (entry.author !== 'user' || !isRecord(response)) return false;
+  const { questionId, pendingQuestionIds, choice, byAgent } = response;
+  if (questionId === undefined) {
+    return Array.isArray(pendingQuestionIds) && pendingQuestionIds.every(id => typeof id === 'string') &&
+      choice === undefined && byAgent === undefined;
+  }
+  return typeof questionId === 'string' && (choice === undefined || positiveInteger(choice)) &&
+    (byAgent === undefined || (byAgent === true && choice !== undefined));
+}
 
 function readStore(root) {
   const data = readState(join(stateDir(root), 'threads.json'));
@@ -126,7 +146,7 @@ function readStore(root) {
     if (!isRecord(thread) || typeof thread.id !== 'string' || !threadId.test(thread.id) || ids.has(thread.id) ||
         !Number.isSafeInteger(thread.revision ?? 0) || (thread.revision ?? 0) < 0 ||
         typeof thread.pageId !== 'string' || !isRecord(thread.anchor) || !statuses.includes(thread.status) ||
-        !Array.isArray(thread.messages) || !thread.messages.every(entry => validEntry(entry) && typeof entry.text === 'string') ||
+        !Array.isArray(thread.messages) || !thread.messages.every(validMessage) ||
         !Array.isArray(thread.history) || !thread.history.every(entry => validEntry(entry) && statuses.includes(entry.status))) return false;
     ids.add(thread.id);
     return true;
@@ -138,7 +158,7 @@ function readStore(root) {
 }
 
 export function readThreads(root) {
-  return readStore(root).threads;
+  return readStore(root).threads.map(threadView);
 }
 
 export function threadsVersion(root) {
@@ -149,6 +169,97 @@ export function threadsVersion(root) {
 function setStatus(thread, status, author, at) {
   thread.status = status;
   thread.history.push({ status, at, author });
+}
+
+function matchedChoice(text, choices) {
+  const number = /^[1-9]\d*$/.test(text) ? Number(text) : 0;
+  let match;
+  for (const [index, label] of choices.entries()) {
+    const choice = index + 1;
+    if (choice !== number && label !== text) continue;
+    if (match !== undefined) return;
+    match = choice;
+  }
+  return match;
+}
+
+function questionsById(thread) {
+  const questions = new Map();
+  for (const [index, entry] of thread.messages.entries()) {
+    if (entry.question) questions.set(entry.question.id, { ...entry.question });
+    const { response } = entry;
+    const question = questions.get(response?.questionId);
+    if (!question) continue;
+    const choice = response.choice ?? matchedChoice(entry.text, question.choices);
+    if (choice && choice <= question.choices.length) {
+      question.decision = { choice, source: response.byAgent ? 'agent' : 'reviewer', message: index + 1 };
+    }
+  }
+  return questions;
+}
+
+function threadView(thread) {
+  const questions = questionsById(thread);
+  const messages = thread.messages.map(({ question, response, ...entry }) => {
+    if (!question) return entry;
+    const { id, choices, decision } = questions.get(question.id);
+    return { ...entry, question: { id, choices, ...(decision && { decision }) } };
+  });
+  return { ...thread, messages };
+}
+
+function addMessage(thread, input, author, at) {
+  const { action, text } = input;
+  let entry;
+  if (action === 'ask') {
+    if (!validChoices(input.choices)) throw new RequestError(400, `Supply at least one choice of 1 to ${maxTextLength} characters.`);
+    entry = message(text, author, at);
+    entry.question = { id: randomUUID(), choices: input.choices.map(choice => choice.trim()) };
+  } else if (action === 'choose') {
+    const question = questionsById(thread).get(input.questionId);
+    if (!question) throw new RequestError(404, 'Question not found.');
+    if (question.decision) throw new RequestError(409, 'This question already has a decision.');
+    const { choice } = input;
+    if (!positiveInteger(choice) || choice > question.choices.length) throw new RequestError(400, 'Invalid choice number.');
+    entry = message(question.choices[choice - 1], author, at);
+    entry.response = { questionId: question.id, choice };
+  } else {
+    entry = message(text, author, at);
+    if (author === 'user') {
+      const pending = [...questionsById(thread).values()].filter(question => !question.decision);
+      if (pending.length === 1) {
+        const question = pending[0];
+        entry.response = { questionId: question.id };
+        const choice = matchedChoice(entry.text, question.choices);
+        if (choice !== undefined) entry.response.choice = choice;
+      } else if (pending.length > 1) {
+        entry.response = { pendingQuestionIds: pending.map(question => question.id) };
+      }
+    }
+  }
+  thread.messages.push(entry);
+  if (thread.status === 'completed' || (author === 'user' && thread.status === 'acknowledged')) {
+    setStatus(thread, 'submitted', author, at);
+  }
+}
+
+function decide(thread, { questionMessage, reviewerMessage, choice }) {
+  const question = thread.messages[questionMessage - 1]?.question;
+  if (!positiveInteger(questionMessage) || !question) throw new RequestError(400, 'Specify the message number of an agent question.');
+  const reply = thread.messages[reviewerMessage - 1];
+  const response = reply?.response;
+  if (!positiveInteger(reviewerMessage) || reviewerMessage <= questionMessage || !response) {
+    throw new RequestError(400, 'Specify a reviewer reply sent while the question was open.');
+  }
+  if (response.questionId && response.questionId !== question.id) {
+    throw new RequestError(409, 'This reviewer reply belongs to a different question.');
+  }
+  if (!response.questionId && !response.pendingQuestionIds?.includes(question.id)) {
+    throw new RequestError(400, 'Specify a reviewer reply sent while the question was open.');
+  }
+  if (!positiveInteger(choice) || choice > question.choices.length) throw new RequestError(400, 'Invalid choice number.');
+  if (questionsById(thread).get(question.id).decision) throw new RequestError(409, 'This question already has a decision.');
+  reply.response = { questionId: question.id, choice, byAgent: true };
 }
 
 function restore(threads, deletion) {
@@ -176,7 +287,15 @@ function moderate(threads, thread, input, at) {
   }
   if (action === 'edit') {
     const entry = thread.messages[index];
-    entry.text = commentText(input.text);
+    const text = commentText(input.text);
+    if (text !== entry.text) {
+      if (entry.question) entry.question.id = randomUUID();
+      if (entry.response) {
+        delete entry.response.choice;
+        delete entry.response.byAgent;
+      }
+    }
+    entry.text = text;
     entry.editedAt = at;
     return;
   }
@@ -193,7 +312,10 @@ function moderate(threads, thread, input, at) {
 async function mutate(root, input, author, undos) {
   if (!isRecord(input)) throw new RequestError(400, 'Send a JSON object.');
   const { action, pageId, id, anchor, text, status } = input;
+  const addsMessage = ['reply', 'ask', 'choose'].includes(action);
   if (!['create', 'reply', 'status'].includes(action) &&
+      !(author === 'agent' && ['ask', 'decide'].includes(action)) &&
+      !(author === 'user' && action === 'choose') &&
       !(undos && ['edit', 'deleteMessage', 'deleteThread', 'undo'].includes(action))) {
     throw new RequestError(400, 'Unknown thread action.');
   }
@@ -231,15 +353,14 @@ async function mutate(root, input, author, undos) {
       if ((requiresRevision || input.revision !== undefined) && input.revision !== (thread.revision ?? 0)) {
         throw new RequestError(409, 'Thread changed. Check the latest comments and try again.');
       }
-      if (action === 'reply') {
-        thread.messages.push(message(text, author, at));
-        if (thread.status === 'completed' || (author === 'user' && thread.status === 'acknowledged')) {
-          setStatus(thread, 'submitted', author, at);
-        }
+      if (addsMessage) {
+        addMessage(thread, input, author, at);
+      } else if (action === 'decide') {
+        decide(thread, input);
       } else if (action === 'status') {
         if (!statuses.includes(status)) throw new RequestError(400, `Status must be ${statuses.join(', ')}.`);
         if (status === 'acknowledged' && author !== 'agent') throw new RequestError(400, 'Only the agent can acknowledge feedback.');
-        if (thread.status === status) return { thread };
+        if (thread.status === status) return { thread: threadView(thread) };
         if (status === 'acknowledged' && thread.status !== 'submitted') {
           throw new RequestError(409, 'Only submitted feedback can be acknowledged.');
         }
@@ -253,12 +374,12 @@ async function mutate(root, input, author, undos) {
     if (author === 'user') thread.reviewerRevision = thread.revision;
     writeState(join(directory, 'threads.json'), store);
     if (action === 'undo') undos.delete(input.undoToken);
-    if (!deletion) return { thread };
+    if (!deletion) return { thread: threadView(thread) };
     const undoToken = randomUUID();
     const lifetime = 15_000;
     undos.set(undoToken, { ...deletion, expires: Date.now() + lifetime });
     setTimeout(() => undos.delete(undoToken), lifetime).unref();
-    return { thread: deletion.thread ? null : thread, undoToken };
+    return { thread: deletion.thread ? null : threadView(thread), undoToken };
   });
 }
 
@@ -358,9 +479,22 @@ export function formatThreads(root, { all, ids, showReviewerRevision }, links, t
       writeAtomic(path, png);
       lines.push(`  ${field === 'crop' ? 'Crop' : 'Overview'}: ${path}`);
     }
-    for (const entry of thread.messages) {
+    const hasQuestions = thread.messages.some(entry => entry.question);
+    for (const [index, entry] of thread.messages.entries()) {
       const edit = entry.editedAt ? `, edited by reviewer ${printable(entry.editedAt)}` : '';
-      lines.push(`  ${entry.author} (${printable(entry.at)}${edit}): ${printable(entry.text).replaceAll('\n', '\n    ')}`);
+      const number = hasQuestions ? `Message #${index + 1} · ` : '';
+      lines.push(`  ${number}${entry.author} (${printable(entry.at)}${edit}): ${printable(entry.text).replaceAll('\n', '\n    ')}`);
+      if (entry.question) {
+        const { choices, decision } = entry.question;
+        const label = choice => printable(choices[choice - 1]).replaceAll('\n', '\n      ');
+        for (let choice = 1; choice <= choices.length; choice++) lines.push(`    ${choice}. ${label(choice)}`);
+        if (decision) {
+          const source = decision.source === 'agent' ? 'recorded by agent from' : 'from';
+          lines.push(`    Decision: ${decision.choice}. ${label(decision.choice)} (${source} reviewer message #${decision.message})`);
+        } else {
+          lines.push('    Awaiting reviewer decision.');
+        }
+      }
     }
     return lines.join('\n');
   }).join('\n\n');
