@@ -421,7 +421,7 @@ export class ThreadUI {
     showExcerpt(this.excerpt, thread.anchor, currentLabel);
     const key = JSON.stringify([thread.revision, thread.history, thread.messages]);
     if (key !== this.timelineKey) {
-      this.replyLayout?.disconnect();
+      this.stopFollowingReplies();
       const nearBottom = this.timeline.scrollHeight - this.timeline.scrollTop - this.timeline.clientHeight < 28;
       const entries = chronological(thread);
       const compact = entries.length === 1 && entries[0].kind === 'message';
@@ -453,17 +453,26 @@ export class ThreadUI {
   }
 
   scrollToBottom() {
-    const timeline = this.timeline;
-    let offset = timeline.scrollTop;
-    const align = () => {
-      if (timeline.scrollTop !== offset) return observer.disconnect();
-      timeline.scrollTop = timeline.scrollHeight;
-      offset = timeline.scrollTop;
-    };
-    const observer = new ResizeObserver(align);
-    this.replyLayout = observer;
-    align();
-    observer.observe(timeline);
+    this.replyLayout?.disconnect();
+    this.replyLayout = new ResizeObserver(() => this.restoreTimeline(this.timeline.scrollTop));
+    this.replyOffset = this.timeline.scrollTop;
+    this.restoreTimeline(this.replyOffset);
+    this.replyLayout.observe(this.timeline);
+  }
+
+  stopFollowingReplies() {
+    this.replyLayout?.disconnect();
+    this.replyLayout = null;
+  }
+
+  restoreTimeline(top) {
+    if (this.replyLayout && top === this.replyOffset) {
+      this.timeline.scrollTop = this.timeline.scrollHeight;
+      this.replyOffset = this.timeline.scrollTop;
+    } else {
+      this.stopFollowingReplies();
+      this.timeline.scrollTop = top;
+    }
   }
 
   clearReply(id, sent) {
@@ -541,7 +550,7 @@ export class ThreadUI {
 
   async closeFloat() {
     this.switchAnimation?.cancel();
-    this.replyLayout?.disconnect();
+    this.stopFollowingReplies();
     this.floating.hidden = true;
     this.floating.inert = true;
     this.thread = null;
@@ -604,7 +613,7 @@ export class ThreadUI {
         y = Math.max(top + pad, rect.top - gap - this.floating.offsetHeight);
       }
     }
-    if (this.timeline) this.timeline.scrollTop = timelineTop;
+    if (this.timeline) this.restoreTimeline(timelineTop);
     this.floating.scrollTop = scrollTop;
     this.floating.style.left = x + 'px';
     this.floating.style.top = y + 'px';
