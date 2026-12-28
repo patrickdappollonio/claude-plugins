@@ -1,4 +1,4 @@
-export function boardPan(board, space, onPosition) {
+export function boardPan(board, space, grid, onPosition) {
   const controller = new AbortController();
   const { signal } = controller;
   let drag;
@@ -22,6 +22,26 @@ export function boardPan(board, space, onPosition) {
   }, { signal });
   window.addEventListener('blur', stop, { signal });
 
+  function scrollArea() {
+    return {
+      maxX: board.scrollWidth - board.clientWidth,
+      maxY: board.scrollHeight - board.clientHeight,
+      left: parseFloat(space.style.paddingLeft) || 0,
+      top: parseFloat(space.style.paddingTop) || 0,
+      right: parseFloat(space.style.paddingRight) || 0,
+      bottom: parseFloat(space.style.paddingBottom) || 0,
+    };
+  }
+
+  function scrollTo(x, y, area) {
+    space.style.paddingLeft = area.left + Math.max(0, -x) + 'px';
+    space.style.paddingTop = area.top + Math.max(0, -y) + 'px';
+    space.style.paddingRight = area.right + Math.max(0, x - area.maxX) + 'px';
+    space.style.paddingBottom = area.bottom + Math.max(0, y - area.maxY) + 'px';
+    board.scrollTo(x, y);
+    onPosition();
+  }
+
   board.addEventListener('scroll', onPosition, { signal });
   board.addEventListener('pointerdown', (event) => {
     suppress = false;
@@ -35,12 +55,7 @@ export function boardPan(board, space, onPosition) {
     drag = {
       id: event.pointerId, middle,
       x: board.scrollLeft + event.clientX, y: board.scrollTop + event.clientY,
-      maxX: board.scrollWidth - board.clientWidth,
-      maxY: board.scrollHeight - board.clientHeight,
-      left: parseFloat(space.style.paddingLeft) || 0,
-      top: parseFloat(space.style.paddingTop) || 0,
-      right: parseFloat(space.style.paddingRight) || 0,
-      bottom: parseFloat(space.style.paddingBottom) || 0,
+      ...scrollArea(),
     };
     suppress = true;
     board.classList.add('dragging');
@@ -50,12 +65,7 @@ export function boardPan(board, space, onPosition) {
     const x = drag.x - event.clientX;
     const y = drag.y - event.clientY;
     // Measure from pointerdown so reversing direction also retracts the extra space.
-    space.style.paddingLeft = drag.left + Math.max(0, -x) + 'px';
-    space.style.paddingTop = drag.top + Math.max(0, -y) + 'px';
-    space.style.paddingRight = drag.right + Math.max(0, x - drag.maxX) + 'px';
-    space.style.paddingBottom = drag.bottom + Math.max(0, y - drag.maxY) + 'px';
-    board.scrollTo(x, y);
-    onPosition();
+    scrollTo(x, y, drag);
   }, { signal });
   board.addEventListener('pointercancel', (event) => {
     if (drag?.id === event.pointerId) stop();
@@ -67,6 +77,17 @@ export function boardPan(board, space, onPosition) {
   }, { signal });
 
   return {
+    zoom(draw, ratio) {
+      const bounds = board.getBoundingClientRect();
+      const centerX = bounds.left + board.clientWidth / 2;
+      const centerY = bounds.top + board.clientHeight / 2;
+      const before = grid.getBoundingClientRect();
+      draw();
+      const after = grid.getBoundingClientRect();
+      const dx = after.left + (centerX - before.left) * ratio - centerX;
+      const dy = after.top + (centerY - before.top) * ratio - centerY;
+      scrollTo(board.scrollLeft + dx, board.scrollTop + dy, scrollArea());
+    },
     reset() {
       space.style.padding = '';
       board.scrollTo(0, 0);

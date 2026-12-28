@@ -43,12 +43,19 @@ async function viewer(t) {
     if (button === 'left') await page.keyboard.down('Space');
     await moveTo(button === 'left' ? overlay : surface);
     await page.mouse.down({ button });
+    const expected = await frame.evaluate(([x, y]) => {
+      const root = document.scrollingElement;
+      return [
+        Math.max(0, Math.min(root.scrollWidth - root.clientWidth, scrollX + Math.round(x))),
+        Math.max(0, Math.min(root.scrollHeight - root.clientHeight, scrollY + Math.round(y))),
+      ];
+    }, [x, y]);
     await page.mouse.move(450 + dx, 350 + dy, { steps: 4 });
     await page.mouse.up({ button });
     if (button === 'left') await page.keyboard.up('Space');
     await moveTo(surface);
     await frame.waitForFunction(([x, y]) =>
-      Math.abs(scrollX - x) <= 1 && Math.abs(scrollY - y) <= 1, [x, y]);
+      Math.abs(scrollX - x) <= 1 && Math.abs(scrollY - y) <= 1, expected);
     assert.deepEqual(await page.locator('iframe').boundingBox(), viewport);
   }
   return { page, frame, notes, drag };
@@ -58,23 +65,24 @@ for (const button of ['middle', 'left']) {
   const gesture = button === 'middle' ? 'Middle' : 'Space';
   test(gesture + ' drag follows document overflow at any zoom', { skip }, async t => {
     const { page, frame, notes, drag } = await viewer(t);
-    for (const [control, level, x, y] of [
-      [null, '100%', 120, 96],
-      ['Zoom out', '83%', 144, 115],
-      ['Reset', '100%', 120, 96],
-      ['Zoom in', '120%', 100, 80],
+    for (const [control, level, scale] of [
+      [null, '100%', 1],
+      ['Zoom out', '83%', 1 / 1.2],
+      ['Reset', '100%', 1],
+      ['Zoom in', '120%', 1.2],
     ]) {
       if (control) await page.getByRole('button', { name: control, exact: true }).click();
       assert.equal(await page.getByLabel('Zoom level').inputValue(), level);
-      await drag(button, -120, -96, x, y);
-      await drag(button, 180, 180, 0, 0);
+      await drag(button, -120, -96, 120 / scale, 96 / scale);
+      await drag(button, 180, 180, -180 / scale, -180 / scale);
     }
 
     await notes.evaluate(node => node.style.width = 'auto');
     assert.equal(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await drag(button, -120, -96, 0, 80);
+    const beforeWheel = await frame.evaluate(() => scrollY);
     await page.mouse.wheel(0, 120);
-    await frame.waitForFunction(() => scrollY > 90);
+    await frame.waitForFunction(before => scrollY > before, beforeWheel);
     await notes.evaluate(node => node.style.height = 'auto');
     await drag(button, -120, -96, 0, 0);
 
@@ -84,7 +92,7 @@ for (const button of ['middle', 'left']) {
       node.textContent = 'Long inline notes '.repeat(30);
     });
     await drag(button, -120, -96, 120, 0);
-    await drag(button, 180, 180, 0, 0);
+    await drag(button, 180, 180, -180, -180);
   });
 }
 
@@ -112,7 +120,7 @@ test('host Space and middle drags in comment mode leave the next click free to p
   await page.locator('#commentBtn').click();
   await page.locator('#canvas').focus();
   await drag('left', -120, -96, 100, 80);
-  await drag('middle', -120, -96, 200, 160);
+  await drag('middle', -120, -96, 100, 80);
   assert.equal(await page.locator('#newText').isVisible(), false);
   await page.mouse.click(450, 350);
   await page.locator('#newText').waitFor();

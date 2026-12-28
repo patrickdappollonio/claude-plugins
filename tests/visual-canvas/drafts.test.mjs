@@ -70,7 +70,11 @@ for (const mobile of [true, false]) {
       const { thread } = await (await saved).json();
       assert.equal(thread.anchor.element, '#target');
       assert.equal(thread.messages[0].text, text.trim());
-      await page.locator('.reply').waitFor();
+      const reply = page.getByRole('textbox', { name: 'Reply to thread 1' });
+      await reply.waitFor();
+      assert.ok(await reply.evaluate(node => node.matches(':focus')));
+      await page.keyboard.type('Next thought');
+      assert.equal(await reply.inputValue(), 'Next thought');
     }
     assert.ok(!await unloadBlocked());
     await press(comment);

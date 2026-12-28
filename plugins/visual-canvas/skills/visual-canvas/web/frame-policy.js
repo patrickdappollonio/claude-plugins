@@ -95,7 +95,7 @@ function integerIn(value, max) {
   return Number.isInteger(value) && numberIn(value, max);
 }
 
-function point(value) {
+export function point(value) {
   return keysAre(value, ['x', 'y']) && numberIn(value.x, 1) && numberIn(value.y, 1);
 }
 

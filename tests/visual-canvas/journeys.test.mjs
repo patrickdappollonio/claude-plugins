@@ -1069,9 +1069,11 @@ test('mobile reviewer can post by touch, pan and pinch', { skip }, async (t) => 
   assert.ok(boxPhone.y >= 0 && boxPhone.y + boxPhone.height <= 700);
   await editor.fill('Mobile feedback');
   await phone.getByRole('button', { name: 'Add comment' }).tap();
+  const mobileReply = phone.getByRole('textbox', { name: 'Reply to thread 1' });
+  await mobileReply.waitFor();
+  assert.ok(await mobileReply.evaluate(node => node.matches(':focus')));
   await phone.getByRole('button', { name: 'Thread details' }).tap();
   await checkDetailsHeader(phone, 1, 'Submitted');
-  const mobileReply = phone.getByRole('textbox', { name: 'Reply to thread 1' });
   await mobileReply.fill('A longer thought. '.repeat(30));
   await phone.waitForFunction(() => {
     const card = document.querySelector('#floating');
@@ -1351,9 +1353,20 @@ test('mobile grouped replies open at the bottom from a link and a pin', { skip }
   await page.locator('.pin[data-thread="1"]').tap();
   await checkOpen();
 
+  const openingHeight = await timeline.evaluate(node => node.clientHeight);
+  const expand = async () => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.waitForFunction(height =>
+      innerHeight === 700 && document.querySelector('.timeline').clientHeight > height, openingHeight);
+  };
+  await expand();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.waitForFunction(height => document.querySelector('.timeline').clientHeight === height, openingHeight);
+  await checkTimelineBottom(timeline);
+
   await timeline.evaluate(node => { node.scrollTop = 50; });
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.waitForFunction(() => innerHeight === 700);
+  await expand();
+  assert.equal(await timeline.evaluate(node => node.scrollTop), 50);
   thread.messages[4].text = 'Updated reply';
   await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
   await timeline.getByText('Updated reply').waitFor();
