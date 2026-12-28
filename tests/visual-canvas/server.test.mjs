@@ -757,9 +757,12 @@ test('one-shot watcher exits on a batch of six pins without claiming agent recei
   const { dir } = await workspace(t);
   const url = await serve(dir);
   const { token } = await (await get(url, '/api/workspace')).json();
-  const result = run(process.execPath, [cli, '--watch-comments', dir, '--once'], { timeout: 6000 });
+  // An idle reviewer gives Node time to collect the request before the first pin.
+  const collect = 'data:text/javascript,process.stdin.once("end", () => gc()).resume()';
+  const result = run(process.execPath, ['--expose-gc', '--import', collect, cli, '--watch-comments', dir, '--once'], { timeout: 6000 });
   const ready = new Promise(resolve => result.child.stderr.once('data', resolve));
-  assert.match(String(await Promise.race([ready, result])), /listener ready/);
+  assert.match(String(await Promise.race([ready, result])), /listener ready for server events/);
+  result.child.stdin.end();
   const pin = i => writeThread(url, token, {
     action: 'create', pageId: 'overview', anchor: { kind: 'point', x: i / 10, y: .5, label: 'Note' }, text: 'Note ' + i,
   });
@@ -785,4 +788,52 @@ test('offline one-shot watcher groups replies and a full read includes feedback 
   await reply(7);
   const { stdout } = await command('--comments', dir, '--all');
   assert.equal(stdout.match(/Detail /g)?.length, 7);
+});
+
+test('foreground wait reads feedback during the wait, handoff, and review work', async t => {
+  const { dir } = await workspace(t);
+  const url = await serve(dir);
+  const { token } = await (await get(url, '/api/workspace')).json();
+  const wait = (...args) => command('--wait-comments', dir, ...args);
+  const cursor = output => {
+    const match = output.match(/^Reviewer feedback cursor: ([a-f0-9]{64})$/m);
+    assert.ok(match, output);
+    return match[1];
+  };
+  const { stdout: initial } = await wait();
+  assert.match(initial, /No comment threads/);
+
+  const first = wait(cursor(initial));
+  assert.match(String(await Promise.race([
+    new Promise(resolve => first.child.stderr.once('data', resolve)), first,
+  ])), /listener ready/);
+  const anchor = { kind: 'point', x: 0, y: 0, label: 'Title' };
+  const creation = await writeThread(url, token, { action: 'create', pageId: 'overview', anchor, text: 'First request' });
+  assert.equal(creation.status, 201);
+  const { stdout: received } = await first;
+  assert.match(received, /submitted · revision 0/);
+  assert.match(received, /Reviewer revision: 0/);
+  assert.match(received, /Anchor: point · Title/);
+  assert.match(received, /First request/);
+
+  const reply = text => writeThread(url, token, { action: 'reply', id: '1', text });
+  assert.equal((await reply('Detail during handoff')).status, 200);
+  const { stdout: handoff } = await wait(cursor(received));
+  assert.match(handoff, /submitted · revision 1/);
+  assert.match(handoff, /Reviewer revision: 1/);
+  assert.match(handoff, /Detail during handoff/);
+  await command('--status', dir, '1', 'acknowledged', '--revision', '1');
+  await command('--reply', dir, '1', 'Agent update', '--revision', '2');
+
+  const { stdout: quiet } = await wait(cursor(handoff), '--timeout', '1');
+  assert.match(quiet, /No new reviewer feedback/);
+  assert.equal(cursor(quiet), cursor(handoff));
+  assert.doesNotMatch(quiet, /Agent update/);
+
+  assert.equal((await reply('Detail during work')).status, 200);
+  const { stdout: later } = await wait(cursor(quiet));
+  assert.match(later, /submitted · revision 4/);
+  assert.match(later, /Reviewer revision: 4/);
+  assert.match(later, /Detail during work/);
+  assert.notEqual(cursor(later), cursor(quiet));
 });

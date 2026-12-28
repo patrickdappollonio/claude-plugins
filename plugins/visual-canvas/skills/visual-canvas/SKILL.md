@@ -7,7 +7,7 @@ description: Use when the user asks for a visual plan, a visual recap, “show m
 
 Keep one local workspace for the whole review so the user’s links and feedback survive revisions. The bundled runtime requires Node.js 22 or newer and no dependency installation.
 
-**Listen for comments before sharing the URL.** If a background monitor can deliver output to this session, start `--watch-comments DIR` by default so the user can reply in the viewer without prompting you in chat.
+**Set up live feedback before sharing the URL.** Prefer background delivery when the main conversation can receive notices while you work. Use Claude Code `Monitor` when available or a finite background wait when the harness delivers completion notices. If neither can deliver during work, use foreground waits while idle and catch up after edits. Recommend a daemon listener only when this session receives its notices while it runs. The detached viewer server is separate from the listener. Use Codex queue notifications only on request and where supported.
 
 **Confirm receipt before starting work.** When you read a new submitted request you plan to handle, mark it `acknowledged` with its current revision. This tells the reviewer you saw it and will start soon. A listener notice alone is not an acknowledgment. For a batch, acknowledge each submitted thread before starting the first task. Several messages in one thread need only one acknowledgment of its latest revision. Reread on a revision conflict. Keep work already underway in progress.
 
@@ -73,24 +73,40 @@ Reviewers can download a single page from the arrow on its board card or in the 
 
 A pin scopes feedback to the indicated item unless the reviewer asks for a broader change. Check which siblings share the CSS rule, layout, or template. Keep the edit local when possible. If reducing one gap would also move other cards, explain which gaps would change and confirm the wider scope before editing. Verify unaffected siblings afterward.
 
-1. Lint the workspace and start the viewer. Run one watcher per workspace in a background monitor that forwards stdout to this session and exposes stderr for diagnostics. Reuse it across edits. A background shell alone cannot notify you.
+Lint the workspace and start the viewer. Choose a feedback delivery method below, then share the printed URL in a progress message visible during the turn. Keep one listener per workspace.
 
-   If the harness reports command completion but buffers output until exit, use `--watch-comments DIR --once` in the background instead. It exits on the first batch of reviewer changes. After each exit, immediately start the next watcher, wait for readiness, then read `--comments DIR --all` to catch changes during the handoff. Compare revisions with the last read. Do not limit this read to the IDs in the notice. Command completion alone cannot wake an idle session in every harness.
-2. Allow up to five seconds for `Visual Canvas listener ready` on stderr. The watcher uses server events or watches local thread changes while reconnecting. Either mode is ready. Run `--comments DIR --all` once to catch earlier feedback, then share the printed viewer URL. Leave the watcher running without polling from the model.
-3. For a continuous watcher with up to ten changed threads, read only the IDs in the watcher’s stdout notice with `--comments DIR --thread 1,2`, replacing the example IDs. Use `--comments DIR --all` for larger batches or a notice without IDs, including Codex notifications. Read the latest messages and anchors before acting. For nested content, follow the frame selectors from outermost to innermost, then locate the element. Skip missing or deleted threads. Use the thread number for `ID`. Mark work in progress, make and verify changes, then check feedback again. Reply in the thread when useful and resolve it only when finished.
-4. Stop the monitor explicitly when the review ends. `--stop DIR` stops only the viewer.
+### Receive feedback while working
+
+**Streaming notices.** In Claude Code, run `node <skill-dir>/canvas.mjs --watch-comments DIR 2>&1` with `Monitor` so the readiness message on stderr arrives as an event. In another harness, use a background monitor that forwards stdout to the main conversation as it arrives and exposes stderr for readiness and diagnostics. Allow up to five seconds for `Visual Canvas listener ready`, then read `--comments DIR --all` before sharing the URL. The watcher is ready with server events or local thread checks. On a notice with up to ten changed threads, read those IDs with `--comments DIR --thread 1,2`, substituting the reported IDs. Use `--comments DIR --all` for larger batches or notices without IDs. Leave the monitor running through edits and verification. On expiry or unexpected exit, restart it while the review is active, then repeat the readiness check and full read to catch feedback during the gap. If readiness is unavailable, stop the watcher and use a cursor-based wait. Stop the monitor explicitly when review ends. `--stop DIR` stops only the viewer.
+
+**Completion notices.** If the harness delivers a background task's completion to the main conversation while you work but buffers its output, start `node <skill-dir>/canvas.mjs --wait-comments DIR CURSOR` as a normal background task. Get the initial cursor and thread snapshot with `--wait-comments DIR` first. In Claude Code, use Bash with `run_in_background: true` when completion notices reach the main conversation. In Antigravity, use `IsDaemon: false`. On completion, read the task result and use its printed cursor to start the next wait before handling the batch. Do the same after a quiet timeout. If delivery fails, switch to foreground waits from the last cursor. A foreground command moving to the background confirms only that it is still running. Stop the active task when the review ends.
+
+**During edits.** Read incoming feedback at the next safe point, before more work on the affected area. Acknowledge submitted requests you plan to handle. Apply changes to the current task when they affect it, and keep separate requests queued in their threads. Check incoming feedback before reporting the task complete.
+
+### Wait during idle review
+
+When background notices cannot reach the main conversation during work, run `node <skill-dir>/canvas.mjs --wait-comments DIR` for the initial thread snapshot and cursor. While idle in the open review turn, run `--wait-comments DIR CURSOR` in the foreground. In Codex, read the result or wait on the execution session. In Antigravity, run a normal task with `IsDaemon: false`. If the harness backgrounds the command, retrieve its result through task controls while the turn is open. If the result is inaccessible, retry from the last cursor with `--timeout SECONDS` (1–50) short enough to stay in the foreground. During edits, resume the wait from your last cursor after the work to catch changes, then continue waiting while idle. Stop waiting when the user ends or interrupts the review.
+
+Each cursor-based wait returns the latest thread snapshot on reviewer changes or the same cursor after 30 quiet seconds by default. Compare thread IDs and `Reviewer revision` with your last read. Agent replies and status changes leave the cursor unchanged. Use the regular `revision` for thread commands.
+
+### Codex queue on request
+
+Use `--watch-comments DIR --codex` in the background if the user requests Codex queue notifications. It requires `CODEX_THREAD_ID` and queues a fixed notice with `codex queue --resume`. Check readiness and read all threads before sharing the URL, as for a streaming monitor. Read `--comments DIR --all` when notified. Waking an idle session depends on the Codex daemon and session setup. A successful queue command can leave a notice pending until the next turn.
+
+### Work from feedback
+
+Read the latest messages and anchors before acting. For nested content, follow the frame selectors from outermost to innermost, then locate the element. Skip missing or deleted threads. Use the thread number for `ID`. Acknowledge submitted requests you plan to handle, mark work in progress, make and verify changes, then check feedback again. Reply in the thread when useful and resolve it only when finished.
 
 Use the revision number from `--comments` for `N`. Each successful command with `--revision` prints the revision to use next. Resolving a thread requires this check. If the thread changed, reread it and address any new feedback before trying again.
 
-Only if the user requests Codex notifications, add `--codex` to the background watcher. It queues a fixed notice for `CODEX_THREAD_ID` instead of printing it. That variable is required, and `codex queue --resume` may need the Codex daemon to wake an idle session.
-
-If readiness times out, the watcher exits unexpectedly, or notifications cannot reach this session, tell the user that live delivery is unavailable. Use `--comments DIR --all` once before sharing the URL, on demand, and on the next turn.
+If none of these methods can deliver live feedback to this session, tell the user that live delivery is unavailable. Use `--comments DIR --all` once before sharing the URL, on demand, and on the next turn.
 
 | Task | Command |
 | --- | --- |
 | Embed a local file in an image element | `node <skill-dir>/canvas.mjs --embed-image DIR PAGE_ID IMAGE_ID FILE` |
 | Validate edits and fix any errors | `node <skill-dir>/canvas.mjs --lint DIR` |
 | Start the detached viewer | `node <skill-dir>/canvas.mjs --serve DIR` |
+| Read all threads or wait for reviewer changes since a cursor | `node <skill-dir>/canvas.mjs --wait-comments DIR [CURSOR]` |
 | Listen for comments and replies in the background | `node <skill-dir>/canvas.mjs --watch-comments DIR` |
 | Read selected threads, including resolved ones | `node <skill-dir>/canvas.mjs --comments DIR --thread ID[,ID...]` |
 | Read all threads at startup or when a notice omits IDs | `node <skill-dir>/canvas.mjs --comments DIR --all` |

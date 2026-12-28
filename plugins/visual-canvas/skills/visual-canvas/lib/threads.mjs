@@ -286,8 +286,7 @@ function describeImport(lines, original) {
   }
 }
 
-export function formatThreads(root, { all, ids }, links) {
-  let threads = readThreads(root);
+export function formatThreads(root, { all, ids, showReviewerRevision }, links, threads = readThreads(root)) {
   if (ids !== undefined) {
     const requested = [...new Set(ids.split(','))];
     if (!requested.every(id => threadId.test(id))) {
@@ -309,7 +308,9 @@ export function formatThreads(root, { all, ids }, links) {
     const { anchor } = thread;
     if (!anchor) return `Thread #${thread.id} · missing or deleted`;
     const page = pages.get(thread.pageId)?.title ?? thread.pageId;
-    const lines = [`Thread #${thread.id} · ${thread.status} · revision ${thread.revision ?? 0}`, `  Page: ${printable(page)} (${printable(thread.pageId)})`];
+    const lines = [`Thread #${thread.id} · ${thread.status} · revision ${thread.revision ?? 0}`];
+    if (showReviewerRevision) lines.push(`  Reviewer revision: ${thread.reviewerRevision ?? 0}`);
+    lines.push(`  Page: ${printable(page)} (${printable(thread.pageId)})`);
     const source = pages.get(anchor.kind === 'preview' ? anchor.childId : thread.pageId);
     if (source?.file) lines.push(`  Source: ${printable(source.file)}`);
     if (source?.revision && anchor.pageRevision && source.revision !== anchor.pageRevision) {
