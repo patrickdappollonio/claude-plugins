@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { setActivity } from './lib/activity.mjs';
 import { serve, startWorker, stop, threadLinks } from './lib/lifecycle.mjs';
 import { formatThreads, statuses, updateThread } from './lib/threads.mjs';
-import { watchComments } from './lib/watch.mjs';
+import { waitForComments, watchComments } from './lib/watch.mjs';
 import { describeWorkspace, workspaceRoot } from './lib/workspace.mjs';
 
 const usage = `Visual Canvas
@@ -31,6 +31,9 @@ const usage = `Visual Canvas
                                       --once exits after the first batch
                                       Notices suggest --thread for up to 10 IDs, else --all
                                       --codex queues an --all notice for CODEX_THREAD_ID
+  --wait-comments DIR [CURSOR [--timeout SECONDS]]
+                                      Read all threads and print a reviewer feedback cursor
+                                      With a cursor, wait up to 30 seconds for reviewer changes
   --help                               Show this help
 
 The server binds to loopback by default. --host adds one address.
@@ -126,6 +129,14 @@ async function main([command, dir, ...args]) {
     case '--watch-comments':
       checkArgs(!args.length || (args.length === 1 && ['--once', '--codex'].includes(args[0])), '--watch-comments DIR [--once | --codex]');
       return watchComments(root, args[0]);
+    case '--wait-comments': {
+      const [cursor, flag, timeout] = args;
+      const seconds = Number(timeout);
+      const timed = args.length === 3 && flag === '--timeout' && /^[1-9]\d?$/.test(timeout) && seconds <= 50;
+      checkArgs(!args.length || (/^[a-f0-9]{64}$/.test(cursor) && (args.length === 1 || timed)),
+        '--wait-comments DIR [CURSOR [--timeout SECONDS]] (1–50 seconds)');
+      return waitForComments(root, cursor, timed ? seconds : undefined);
+    }
     default:
       throw new Error(`Unknown command ${command}. See --help.`);
   }

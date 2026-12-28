@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { isRunning, serverState } from './lifecycle.mjs';
-import { readThreads, threadsVersion } from './threads.mjs';
+import { isRunning, serverState, threadLinks } from './lifecycle.mjs';
+import { formatThreads, readThreads, threadsVersion } from './threads.mjs';
 
 const fallback = 'Run --comments DIR --all to read feedback once.';
 const codexNotice = 'New reviewer feedback is available in Visual Canvas. Run --comments DIR --all for the workspace under review to read it.';
@@ -21,24 +22,46 @@ function queueForCodex(threadId) {
   });
 }
 
-function feedbackVersions(root) {
-  return new Map(readThreads(root).map(thread => [thread.id, thread.reviewerRevision ?? 0]));
+function feedbackVersions(threads) {
+  return new Map(threads.map(thread => [thread.id, thread.reviewerRevision ?? 0]));
 }
 
-async function listen(port, onReady, onComment, signal) {
+export async function waitForComments(root, after, seconds = 30) {
+  const deadline = performance.now() + seconds * 1000;
+  let version;
+  while (true) {
+    const current = threadsVersion(root);
+    if (current !== version) {
+      const threads = readThreads(root);
+      const cursor = createHash('sha256').update(JSON.stringify([root, [...feedbackVersions(threads)]])).digest('hex');
+      if (cursor !== after) {
+        const report = formatThreads(root, { all: true, showReviewerRevision: true }, await threadLinks(root), threads);
+        return `Reviewer feedback cursor: ${cursor}\n\n${report}`;
+      }
+      if (version === undefined) console.error('Visual Canvas listener ready. Waiting for reviewer feedback.');
+      version = current;
+    }
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) return `Reviewer feedback cursor: ${after}\n\nNo new reviewer feedback.`;
+    await delay(Math.min(1000, remaining));
+  }
+}
+
+async function listen(port, onReady, onComment, stop) {
   const controller = new AbortController();
+  const signal = AbortSignal.any([stop, controller.signal]);
   let timeout = setTimeout(() => controller.abort(), 2000);
   let buffer = '';
   try {
     const response = await fetch(`http://127.0.0.1:${port}/api/events`, {
-      signal: AbortSignal.any([signal, controller.signal]),
+      signal,
       redirect: 'error',
     });
     if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) return;
     onReady();
     clearTimeout(timeout);
     timeout = setTimeout(() => controller.abort(), 30_000);
-    for await (const value of response.body.pipeThrough(new TextDecoderStream())) {
+    for await (const value of response.body.pipeThrough(new TextDecoderStream(), { signal })) {
       clearTimeout(timeout);
       timeout = setTimeout(() => controller.abort(), 30_000);
       buffer += value;
@@ -62,7 +85,7 @@ export async function watchComments(root, mode) {
   const threadId = process.env.CODEX_THREAD_ID;
   if (codex && !threadId) throw new Error(`Set CODEX_THREAD_ID to use --watch-comments with --codex. ${fallback}`);
   let version = threadsVersion(root);
-  let seen = feedbackVersions(root);
+  let seen = feedbackVersions(readThreads(root));
   let pending;
   let queue = Promise.resolve();
 
@@ -72,7 +95,7 @@ export async function watchComments(root, mode) {
       pending = undefined;
       let latest;
       try {
-        latest = feedbackVersions(root);
+        latest = feedbackVersions(readThreads(root));
       } catch (error) {
         console.error(`Visual Canvas feedback unavailable. ${error.message} ${fallback}`);
         return;

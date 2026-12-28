@@ -6,7 +6,7 @@ Ask for a visual plan before implementation or a visual recap of a change. **Vis
 
 [![Watch the Visual Canvas demo. A comment pin marks a spot on a lake.](../../assets/visual-canvas-demo.jpg)](../../assets/visual-canvas-demo.mp4)
 
-[Watch the 22-second demo](../../assets/visual-canvas-demo.mp4) to see how your agent gets feedback in context. Comment on a heading, a button, or an exact spot in an image. With the comment listener running, your agent receives the comment and its location as soon as you send it.
+[Watch the 22-second demo](../../assets/visual-canvas-demo.mp4) to see how your agent gets feedback in context. Comment on a heading, a button, or an exact spot in an image. During a live review, your agent can read the comment and its location without another chat prompt.
 
 ## Install
 
@@ -108,11 +108,19 @@ The file starts in its original state when opened. Temporary changes inside an i
 
 ## Get replies without a chat prompt
 
-When the agent can receive background output, it starts `node <skill-dir>/canvas.mjs --watch-comments DIR` before sharing the URL. The watcher prints `Visual Canvas listener ready` on stderr and lists changed thread IDs on stdout when you leave feedback. If server events are unavailable or interrupted, it reports the switch on stderr and checks local file metadata once a second while reconnecting. The agent reads all threads at startup. When up to ten threads change, the watcher suggests a command such as `node <skill-dir>/canvas.mjs --comments DIR --thread 1,2`. It reads only those conversations, includes resolved threads, and flags missing or deleted IDs. For larger batches and fixed Codex notices, the agent reads all threads with `--comments DIR --all`.
+Leave feedback in the viewer while the agent works. When the main conversation receives background notices, the agent reads new comments at the next safe point and incorporates feedback that affects the current edit. It acknowledges submitted requests it plans to handle and keeps separate requests queued in their threads.
 
-If the agent only receives output when a command exits, use `--watch-comments DIR --once`. It reports the first batch of changed threads and exits. Restart it before reading all threads so comments sent between listeners are included. The listener never acknowledges feedback. After reading a submitted thread, the agent confirms receipt with `--status DIR ID acknowledged --revision N`.
+In Claude Code, the agent uses `Monitor` when available to run `node <skill-dir>/canvas.mjs --watch-comments DIR 2>&1`. The monitor sends changed thread IDs during edits. The agent renews it when it expires and reads all threads after restarting to catch feedback from the gap. See the [Claude Code Monitor documentation](https://code.claude.com/docs/en/tools-reference#monitor-tool).
 
-A background shell alone cannot deliver notices to the agent. If you explicitly request Codex notifications, the watcher can use `--codex` with `CODEX_THREAD_ID`. Waking an idle session may require the Codex daemon. If the watcher fails to report readiness within five seconds or notices cannot reach the session, the agent tells you and runs `node <skill-dir>/canvas.mjs --comments DIR --all` on the next turn or when asked.
+A session that delivers notices only when a background task exits can run finite waits with `--wait-comments DIR CURSOR`. The agent starts the next wait as each one returns and reads the result while working. The agent recommends a daemon listener only when the session receives its notices while it runs. The detached viewer server runs separately.
+
+For a single batch, `--watch-comments DIR --once` exits with the changed thread IDs. Run it as a normal task (`IsDaemon: false` in Antigravity). Use cursor-based waits for repeated batches so comments sent between waits are included.
+
+In sessions that cannot receive background notices during work, the agent shares the URL in a visible progress message, waits for feedback while idle, and catches up after edits. It reads the initial threads and cursor with `node <skill-dir>/canvas.mjs --wait-comments DIR`, then waits with `--wait-comments DIR CURSOR` using the last cursor. The command returns the latest threads on reviewer changes or the same cursor after 30 quiet seconds by default. Agent replies and status changes leave the cursor unchanged. Foreground delivery requires an open chat turn with command access.
+
+If you request Codex queue notifications, `--watch-comments DIR --codex` uses `CODEX_THREAD_ID` and a `codex` CLI that supports `queue --resume`. An idle session wakes only when the daemon can resume it. The queue command can succeed while the notice still waits for the next turn. If live delivery is unavailable, the agent tells you and reads all threads on demand or on the next turn.
+
+To end the review, tell the agent to stop listening or interrupt a foreground wait. The agent stops any background monitor separately from the viewer. `node <skill-dir>/canvas.mjs --stop DIR` closes the viewer. The conversation history stays in the workspace and can be read again with `--comments DIR --all`.
 
 ## Network access and storage
 
