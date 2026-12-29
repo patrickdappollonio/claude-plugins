@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
+import { updateThread } from '../../plugins/visual-canvas/skills/visual-canvas/lib/threads.mjs';
 import { boxOf, clickPlacement } from './box.mjs';
 
 const skill = fileURLToPath(new URL('../../plugins/visual-canvas/skills/visual-canvas/', import.meta.url));
@@ -63,6 +64,12 @@ async function checkDetailsHeader(page, id, status) {
   const details = page.locator('#threadDetails');
   await details.getByText('Thread ' + id, { exact: true }).waitFor();
   await details.getByText(status, { exact: true }).waitFor();
+}
+
+async function openResolvedThread(page, id) {
+  await page.locator('#floating').waitFor({ state: 'hidden' });
+  await page.locator('#resolvedTab').click();
+  await page.locator(`#threadscroll [data-thread="${id}"]`).click();
 }
 
 async function checkPin(page, id, x, y) {
@@ -131,10 +138,12 @@ test('a phone preview keeps its layout after a pin is resolved and reopened on a
   await page.touchscreen.tap(frame.x + frame.width / 2, frame.y + (top + 15) * frame.width / 390);
   await page.getByRole('textbox', { name: 'New comment' }).fill('Crop here');
   await page.getByRole('button', { name: 'Add comment' }).tap();
-  await page.getByRole('button', { name: 'Resolve', exact: true }).click();
-  await page.getByRole('button', { name: 'Reopen', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Resolve', exact: true }).tap();
+  await page.locator('#floating').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#openTab').getAttribute('aria-pressed'), 'true');
   await page.setViewportSize({ width: 1300, height: 880 });
   await page.goto(origin + '/?thread=1');
+  await page.getByRole('button', { name: 'Reopen', exact: true }).waitFor();
   assert.equal(await preview.evaluate(node => node.clientWidth), 390);
   assert.equal(await photoTop(), top);
   const wider = await preview.boundingBox();
@@ -380,6 +389,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
   assert.match((await cli('--comments')).stdout, /My reply/);
   await details.click();
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
+  await openResolvedThread(page, 2);
   await card.getByPlaceholder('Reply to reopen…').waitFor();
   await reply.fill('Try a wider crop');
   await reply.press('Control+Enter');
@@ -394,6 +404,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
   assert.ok(await card.locator('.timeline').evaluate(node =>
     node.scrollHeight - node.scrollTop - node.clientHeight < 2));
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
+  await openResolvedThread(page, 2);
   await card.getByPlaceholder('Reply to reopen…').waitFor();
   await cli('--reply', '2', 'One more question');
   await card.getByText('Agent reopened this thread').waitFor();
@@ -443,7 +454,9 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   assert.deepEqual(await sidebarOrder(), ['#3', '#1', '#2']);
   await checkPin(page, 3, x + 76, y + 94);
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
-  await card.getByRole('button', { name: 'Reopen', exact: true }).waitFor();
+  await row(3).waitFor({ state: 'detached' });
+  assert.deepEqual(await sidebarOrder(), ['#1', '#2']);
+  await page.locator('#resolvedTab').click();
   assert.deepEqual(await sidebarOrder(), ['#3']);
 
   await page.getByRole('button', { name: 'Open thread 2', exact: true }).click();
@@ -461,17 +474,19 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   assert.equal(await row(2).getAttribute('aria-current'), 'true');
 
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
-  await card.getByRole('button', { name: 'Reopen', exact: true }).waitFor();
+  await row(2).waitFor({ state: 'detached' });
+  assert.deepEqual(await sidebarOrder(), ['#1']);
+  await page.locator('#resolvedTab').click();
   assert.deepEqual(await sidebarOrder(), ['#3', '#2']);
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).threads.map(thread => thread.id), ['1', '2', '3']);
 });
 
-test('resolving a thread moves its sidebar row into view even in a long list', { skip }, async t => {
+async function longThreadList(t, openCount) {
   const { page, origin, root } = await demo(t);
   const threads = Array.from({ length: 22 }, (_, index) => {
     const at = new Date(Date.UTC(2026, 0, index === 1 ? 23 : index + 1)).toISOString();
     return {
-      id: String(index + 1), pageId: 'board', status: index < 2 ? 'submitted' : 'completed',
+      id: String(index + 1), pageId: 'board', status: index < openCount ? 'submitted' : 'completed',
       history: [{ author: 'user', status: 'submitted', at }],
       anchor: { kind: 'board', x: .2 + index * .03, y: .4, label: 'Board' },
       messages: [{ author: 'user', text: 'Note ' + (index + 1), at }],
@@ -480,6 +495,11 @@ test('resolving a thread moves its sidebar row into view even in a long list', {
   await mkdir(join(root, '.visual-canvas'), { recursive: true });
   await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads }));
   await page.goto(origin);
+  return { page, root, origin };
+}
+
+test('remote resolution moves the selected row into view even in a long list', { skip }, async t => {
+  const { page, root } = await longThreadList(t, 2);
   const rows = page.locator('#threadscroll .threadhead');
   const row = rows.and(page.locator('[data-thread="2"]'));
   await row.waitFor();
@@ -510,7 +530,7 @@ test('resolving a thread moves its sidebar row into view even in a long list', {
   assert.deepEqual(await moves(), []);
   const resolve = card.getByRole('button', { name: 'Resolve', exact: true });
   const reopen = card.getByRole('button', { name: 'Reopen', exact: true });
-  await resolve.click();
+  await updateThread(root, { action: 'status', id: '2', status: 'completed', revision: 1 }, 'agent');
   await reopen.waitFor();
   assert.equal(await page.locator('#resolvedTab').getAttribute('aria-pressed'), 'true');
   assert.equal(await rows.first().getAttribute('data-thread'), '2');
@@ -523,7 +543,7 @@ test('resolving a thread moves its sidebar row into view even in a long list', {
   await page.locator('#openTab').click();
   const oldest = rows.and(page.locator('[data-thread="1"]'));
   await oldest.click();
-  await resolve.click();
+  await updateThread(root, { action: 'status', id: '1', status: 'completed', revision: 0 }, 'agent');
   await reopen.waitFor();
   assert.equal(await rows.last().getAttribute('data-thread'), '1');
   assert.equal((await moves()).length, 2);
@@ -539,11 +559,80 @@ test('resolving a thread moves its sidebar row into view even in a long list', {
   await resolve.waitFor();
   assert.equal((await moves()).length, 2);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await resolve.click();
+  await updateThread(root, { action: 'status', id: '1', status: 'completed', revision: 2 }, 'agent');
   await reopen.waitFor();
   assert.equal(await page.locator('#resolvedTab').getAttribute('aria-pressed'), 'true');
   assert.equal((await moves()).length, 2);
   assert.ok(await inView());
+});
+
+test('resolving a thread animates it out of Open and preserves the review position', { skip }, async t => {
+  const { page, origin } = await longThreadList(t, 22);
+  const list = page.locator('#threadscroll');
+  const board = page.locator('#canvas');
+  const row = id => list.locator(`[data-thread="${id}"]`);
+  const card = page.locator('#floating');
+  const open = page.locator('#openTab');
+  const resolved = page.locator('#resolvedTab');
+  const resolve = card.getByRole('button', { name: 'Resolve', exact: true });
+  const reopen = card.getByRole('button', { name: 'Reopen', exact: true });
+  await row(12).evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await row(12).click();
+  await list.evaluate(node => {
+    window.resolveExits = new Set();
+    const observe = () => {
+      for (const animation of document.getAnimations()) {
+        const { target } = animation.effect;
+        if (target?.id !== 'floating' && !node.contains(target)) continue;
+        const frames = animation.effect.getKeyframes();
+        if (Number(frames[0]?.opacity) > Number(frames.at(-1)?.opacity)) {
+          window.resolveExits.add(target.id === 'floating' ? 'conversation' : 'row');
+        }
+      }
+      requestAnimationFrame(observe);
+    };
+    requestAnimationFrame(observe);
+  });
+  const exits = () => page.evaluate(() => [...window.resolveExits].sort());
+  const reply = card.getByRole('textbox', { name: 'Reply to thread 12' });
+  await reply.fill('One more note');
+  await reply.press('Control+Enter');
+  await card.getByText('One more note', { exact: true }).waitFor();
+  assert.deepEqual(await exits(), []);
+  await reply.fill('Unsaved follow-up');
+  await board.evaluate(node => { node.scrollTop = 80; });
+  const scrollTop = node => node.evaluate(element => element.scrollTop);
+  const sidebarTop = await scrollTop(list);
+  const boardTop = await scrollTop(board);
+  assert.ok(sidebarTop > 0 && boardTop > 0);
+  await resolve.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#resolvedCount').textContent === '1');
+  assert.equal(await open.getAttribute('aria-pressed'), 'true');
+  await row(12).waitFor({ state: 'detached' });
+  await card.waitFor({ state: 'hidden' });
+  await page.waitForURL(origin + '/');
+  assert.equal(await scrollTop(list), sidebarTop);
+  assert.equal(await scrollTop(board), boardTop);
+  assert.deepEqual(await exits(), ['conversation', 'row']);
+  assert.equal(await page.getByRole('button', { name: 'Open thread 12', exact: true }).count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
+
+  await resolved.click();
+  await row(12).click();
+  assert.equal(await reply.inputValue(), 'Unsaved follow-up');
+  await page.evaluate(() => window.resolveExits.clear());
+  await reopen.click();
+  await resolve.waitFor();
+  assert.equal(await open.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await exits(), []);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => window.resolveExits.clear());
+  await resolve.click();
+  await row(12).waitFor({ state: 'detached' });
+  await card.waitFor({ state: 'hidden' });
+  assert.equal(await open.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await exits(), []);
 });
 
 test('switching resolved threads on the board animates each new selection', { skip }, async t => {
@@ -1634,8 +1723,8 @@ test('point comments warn that the target is unverified', { skip }, async (t) =>
 
 async function checkChangedTarget(page, original, current) {
   const warning = page.locator('.conversation .stale');
-  await warning.waitFor();
-  assert.match(await warning.innerText(), /Pin location uncertain\s+The label here changed since this comment was posted\./);
+  await warning.getByText('Content changed').waitFor();
+  assert.match(await warning.innerText(), /Content changed\s+The text here has changed since you commented\. We kept your comment\./);
   const box = await warning.boundingBox();
   assert.ok(box.y + box.height <= (await page.locator('.conversation-head').boundingBox()).y);
   const toggle = page.getByRole('button', { name: 'Thread details' });
@@ -1663,6 +1752,14 @@ test('thread details compare changed captions under one shared heading', { skip 
   await place(page, x + 8, y + 8, 'Save draft', 'Confirm before saving');
   await checkPin(page, 1, x + 8, y + 8);
   await button.evaluate(node => { node.textContent = 'Publish'; });
+  await checkChangedTarget(page, 'Save draft', 'Publish');
+  await button.evaluate(node => { node.remove(); });
+  const warning = page.locator('.conversation .stale');
+  await warning.getByText('Pin location uncertain').waitFor();
+  assert.match(await warning.innerText(), /We couldn’t match this pin to the original item on the page\./);
+  await page.frameLocator('iframe').locator('body').evaluate(node => {
+    node.insertAdjacentHTML('beforeend', '<button style="position:absolute;top:202px" id="note-action">Publish</button>');
+  });
   await checkChangedTarget(page, 'Save draft', 'Publish');
   const details = page.locator('#threadDetails');
   assert.equal((await details.innerText()).match(/A walk by the lake/g)?.length, 1);

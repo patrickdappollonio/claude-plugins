@@ -97,7 +97,7 @@ Use **Reset** on the board or **Fit** on a fixed canvas to get back to the start
 
 Open a pin to read the conversation and reply. The info icon opens **Thread details**, where you can check the status and see what the comment refers to, including the HTML selector or the marked image pixel. Select the checkmark to resolve the thread. If someone replies while you’re resolving it, the thread stays open so you can review the new message.
 
-The reply field receives focus after you send a comment or reply, so you can keep typing. Conversations format inline code in backticks, fenced code blocks, and flat numbered or bulleted lists. HTML appears as text, and the editor shows the original markup.
+The reply field receives focus after you send a comment or reply, so you can keep typing. Conversations format inline code in backticks, fenced code blocks, and flat numbered or bulleted lists. When you use any of this formatting in a new comment, reply, or edit, a preview appears below the field while you type. HTML appears as text, and the editor shows the original markup.
 
 When the agent asks a question in a thread, select a numbered choice or reply in your own words. A reply with just the number or exact choice label works when it clearly matches one option in the thread’s only open question. The agent can also record a choice from a clear written reply. Your original reply stays in the conversation.
 
@@ -119,7 +119,7 @@ To share a conversation, choose **Copy link** in **Thread details** or copy the 
 
 New threads start as **Submitted**. Purple **Acknowledged** means the agent has read the feedback and plans to start soon. Amber **In progress** means the agent is working on it. Blue **Responded** means the agent's reply or question needs your attention. Teal **Ready for review** means the work is ready for you to verify. Both handoff statuses stay in **Open** and appear in the conversation history. A reviewer reply or choice returns an acknowledged thread or either handoff status to **Submitted**. Editing acknowledged feedback also returns the thread to **Submitted** even after its status changes and notifies the agent of new feedback.
 
-Use the checkmark to mark a thread **Resolved** once you have reviewed the result. Resolved pins disappear when you close the conversation. Select a thread in **Resolved** or follow its link to see its pin again. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant on a resolved thread returns the conversation to **Open** as **Submitted** and keeps its history.
+Use the checkmark to mark a thread **Resolved** once you have reviewed the result. The conversation closes and its pin disappears, leaving you at your place in **Open**. Select the thread in **Resolved** or follow its link to see the conversation and pin again. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant on a resolved thread returns the conversation to **Open** as **Submitted** and keeps its history.
 
 Agents set the handoff statuses with `node <skill-dir>/canvas.mjs --status DIR ID responded --revision N` or `node <skill-dir>/canvas.mjs --status DIR ID ready-for-review --revision N`. Use the revision returned by the reply or question command, or read it with `--comments`.
 

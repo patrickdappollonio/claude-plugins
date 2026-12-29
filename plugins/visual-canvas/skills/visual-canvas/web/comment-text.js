@@ -77,3 +77,20 @@ export function commentText(text) {
   flushParagraph();
   return content;
 }
+
+export function commentPreview(editor) {
+  const node = element('section', 'comment-preview');
+  node.setAttribute('aria-label', 'Markdown preview');
+  const label = element('span', 'comment-preview-label', 'Preview');
+
+  function refresh() {
+    const content = commentText(editor.value.trim());
+    node.hidden = !content.querySelector('code, ul, ol');
+    if (node.hidden) node.replaceChildren();
+    else node.replaceChildren(label, content);
+  }
+
+  editor.addEventListener('input', refresh);
+  refresh();
+  return { node, refresh };
+}

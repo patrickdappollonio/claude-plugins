@@ -1,6 +1,6 @@
 import { actionMenu, positionCommentMenu } from './comment-actions.js';
-import { commentText } from './comment-text.js';
-import { byId, button, element, icon } from './dom.js';
+import { commentPreview, commentText } from './comment-text.js';
+import { byId, button, element, icon, shortcutHint } from './dom.js';
 
 const statuses = {
   submitted: { label: 'Submitted', action: 'submitted this thread', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18' },
@@ -323,10 +323,6 @@ export class ThreadUI {
     openTab.ariaPressed = String(tab === 'open');
     byId('resolvedTab').ariaPressed = String(tab === 'resolved');
     const previousFocus = this.list.contains(document.activeElement) ? document.activeElement.dataset.thread : null;
-    if (!shown.length) {
-      this.list.replaceChildren(element('div', 'empty', 'No threads here yet.'));
-      return;
-    }
     const createdAt = thread => {
       const message = Date.parse(thread.messages[0]?.at);
       const status = Date.parse(thread.history[0]?.at);
@@ -334,8 +330,17 @@ export class ThreadUI {
       return Number.isNaN(status) ? message : Math.min(message, status);
     };
     shown.sort((a, b) => createdAt(b) - createdAt(a) || Number(b.id) - Number(a.id));
-    this.list.replaceChildren(...shown.map((thread) =>
-      this.threadRow(thread, thread.id === selected, isStale(thread.id), titles.get(thread.pageId))));
+    const rows = shown.map((thread) =>
+      this.threadRow(thread, thread.id === selected, isStale(thread.id), titles.get(thread.pageId)));
+    if (!rows.length) rows.push(element('div', 'empty', 'No threads here yet.'));
+    if (tab === 'open') {
+      [...this.list.children].forEach((row, index) => {
+        if (row.inert && !open.some(thread => thread.id === row.firstElementChild.dataset.thread)) {
+          rows.splice(index, 0, row);
+        }
+      });
+    }
+    this.list.replaceChildren(...rows);
     if (previousFocus) {
       const focused = [...this.list.querySelectorAll('button')].find((item) => item.dataset.thread === previousFocus);
       focused?.focus({ preventScroll: true });
@@ -352,6 +357,23 @@ export class ThreadUI {
       row.animate({ opacity: [.55, 1], translate: [`-24px ${offsetY}px`, 'none'] },
         { duration: 240, easing: 'cubic-bezier(.2,.7,.25,1)' });
     }
+  }
+
+  async dismissResolvedRow(id) {
+    if (this.drawer.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const entry = this.list.querySelector('.threadhead[aria-current]');
+    if (entry?.dataset.thread !== id) return;
+    const row = entry.parentElement;
+    row.inert = true;
+    entry.removeAttribute('aria-current');
+    row.style.overflow = 'clip';
+    const animation = row.animate({
+      opacity: [1, 0],
+      height: [row.offsetHeight + 'px', '0px'],
+      marginTop: [getComputedStyle(row).marginTop, '0px'],
+    }, { duration: 180, easing: 'ease-in-out', fill: 'forwards' });
+    await Promise.allSettled([animation.finished]);
+    row.remove();
   }
 
   threadRow(thread, selected, stale, pageTitle) {
@@ -411,6 +433,7 @@ export class ThreadUI {
     this.floating.replaceChildren(head, content);
     this.editor = form.querySelector('textarea');
     this.editor.value = text;
+    this.editor.after(shortcutHint(this.editor, 'newCommentShortcuts', 'send'), commentPreview(this.editor).node);
     this.editor.addEventListener('input', event => {
       const value = event.target.value;
       discard.textContent = value ? 'Discard' : 'Cancel';
@@ -443,8 +466,9 @@ export class ThreadUI {
     if (this.targetStatus.hidden && stale) this.targetStatus.after(this.details);
     if (!this.targetStatus.hidden && !stale) this.timeline.before(this.details);
     this.targetStatus.hidden = !stale;
+    this.targetHeading.textContent = currentLabel ? 'Content changed' : 'Pin location uncertain';
     this.targetReason.textContent = currentLabel
-      ? 'The label here changed since this comment was posted.'
+      ? 'The text here has changed since you commented. We kept your comment.'
       : 'We couldn’t match this pin to the original item on the page.';
     showExcerpt(this.excerpt, thread.anchor, currentLabel);
     const key = JSON.stringify([thread.revision, thread.history, thread.messages]);
@@ -505,7 +529,10 @@ export class ThreadUI {
 
   clearReply(id, sent) {
     if (this.replyDrafts.get(id) === sent) this.replyDrafts.delete(id);
-    if (this.thread?.id === id && this.editor.value === sent) this.editor.value = '';
+    if (this.thread?.id === id && this.editor.value === sent) {
+      this.editor.value = '';
+      this.replyPreview.refresh();
+    }
   }
 
   mountConversation(thread) {
@@ -531,9 +558,10 @@ export class ThreadUI {
     setIcon(this.detailsToggle, 'Thread details', 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 8h.01');
     this.targetStatus = button('stale');
     this.targetStatus.hidden = true;
+    this.targetHeading = element('strong');
     this.targetReason = element('span');
     const notice = element('span');
-    notice.append(element('strong', '', 'Pin location uncertain'), this.targetReason);
+    notice.append(this.targetHeading, this.targetReason);
     this.targetStatus.append(icon('M12 3 1.5 21h21ZM12 10v4m0 3h.01'), notice, icon('M6 9l6 6 6-6'));
     const toggles = [this.detailsToggle, this.targetStatus];
     const toggleDetails = () => {
@@ -562,7 +590,8 @@ export class ThreadUI {
     this.editor.setAttribute('aria-label', 'Reply to thread ' + thread.id);
     const submit = byId('composerTemplate').content.querySelector('.send').cloneNode(true);
     submit.setAttribute('aria-label', 'Reply');
-    row.append(this.editor, submit);
+    this.replyPreview = commentPreview(this.editor);
+    row.append(this.editor, shortcutHint(this.editor, 'replyShortcuts', 'send'), submit, this.replyPreview.node);
     const error = element('p', 'form-error');
     error.hidden = true;
     error.setAttribute('role', 'alert');
@@ -583,6 +612,7 @@ export class ThreadUI {
     this.floating.inert = true;
     this.thread = null;
     this.editor = null;
+    this.replyPreview = null;
     await Promise.allSettled(this.floating.getAnimations().map(animation => animation.finished));
     if (this.floating.hidden) this.floating.replaceChildren();
   }

@@ -55,6 +55,11 @@ for (const type of ['board', 'document', 'canvas']) {
     await keys.press('Enter');
     assert.equal(await cursor.isVisible(), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'newText');
+    const hintId = await page.locator('#newText').getAttribute('aria-describedby');
+    assert.ok(hintId, 'New comment has a shortcut description');
+    const hint = page.locator('#' + hintId);
+    assert.ok(await hint.isVisible());
+    assert.match(await hint.innerText(), /Enter to send\s+Shift\+Enter for a new line/);
     await keys.type('Review');
     await keys.press('ArrowLeft');
     await keys.type('!');
