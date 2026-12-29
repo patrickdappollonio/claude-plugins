@@ -279,6 +279,10 @@ test('Canvas controls match Visual Docs in both themes', { skip }, async (t) => 
     await compare('#floating [title="Resolve"]', '.side-icon-btn');
     await docs.mouse.move(550, 300);
     await card.getByRole('button', { name: 'Resolve', exact: true }).click();
+    await card.waitFor({ state: 'hidden' });
+    await threads.click();
+    await page.locator('#resolvedTab').click();
+    await page.locator('#threadscroll .threadhead').click();
     await page.mouse.move(0, 0);
     const reopen = card.getByRole('button', { name: 'Reopen' });
     await reopen.waitFor();
@@ -296,7 +300,7 @@ test('Canvas controls match Visual Docs in both themes', { skip }, async (t) => 
     await page.keyboard.press('Escape');
     const pin = await styles(page.locator('.pin').first(), ['color']);
     assert.equal(pin.color, theme === 'dark' ? 'rgb(25, 25, 25)' : 'rgb(255, 255, 255)');
-    await page.locator('#threadsBtn').click();
+    await page.locator('#openTab').evaluate(tab => Promise.allSettled(tab.getAnimations().map(animation => animation.finished)));
     await compare('#openTab', '.drawer-tabs button', ...type, 'gap');
     await compare('#openCount', '.n', ...type);
   }

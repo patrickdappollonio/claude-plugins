@@ -1,4 +1,5 @@
-import { button, element, icon } from './dom.js';
+import { commentPreview } from './comment-text.js';
+import { button, element, icon, shortcutHint } from './dom.js';
 
 function showDialog(title, label, text, save) {
   const dialog = element('dialog', 'comment-dialog');
@@ -22,12 +23,12 @@ function showDialog(title, label, text, save) {
     editor.required = true;
     editor.addEventListener('input', () => { submit.disabled = !editor.value.trim(); });
     editor.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         if (!event.repeat) form.requestSubmit();
       }
     });
-    form.append(editor);
+    form.append(editor, shortcutHint(editor, 'editCommentShortcuts', 'save'), commentPreview(editor).node);
   } else {
     submit.classList.add('danger');
     form.append(element('p', '', 'This removes the pin and every comment in the thread.'));

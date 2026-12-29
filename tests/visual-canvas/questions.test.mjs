@@ -75,6 +75,40 @@ test('numbered questions and clicked answers are revision-guarded reviewer feedb
   assert.deepEqual(current().messages[2].question.decision, { ...decision, choice: 2 });
   await post('edit', { index: 3, text: 'I need to think.' });
   assert.equal(current().messages[2].question.decision, undefined);
+
+  await post('edit', { index: 3, text: '14' });
+  await guarded('--status', 'acknowledged');
+  await guarded('--ask', 'Which label?', 'Alpha', 'Beta');
+  const beforeCorrection = current();
+  await post('edit', { index: 0, text: '2' });
+  assert.equal(current().messages[4].question.decision, undefined);
+  assert.deepEqual(current().messages[0], beforeCorrection.messages[0]);
+  await post('edit', { index: 3, text: '2' });
+  const corrected = current();
+  assert.deepEqual(corrected.messages[3], beforeCorrection.messages[3]);
+  assert.deepEqual(corrected.messages[2].question.decision, { choice: 2, source: 'reviewer', message: 7 });
+  assert.equal(corrected.messages[4].question.decision, undefined);
+  await post('edit', { index: 6, text: 'I need to think.' });
+  assert.equal(current().messages[2].question.decision, undefined);
+  await assert.rejects(guarded('--decide', '3', '4', '2'), /has a correction/i);
+  await assert.rejects(guarded('--decide', '5', '7', '2'), /different question/i);
+  const removedCorrection = await post('deleteMessage', { index: 6 });
+  assert.deepEqual(current().messages[2].question.decision, decision);
+  await post('undo', { undoToken: removedCorrection.undoToken });
+  assert.equal(current().messages[2].question.decision, undefined);
+});
+
+test('a choice returns an explicit agent handoff to Submitted', async t => {
+  const { current, guarded, post } = await discussion(t);
+  await guarded('--status', 'reviewed');
+  await guarded('--ask', 'Which option?', 'Alpha', 'Beta');
+  assert.equal(current().status, 'reviewed');
+  const questionId = current().messages[1].question.id;
+  await guarded('--status', 'responded');
+  assert.equal(current().status, 'responded');
+  const { thread } = await post('choose', { questionId, choice: 2 });
+  assert.equal(thread.status, 'submitted');
+  assert.deepEqual(thread.messages[1].question.decision, { choice: 2, source: 'reviewer', message: 3 });
 });
 
 test('typed choices need a single pending question and prose decisions cite the original reviewer reply', async t => {

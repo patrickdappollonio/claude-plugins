@@ -11,6 +11,8 @@ Keep one local workspace for the whole review so the user’s links and feedback
 
 **Confirm receipt before starting work.** When you read a new submitted request you plan to handle, mark it `acknowledged` with its current revision. This tells the reviewer you saw it and will start soon. A listener notice alone is not an acknowledgment. For a batch, acknowledge each submitted thread before starting the first task. Several messages in one thread need only one acknowledgment of its latest revision. Reread on a revision conflict. Keep work already underway in progress.
 
+**Hand the thread back to the reviewer.** When a reply needs the reviewer's attention or answer, set **Responded** after posting it. When the work is finished and you have verified it, reply with what changed and set **Ready for review** so the reviewer can check it. Routine progress replies can leave the status as it is. Leave both handoff statuses open for the reviewer. Resolve only after the reviewer accepts the result or asks you to close the thread.
+
 **Show activity during live work.** When you start acting on feedback or revising a shared canvas, run `node <skill-dir>/canvas.mjs --activity DIR working` once for the whole task. Keep the indicator active through verification and replies. For long tasks, repeat `working` at milestones before 15 minutes elapse. Run `--activity DIR done` after the last change is verified, or `--activity DIR idle` if blocked, waiting for input, canceled, or unsuccessful. Only the coordinating agent should set activity. Listening for comments, checking for updates, and leaving threads open are idle time.
 
 For one task, add a short public description such as `--label "Adjusting the page headings"` when useful. Aim for about five words, up to 72 characters. Keep private details and quoted feedback out of the label. For a batch, use `--count 7` with the number of items you’re actually handling, regardless of how many threads are open. Update the label or count when the work changes. Omit both for “Agent is working.”
@@ -61,7 +63,7 @@ For controls that depend on a selected account, tab, or step, show the active co
 
 A new comment with text stays in memory with its pin when closed or when switching pages. Choose **Draft** to resume it or **Discard** to clear it. Drafts are local to the current tab and disappear on reload.
 
-For keyboard placement, focus **Comment** and press Enter or Space. Move the crosshair with the arrows, holding Shift for larger steps or Ctrl for one pixel. Use Page Up or Page Down to scroll, with Shift for horizontal scrolling. Press Enter to compose, Ctrl+Enter or Cmd+Enter to send, or Escape to cancel.
+For keyboard placement, focus **Comment** and press Enter or Space. Move the crosshair with the arrows, holding Shift for larger steps or Ctrl for one pixel. Use Page Up or Page Down to scroll, with Shift for horizontal scrolling. Press Enter to compose, then Enter to send or Shift+Enter for a new line. Ctrl+Enter and Cmd+Enter also send. Press Escape to cancel.
 
 Reviewers can use the viewer’s zoom controls on boards, documents, and fixed canvases without resizing the toolbar or sidebar. Documents reflow as the available width changes, so check narrow layouts too. Space-drag and middle-button drag scroll documents vertically. Drag in any direction where content overflows the viewport, at any zoom level.
 
@@ -97,13 +99,13 @@ Use `--watch-comments DIR --codex` in the background if the user requests Codex 
 
 ### Work from feedback
 
-Read the latest messages and anchors before acting. For nested content, follow the frame selectors from outermost to innermost, then locate the element. Skip missing or deleted threads. Use the thread number for `ID`. Acknowledge submitted requests you plan to handle, mark work in progress, make and verify changes, then check feedback again. Reply in the thread when useful and resolve it only when finished.
+Read the latest messages and anchors before acting. For nested content, follow the frame selectors from outermost to innermost, then locate the element. Skip missing or deleted threads. Use the thread number for `ID`. Acknowledge submitted requests you plan to handle, mark work in progress, make and verify changes, then check feedback again.
 
-Use the revision number from `--comments` for `N`. Each successful command with `--revision` prints the revision to use next. Resolving a thread requires this check. If the thread changed, reread it and address any new feedback before trying again.
+Use the revision number from `--comments` for `N`. Each successful command with `--revision` prints the revision to use next. Setting Acknowledged, Responded, Ready for review, or Resolved requires this check. If the thread changed, reread it and address any new feedback before trying again.
 
 If none of these methods can deliver live feedback to this session, tell the user that live delivery is unavailable. Use `--comments DIR --all` once before sharing the URL, on demand, and on the next turn.
 
-Use `--ask` to post a numbered question in an existing thread. Pass the prompt and each choice as separate quoted arguments. The reviewer can select a choice or write a reply. When exactly one question in the thread is awaiting a decision, a number or exact choice label records a choice if it identifies only one option. Other replies stay in the conversation. A numbered list sent with `--reply` is an ordinary comment.
+Use `--ask` to post a numbered question in an existing thread. Pass the prompt and each choice as separate quoted arguments, then use the returned revision to set **Responded**. The reviewer can select a choice or write a reply. When exactly one question in the thread is awaiting a decision, a number or exact choice label records a choice if it identifies only one option. Other replies stay in the conversation. A numbered list sent with `--reply` is an ordinary comment.
 
 If a reviewer clearly chooses an option in their own words, use `--decide` with the question's message number, the reviewer's reply number, and the option number from `--comments`. The report keeps the original reply and identifies which decision the agent recorded from it. If the reply leaves the choice unclear, ask for clarification and leave the question open.
 
@@ -126,15 +128,17 @@ If a reviewer clearly chooses an option in their own words, use `--decide` with 
 | Mark work **In progress** when starting | `node <skill-dir>/canvas.mjs --status DIR ID reviewed --revision N` |
 | Ask a numbered question | `node <skill-dir>/canvas.mjs --ask DIR ID "Which layout?" "Stacked" "Side by side" --revision N` |
 | Record a clear choice from the reviewer's words | `node <skill-dir>/canvas.mjs --decide DIR ID QUESTION_MESSAGE REVIEWER_MESSAGE CHOICE --revision N` |
-| Explain a decision or send a final reply | `node <skill-dir>/canvas.mjs --reply DIR ID "Your reply" --revision N` |
-| Mark **Resolved** after the final reply | `node <skill-dir>/canvas.mjs --status DIR ID completed --revision N` |
+| Reply in the thread | `node <skill-dir>/canvas.mjs --reply DIR ID "Your reply" --revision N` |
+| Mark **Responded** when your reply needs reviewer attention | `node <skill-dir>/canvas.mjs --status DIR ID responded --revision N` |
+| Mark **Ready for review** when the reviewer can verify the work | `node <skill-dir>/canvas.mjs --status DIR ID ready-for-review --revision N` |
+| Mark **Resolved** after reviewer acceptance or on request | `node <skill-dir>/canvas.mjs --status DIR ID completed --revision N` |
 | Stop before moving the workspace, when finished, or on request | `node <skill-dir>/canvas.mjs --stop DIR` |
 
 The server binds to loopback by default and has no authentication. Only on explicit request for a trusted network, add `--host=IP`, `--host=INTERFACE`, or `--host=tailscale` after `DIR` when serving. Add `--restart` if needed. Restarting without a host returns to loopback.
 
 ### Common mistakes
 
-- **Replying after resolution reopens the thread.** Any reply to a resolved thread changes it to `submitted`. Send the reply first, then set `completed`.
+- **Replying after resolution reopens the thread.** Any reply to a resolved thread changes it to `submitted`. Send any closing reply before setting `completed`.
 - **A local link fails on another device.** Share a clickable “Open thread #ID” link from `--comments` or `--reply`. Its form is `http://HOST:PORT/?thread=ID`, including for resolved threads. For a Tailscale reviewer, use the running viewer’s network address.
 - **A live link requires a running server.** If the environment blocks detached processes, stored comments remain readable offline.
 

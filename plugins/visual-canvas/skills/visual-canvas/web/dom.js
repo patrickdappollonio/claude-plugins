@@ -14,6 +14,18 @@ export function button(className, text, label) {
   return node;
 }
 
+export function shortcutHint(editor, id, action) {
+  const hint = element('div', 'shortcut-hint');
+  hint.id = id;
+  editor.setAttribute('aria-describedby', id);
+  const enter = element('span');
+  enter.append(element('kbd', '', 'Enter'), ' to ' + action);
+  const newline = element('span');
+  newline.append(element('kbd', '', 'Shift+Enter'), ' for a new line');
+  hint.append(enter, ' ', newline);
+  return hint;
+}
+
 export function icon(path) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');

@@ -138,6 +138,21 @@ test('links reveal items and relative positions without threads, including on a 
   await page.waitForURL(section);
   await highlight.waitFor();
 
+  await arrival.evaluate(() => scrollTo(0, 850));
+  await page.locator('.threadhead[data-thread="1"]').click();
+  await page.locator('.pin.selected[data-thread="1"]').waitFor();
+  const position = await arrival.evaluate(() => scrollY);
+  assert.equal(position, 850);
+  await page.locator('#floating').getByRole('button', { name: 'Resolve', exact: true }).click();
+  await page.locator('#floating').waitFor({ state: 'hidden' });
+  await page.waitForURL(url => !url.searchParams.has('thread'));
+  assert.equal(await arrival.evaluate(() => scrollY), position);
+  assert.equal(page.url(), url + '?page=guide');
+  await page.goBack();
+  await highlight.waitFor();
+  assert.equal(page.url(), section);
+  centered(await highlight.boundingBox(), await boxOf(arrival));
+
   for (const query of ['element=h2', 'element=stop', 'element=hidden', 'x=&y=1', 'x=2&y=.5', 'x=.2&y=.5&element=arrival']) {
     await page.goto(url + '?page=guide&' + query);
     await arrival.waitFor();

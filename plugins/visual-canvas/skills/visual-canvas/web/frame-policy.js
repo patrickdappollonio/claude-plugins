@@ -43,6 +43,9 @@ export function sandboxDocument(html, bridge = '', type) {
   const doctype = leadingDoctype ? leadingDoctype[0].trim() : '<!doctype html>';
   let content = leadingDoctype ? html.slice(leadingDoctype[0].length) : html;
   const scheme = type === 'document' ? '<meta name="color-scheme" content="light dark">' : '';
+  const scrollPolicy = type === 'document' && bridge
+    ? '<style>:where(html, body) { overscroll-behavior-x: contain }</style>'
+    : '';
   const fixed = type === 'canvas' ? ' data-fixed-canvas' : '';
   const escaped = bridge.replace(/<\/script/gi, '<\\/script');
   const budget = { remaining: FRAME_LIMIT, key: crypto.getRandomValues(new Uint32Array(4)).join('-') };
@@ -54,7 +57,7 @@ export function sandboxDocument(html, bridge = '', type) {
     ? `<script${fixed} data-budget="${budget.remaining - count * share}">` + escaped + '</script>'
     : '<style>* { scrollbar-width: none !important } ::-webkit-scrollbar { display: none !important }</style>';
   return doctype + '\n<meta http-equiv="Content-Security-Policy" content="' + FRAME_CSP + '">' +
-    '<meta charset="utf-8"><meta name="referrer" content="no-referrer">' + scheme + bootstrap + '\n' + content;
+    '<meta charset="utf-8"><meta name="referrer" content="no-referrer">' + scheme + scrollPolicy + bootstrap + '\n' + content;
 }
 
 // A browser can dispatch click even after a drag, including a drag back to its start.

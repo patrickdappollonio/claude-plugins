@@ -31,6 +31,7 @@ let threads = [];
 let threadsLoaded = false;
 let tab = 'open';
 let selected = null;
+let pendingResolution = null;
 let focusReplyOnOpen = false;
 let returningToPage = false;
 let draft = null;
@@ -140,6 +141,7 @@ function homeRoute() {
 function writeLocation(push) {
   if (returningToPage) return;
   const url = new URL(location.href);
+  const fromLink = Boolean(linkTarget(url.searchParams));
   for (const key of ['element', 'x', 'y']) url.searchParams.delete(key);
   const fromPage = selected && !url.searchParams.has('thread') && readRoute() === route;
   if (route === 'board') url.searchParams.delete('page');
@@ -147,7 +149,7 @@ function writeLocation(push) {
   if (selected) url.searchParams.set('thread', selected);
   else url.searchParams.delete('thread');
   if (url.href === location.href) return;
-  if (push) history.pushState(fromPage ? { returnPage: route } : null, '', url);
+  if (push) history.pushState(fromPage ? { returnPage: route, fromLink } : null, '', url);
   else history.replaceState(null, '', url);
 }
 
@@ -448,9 +450,21 @@ function renderScene() {
   renderThreads();
 }
 
+function currentResolution() {
+  if (pendingResolution?.id === selected && pendingResolution.form === threadUI.editor?.form && tab === 'open') {
+    return pendingResolution;
+  }
+}
+
 function renderThreads() {
   if (!workspace || !route) return;
-  const thread = threads.find((item) => item.id === selected);
+  const current = threads.find((item) => item.id === selected);
+  const resolution = currentResolution();
+  // Live updates can report the new status before the reviewer receives the POST response.
+  const awaitingResponse = resolution && current?.status === 'completed' &&
+    current.revision === resolution.revision + 1 && current.history.at(-1)?.author === 'user';
+  const thread = awaitingResponse ? threadUI.thread : current;
+  const shown = awaitingResponse ? threads.with(threads.indexOf(current), thread) : threads;
   if (thread) {
     if (threadUI.thread?.id !== selected || threadUI.thread.status !== thread.status) {
       tab = thread.status === 'completed' ? 'resolved' : 'open';
@@ -462,16 +476,16 @@ function renderThreads() {
     }
   }
   threadUI.updateList({
-    threads,
+    threads: shown,
     tab,
     selected,
     workspace,
     isStale: (id) => surface.stale(id),
   });
-  if (route === 'board') surface.counts(threads);
+  if (route === 'board') surface.counts(shown);
   renderSwitcher();
   // Browsing resolved feedback should only reveal the pin for the selected thread.
-  const pins = threads.filter(item => item.pageId === route &&
+  const pins = shown.filter(item => item.pageId === route &&
     (item.status !== 'completed' || item.id === selected));
   surface.setPins(pins, draft?.anchor, selected);
 }
@@ -555,12 +569,13 @@ function updateDraftState() {
   commentButton.querySelector('.mobile-label').textContent = placing ? 'Cancel' : resume ? 'Draft' : 'Comment';
 }
 
-function closeFloat(focus = true, { updateLocation = true } = {}) {
+function closeFloat(focus = true, { updateLocation = true, preservePosition = false } = {}) {
   const pin = selected ? surface.marker(selected) : null;
   draft = null;
   if (selected) {
     selected = null;
-    if (updateLocation && history.state?.returnPage === route && !returningToPage) {
+    const restorePage = history.state?.returnPage === route && !(preservePosition && history.state.fromLink);
+    if (updateLocation && restorePage && !returningToPage) {
       returningToPage = true;
       history.back();
     } else if (updateLocation) writeLocation(false);
@@ -701,6 +716,10 @@ async function refreshThreads() {
 
 async function mutate(body, form, afterSave) {
   if (form.dataset.saving) return;
+  const resolution = body.action === 'status' && body.status === 'completed'
+    ? { id: body.id, revision: body.revision, form, hadFocus: form.contains(document.activeElement) }
+    : null;
+  if (resolution) pendingResolution = resolution;
   form.dataset.saving = 'true';
   const controls = [...form.querySelectorAll('.send,.status-action,.more,.confirm,button.question-option')];
   for (const control of controls) control.disabled = true;
@@ -712,18 +731,31 @@ async function mutate(body, form, afterSave) {
       body: JSON.stringify(body),
     });
     threadRequest++;
-    if (thread) {
-      const existing = threads.findIndex((item) => item.id === thread.id);
+    const existing = threads.findIndex((item) => item.id === (thread?.id ?? body.id));
+    const latest = threads[existing];
+    const superseded = resolution && (!latest || (latest.revision ?? 0) > thread?.revision);
+    const dismiss = resolution && currentResolution() === resolution && !superseded && thread?.status === 'completed';
+    if (resolution && pendingResolution === resolution) pendingResolution = null;
+    if (thread && !superseded) {
       threads = existing === -1 ? [...threads, thread] : threads.with(existing, thread);
-    } else {
+    } else if (!thread) {
       threads = threads.filter(item => item.id !== body.id);
     }
-    if (!thread && selected === body.id) closeFloat(false);
+    if (dismiss) {
+      const focus = form.contains(document.activeElement) || (resolution.hadFocus && document.activeElement === document.body);
+      threadUI.dismissResolvedRow(thread.id);
+      closeFloat(false, { preservePosition: true });
+      if (focus) byId(threadUI.drawer.hidden ? 'threadsBtn' : 'openTab').focus({ preventScroll: true });
+    } else if (!thread && selected === body.id) closeFloat(false);
     else renderThreads();
     if (undoToken) offerUndo(body.action, undoToken, mutate);
     if (form.isConnected || body.action === 'reply' || body.action === 'create') afterSave?.(thread);
     void refreshThreads();
   } catch (error) {
+    if (resolution && pendingResolution === resolution) {
+      pendingResolution = null;
+      renderThreads();
+    }
     formError(form, error.message);
   } finally {
     for (const control of controls) control.disabled = false;
@@ -980,7 +1012,7 @@ document.addEventListener('click', (event) => {
   if (!switchMenu.hidden && !event.target.closest('#board,#boardBtn')) toggleSwitcher(false);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing &&
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing &&
       event.target.matches('#newText,.reply')) {
     event.preventDefault();
     if (!event.repeat && event.target.value.trim()) event.target.form.requestSubmit();
