@@ -61,6 +61,44 @@ async function viewer(t) {
   return { page, frame, notes, drag };
 }
 
+test('document scroll gestures contain horizontal overscroll and preserve browser navigation', { skip }, async t => {
+  const { page, frame, notes } = await viewer(t);
+  const documentURL = page.url();
+  await page.evaluate(() => history.pushState(history.state, '', '#reading'));
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  assert.equal(await page.getByLabel('Zoom level').inputValue(), '120%');
+  await page.locator('iframe').hover();
+  const client = await page.context().newCDPSession(page);
+  const scroll = (xDistance, yDistance) => client.send('Input.synthesizeScrollGesture', {
+    x: 450, y: 350, xDistance, yDistance, gestureSourceType: 'mouse',
+  });
+  await scroll(-160, 0);
+  await frame.waitForFunction(() => scrollX > 0);
+  await scroll(0, -160);
+  await frame.waitForFunction(() => scrollY > 0);
+
+  // Give Chromium an ancestor it can scroll if the iframe lets the gesture through.
+  await page.evaluate(() => {
+    const overflow = document.createElement('div');
+    overflow.style.cssText = 'position:absolute; width:200vw; height:200vh; pointer-events:none';
+    document.body.append(overflow);
+  });
+  await frame.evaluate(() => scrollTo(document.documentElement.scrollWidth, document.documentElement.scrollHeight));
+  await scroll(-160, 0);
+  const hostScroll = () => page.evaluate(() => [scrollX, scrollY]);
+  assert.deepEqual(await hostScroll(), [0, 0]);
+  await notes.evaluate(node => node.style.width = 'auto');
+  await scroll(-160, 0);
+  assert.deepEqual(await hostScroll(), [0, 0]);
+  await scroll(0, -160);
+  await page.waitForFunction(() => scrollY > 0);
+  assert.equal(page.url(), documentURL + '#reading');
+  await page.goBack();
+  assert.equal(page.url(), documentURL);
+  await page.goForward();
+  assert.equal(page.url(), documentURL + '#reading');
+});
+
 for (const button of ['middle', 'left']) {
   const gesture = button === 'middle' ? 'Middle' : 'Space';
   test(gesture + ' drag follows document overflow at any zoom', { skip }, async t => {

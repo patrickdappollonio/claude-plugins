@@ -51,6 +51,31 @@ async function openThread(t, { mobile = false, replies = false, fixed = false } 
   };
 }
 
+test('Enter sends replies and saves edits while Shift+Enter inserts a line break', { skip }, async t => {
+  const { page, card, editor, dialog, threads } = await openThread(t);
+  const reply = card.locator('.reply');
+  await reply.fill('First');
+  await reply.press('Shift+Enter');
+  await reply.pressSequentially('Second');
+  assert.equal(await reply.inputValue(), 'First\nSecond');
+  const sent = page.waitForResponse(r => r.url().endsWith('/api/threads') && r.request().method() === 'POST');
+  await reply.press('Enter');
+  await sent;
+  await card.getByText('Second').waitFor();
+  assert.equal(threads()[0].messages[1].text, 'First\nSecond');
+  await button(card, 'Comment actions').first().click();
+  await button(page, 'Edit comment').click();
+  await editor.fill('Edited');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('text');
+  assert.equal(await editor.inputValue(), 'Edited\ntext');
+  const saved = page.waitForResponse(r => r.url().endsWith('/api/threads') && r.request().method() === 'POST');
+  await editor.press('Enter');
+  await saved;
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(threads()[0].messages[0].text, 'Edited\ntext');
+});
+
 test('Resolve shows a conflict when a reply arrives during the request', { skip }, async t => {
   const { page, root, card, threads } = await openThread(t);
   await page.route('**/api/threads', async route => {
@@ -66,6 +91,42 @@ test('Resolve shows a conflict when a reply arrives during the request', { skip 
   await card.getByText('One more change').waitFor();
   await button(card, 'Resolve').click();
   await button(card, 'Reopen').waitFor();
+});
+
+test('agent handoffs stay in Open with distinct status labels and history until manually resolved', { skip }, async t => {
+  const { page, root, card, threads } = await openThread(t);
+  for (const [status, label, event] of [
+    ['responded', 'Responded', 'Agent responded'],
+    ['ready-for-review', 'Ready for review', 'Agent marked this thread ready for review'],
+  ]) {
+    await updateThread(root, { action: 'status', id: '1', status, revision: threads()[0].revision }, 'agent');
+    await page.locator('#panel .status').filter({ hasText: label }).waitFor();
+    await card.locator('.event').getByText(event, { exact: true }).waitFor();
+  }
+  assert.equal(await page.locator('#openCount').textContent(), '1');
+  assert.equal(await page.locator('#resolvedCount').textContent(), '0');
+  await card.locator('.event').getByText('Agent responded', { exact: true }).waitFor();
+  await button(card, 'Resolve').click();
+  await button(card, 'Reopen').waitFor();
+  assert.equal(threads()[0].status, 'completed');
+});
+
+test('editing acknowledged feedback displays the original and an Edited reply', { skip }, async t => {
+  const { page, root, card, editor } = await openThread(t);
+  await updateThread(root, { action: 'status', id: '1', status: 'acknowledged', revision: 0 }, 'agent');
+  await card.getByText('Agent saw your feedback and will start soon', { exact: true }).waitFor();
+  await button(card, 'Comment actions').click();
+  await button(page, 'Edit comment').click();
+  await editor.fill('Change the subtitle');
+  await button(page, 'Save').click();
+  const original = card.locator('.message').filter({ hasText: 'Change the title' });
+  const correction = card.locator('.message').filter({ hasText: 'Change the subtitle' });
+  await correction.getByText('Edited', { exact: true }).waitFor();
+  await original.getByText('Change the title', { exact: true }).waitFor();
+  assert.equal(await original.locator('.edited').count(), 0);
+  assert.equal(await correction.locator('p').textContent(), 'Change the subtitle');
+  await page.reload();
+  await correction.getByText('Edited', { exact: true }).waitFor();
 });
 
 async function fades(scrollArea) {

@@ -22,7 +22,7 @@ function showDialog(title, label, text, save) {
     editor.required = true;
     editor.addEventListener('input', () => { submit.disabled = !editor.value.trim(); });
     editor.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         if (!event.repeat) form.requestSubmit();
       }

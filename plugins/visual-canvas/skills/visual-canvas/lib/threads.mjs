@@ -10,7 +10,10 @@ export class RequestError extends Error {
   }
 }
 
-export const statuses = ['submitted', 'acknowledged', 'reviewed', 'completed'];
+const handoffStatuses = ['responded', 'ready-for-review'];
+const resubmittableStatuses = ['acknowledged', ...handoffStatuses];
+export const guardedStatuses = [...resubmittableStatuses, 'completed'];
+export const statuses = ['submitted', 'acknowledged', 'reviewed', ...handoffStatuses, 'completed'];
 const anchorKinds = new Set(['html', 'image', 'preview', 'board', 'point', 'import']);
 const threadId = /^[1-9]\d*$/;
 const maxTextLength = 20_000;
@@ -113,7 +116,7 @@ function commentText(text) {
 }
 
 function message(text, author, at) {
-  return { author, text: commentText(text), at };
+  return { author, text: commentText(text), at, ...(author === 'user' && { acknowledged: false }) };
 }
 
 const authors = new Set(['user', 'agent']);
@@ -153,6 +156,12 @@ function readStore(root) {
   })) {
     throw new Error('The Visual Canvas thread store contains invalid data.');
   }
+  for (const thread of data.threads) {
+    const receipt = thread.history.findLast(entry => entry.status === 'acknowledged');
+    for (const entry of thread.messages) {
+      if (entry.author === 'user') entry.acknowledged ??= Boolean(receipt && (entry.editedAt ?? entry.at) <= receipt.at);
+    }
+  }
   const lastId = data.threads.reduce((max, item) => BigInt(item.id) > max ? BigInt(item.id) : max, BigInt(data.lastId ?? 0));
   return { threads: data.threads, lastId: String(lastId) };
 }
@@ -185,8 +194,14 @@ function matchedChoice(text, choices) {
 
 function questionsById(thread) {
   const questions = new Map();
+  const corrections = new Map();
+  for (const entry of thread.messages) {
+    if (entry.corrects) corrections.set(entry.corrects, entry);
+  }
   for (const [index, entry] of thread.messages.entries()) {
     if (entry.question) questions.set(entry.question.id, { ...entry.question });
+    const correction = corrections.get(entry.corrects ?? entry.editId);
+    if (correction && correction !== entry) continue;
     const { response } = entry;
     const question = questions.get(response?.questionId);
     if (!question) continue;
@@ -200,7 +215,8 @@ function questionsById(thread) {
 
 function threadView(thread) {
   const questions = questionsById(thread);
-  const messages = thread.messages.map(({ question, response, ...entry }) => {
+  const messages = thread.messages.map(({ question, response, acknowledged, editId, corrects, ...entry }) => {
+    if (corrects) entry.correction = true;
     if (!question) return entry;
     const { id, choices, decision } = questions.get(question.id);
     return { ...entry, question: { id, choices, ...(decision && { decision }) } };
@@ -238,7 +254,7 @@ function addMessage(thread, input, author, at) {
     }
   }
   thread.messages.push(entry);
-  if (thread.status === 'completed' || (author === 'user' && thread.status === 'acknowledged')) {
+  if (thread.status === 'completed' || (author === 'user' && resubmittableStatuses.includes(thread.status))) {
     setStatus(thread, 'submitted', author, at);
   }
 }
@@ -256,6 +272,10 @@ function decide(thread, { questionMessage, reviewerMessage, choice }) {
   }
   if (!response.questionId && !response.pendingQuestionIds?.includes(question.id)) {
     throw new RequestError(400, 'Specify a reviewer reply sent while the question was open.');
+  }
+  const correction = latestCorrection(thread, reply);
+  if (correction && correction !== reply) {
+    throw new RequestError(409, 'This reviewer reply has a correction. Specify the latest reply.');
   }
   if (!positiveInteger(choice) || choice > question.choices.length) throw new RequestError(400, 'Invalid choice number.');
   if (questionsById(thread).get(question.id).decision) throw new RequestError(409, 'This question already has a decision.');
@@ -280,25 +300,38 @@ function restore(threads, deletion) {
   return current;
 }
 
-function moderate(threads, thread, input, at) {
-  const { action, index, revision } = input;
-  if (action !== 'deleteThread' && (!Number.isInteger(index) || index < 0 || index >= thread.messages.length)) {
-    throw new RequestError(400, 'Invalid comment index.');
-  }
-  if (action === 'edit') {
-    const entry = thread.messages[index];
-    const text = commentText(input.text);
+function latestCorrection(thread, entry) {
+  const editId = entry.corrects ?? entry.editId;
+  if (editId) return thread.messages.findLast(message => message.corrects === editId);
+}
+
+function unresolvedResponse({ questionId, pendingQuestionIds }) {
+  return questionId === undefined ? { pendingQuestionIds } : { questionId };
+}
+
+function editMessage(thread, entry, input, at) {
+  const text = commentText(input);
+  if (entry.author === 'user' && text === entry.text) return false;
+  if (entry.acknowledged) {
+    if (text === latestCorrection(thread, entry)?.text) return false;
+    const corrects = entry.corrects ?? (entry.editId ??= randomUUID());
+    const correction = { ...message(text, 'user', at), corrects };
+    if (entry.response) correction.response = unresolvedResponse(entry.response);
+    thread.messages.push(correction);
+    if (thread.status !== 'submitted') setStatus(thread, 'submitted', 'user', at);
+  } else {
     if (text !== entry.text) {
       if (entry.question) entry.question.id = randomUUID();
-      if (entry.response) {
-        delete entry.response.choice;
-        delete entry.response.byAgent;
-      }
+      if (entry.response) entry.response = unresolvedResponse(entry.response);
     }
     entry.text = text;
     entry.editedAt = at;
-    return;
+    if (resubmittableStatuses.includes(thread.status)) setStatus(thread, 'submitted', 'user', at);
   }
+  return true;
+}
+
+function removeMessage(threads, thread, { action, index, revision }) {
   if (action === 'deleteThread' || thread.messages.length === 1) {
     threads.splice(threads.indexOf(thread), 1);
     return { id: thread.id, thread };
@@ -348,7 +381,7 @@ async function mutate(root, input, author, undos) {
       thread = threads.find(item => item.id === id);
       if (!thread) throw new RequestError(404, 'Thread not found.');
       const requiresRevision = action === 'status'
-        ? author === 'user' || status === 'completed' || status === 'acknowledged'
+        ? author === 'user' || guardedStatuses.includes(status)
         : action !== 'reply';
       if ((requiresRevision || input.revision !== undefined) && input.revision !== (thread.revision ?? 0)) {
         throw new RequestError(409, 'Thread changed. Check the latest comments and try again.');
@@ -359,15 +392,29 @@ async function mutate(root, input, author, undos) {
         decide(thread, input);
       } else if (action === 'status') {
         if (!statuses.includes(status)) throw new RequestError(400, `Status must be ${statuses.join(', ')}.`);
-        if (status === 'acknowledged' && author !== 'agent') throw new RequestError(400, 'Only the agent can acknowledge feedback.');
+        if (author !== 'agent' && resubmittableStatuses.includes(status)) {
+          throw new RequestError(400, 'Only the agent can set this status.');
+        }
         if (thread.status === status) return { thread: threadView(thread) };
         if (status === 'acknowledged' && thread.status !== 'submitted') {
           throw new RequestError(409, 'Only submitted feedback can be acknowledged.');
         }
+        if (status === 'acknowledged') {
+          for (const entry of thread.messages) {
+            if (entry.author === 'user') entry.acknowledged = true;
+          }
+        }
         setStatus(thread, status, author, at);
       } else {
-        deletion = moderate(threads, thread, input, at);
-        if (action === 'edit' && thread.status === 'acknowledged') setStatus(thread, 'submitted', author, at);
+        const { index } = input;
+        if (action !== 'deleteThread' && (!Number.isInteger(index) || index < 0 || index >= thread.messages.length)) {
+          throw new RequestError(400, 'Invalid comment index.');
+        }
+        if (action === 'edit') {
+          if (!editMessage(thread, thread.messages[index], text, at)) return { thread: threadView(thread) };
+        } else {
+          deletion = removeMessage(threads, thread, input);
+        }
       }
     }
     if (action !== 'create') thread.revision = (thread.revision ?? 0) + 1;
@@ -407,6 +454,13 @@ function describeImport(lines, original) {
   }
 }
 
+const activityReminder = [
+  'Workspace activity reminder',
+  'Coordinating agent: update the floating status bar when work starts and at milestones (before 15 minutes pass).',
+  'Use --activity DIR working --label "What you are doing now", then --activity DIR done after verification and replies.',
+  'Use --activity DIR idle if blocked, waiting, canceled, or unsuccessful. Reading alone is idle time.',
+].join('\n');
+
 export function formatThreads(root, { all, ids, showReviewerRevision }, links, threads = readThreads(root)) {
   if (ids !== undefined) {
     const requested = [...new Set(ids.split(','))];
@@ -418,14 +472,17 @@ export function formatThreads(root, { all, ids, showReviewerRevision }, links, t
   } else if (!all) {
     threads = threads.filter(thread => thread.status !== 'completed');
   }
-  if (!threads.length) return all ? 'No comment threads.' : 'No open comment threads.';
+  if (!threads.length) {
+    const emptyReport = all ? 'No comment threads.' : 'No open comment threads.';
+    return `${emptyReport}\n\n${activityReminder}`;
+  }
   const pages = new Map([['board', { title: 'Board' }]]);
   try {
     for (const page of describeWorkspace(root).pages) pages.set(page.id, page);
   } catch {
     // Threads remain readable while the workspace is being edited.
   }
-  return threads.map(thread => {
+  const reports = threads.map(thread => {
     const { anchor } = thread;
     if (!anchor) return `Thread #${thread.id} · missing or deleted`;
     const page = pages.get(thread.pageId)?.title ?? thread.pageId;
@@ -481,9 +538,10 @@ export function formatThreads(root, { all, ids, showReviewerRevision }, links, t
     }
     const hasQuestions = thread.messages.some(entry => entry.question);
     for (const [index, entry] of thread.messages.entries()) {
-      const edit = entry.editedAt ? `, edited by reviewer ${printable(entry.editedAt)}` : '';
+      const edit = entry.editedAt && !entry.correction ? `, edited by reviewer ${printable(entry.editedAt)}` : '';
       const number = hasQuestions ? `Message #${index + 1} · ` : '';
-      lines.push(`  ${number}${entry.author} (${printable(entry.at)}${edit}): ${printable(entry.text).replaceAll('\n', '\n    ')}`);
+      const prefix = entry.correction ? '(edited) ' : '';
+      lines.push(`  ${number}${entry.author} (${printable(entry.at)}${edit}): ${prefix}${printable(entry.text).replaceAll('\n', '\n    ')}`);
       if (entry.question) {
         const { choices, decision } = entry.question;
         const label = choice => printable(choices[choice - 1]).replaceAll('\n', '\n      ');
@@ -497,5 +555,6 @@ export function formatThreads(root, { all, ids, showReviewerRevision }, links, t
       }
     }
     return lines.join('\n');
-  }).join('\n\n');
+  });
+  return [...reports, activityReminder].join('\n\n');
 }

@@ -15,6 +15,8 @@
   --accent-solid-ink: #fff;
   --resolved: #167044;
   --progress: #875600;
+  --responded: #235d96;
+  --ready-for-review: #006d73;
   --warn: #c67600;
   --danger: #d5432f;
   --surface-backdrop: #e7e7e4;
@@ -44,6 +46,8 @@
   --accent-ink: #c9bdfb;
   --resolved: #73dca3;
   --progress: #f6c45b;
+  --responded: #91c6fc;
+  --ready-for-review: #70d9e1;
   --warn: #e0a53b;
   --danger: #f2705a;
   --surface-backdrop: #30302e;
@@ -774,6 +778,8 @@ body:has(#markersBtn[aria-pressed="false"]) :is(.pin-layer, .float-thread),
 .submitted { color: color-mix(in srgb, var(--ink-soft) 65%, var(--ink)); }
 .acknowledged { color: var(--accent-ink); }
 .reviewed { color: var(--progress); }
+.responded { color: var(--responded); }
+.ready-for-review { color: var(--ready-for-review); }
 .completed { color: var(--resolved); }
 .threadhead .stale { color: color-mix(in srgb, var(--warn) 60%, var(--ink)); }
 .stale { overflow-wrap: anywhere; }

@@ -980,7 +980,7 @@ document.addEventListener('click', (event) => {
   if (!switchMenu.hidden && !event.target.closest('#board,#boardBtn')) toggleSwitcher(false);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing &&
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing &&
       event.target.matches('#newText,.reply')) {
     event.preventDefault();
     if (!event.repeat && event.target.value.trim()) event.target.form.requestSubmit();

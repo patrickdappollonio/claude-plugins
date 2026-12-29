@@ -70,7 +70,7 @@ The skill signals activity with `node <skill-dir>/canvas.mjs --activity DIR work
 
 For a clean screenshot, use the eye icon beside **Threads** to hide pins and floating comments. You can then collapse the sidebar or browse other pages with the markers hidden. Use the eye again, select a thread, or start a comment to bring them back. Reloading the viewer also restores the markers.
 
-Choose **Comment**, then click or tap anywhere. A hint follows your pointer, and a purple outline shows which element will receive the pin. On a phone, a brief message explains where to tap. The highlighted crosshair stays active after the message disappears. Scroll a document with the wheel or swipe while choosing a spot. To exit placement, tap the crosshair, choose **Cancel** on desktop, or press Escape. Press Ctrl+Enter or Cmd+Enter to send.
+Choose **Comment**, then click or tap anywhere. A hint follows your pointer, and a purple outline shows which element will receive the pin. On a phone, a brief message explains where to tap. The highlighted crosshair stays active after the message disappears. Scroll a document with the wheel or swipe while choosing a spot. To exit placement, tap the crosshair, choose **Cancel** on desktop, or press Escape. Press Enter to send or Shift+Enter for a new line. Ctrl+Enter and Cmd+Enter also send.
 
 To place a pin with the keyboard, Tab to **Comment** and press Enter or Space. The crosshair starts in the center of the visible canvas. Its coordinates are displayed in screen CSS pixels within the canvas. A pin on an image records the corresponding pixel in the source image, including when the image is mirrored.
 
@@ -82,7 +82,9 @@ To place a pin with the keyboard, Tab to **Comment** and press Enter or Space. T
 | Page Up or Page Down | Scroll vertically |
 | Shift + Page Up or Page Down | Scroll horizontally |
 | Enter | Place the pin and start typing |
-| Ctrl + Enter or Cmd + Enter | Send the comment |
+| Enter (while typing) | Send the comment |
+| Shift + Enter (while typing) | Insert a new line |
+| Ctrl + Enter or Cmd + Enter (while typing) | Send the comment |
 | Escape | Cancel placement |
 
 On the board, you can pin a comment to a card’s title, its description, or a spot in the preview. The agent sees which part you selected. Pins on previews record the exact position within the preview. A document preview keeps the layout width of its first preview pin, even after resolution, so the pin stays in place across screen sizes. Open the page first to target an HTML element or a specific image pixel.
@@ -107,7 +109,7 @@ For embedded HTML, the agent receives the path through the frames to the selecte
 
 Consecutive messages from the same author share one heading when each arrives within 10 minutes of the previous message. A different author, a status change, or a longer pause starts a new group. Each message keeps its own menu.
 
-Use the three-dot menu beside a message to **Edit comment** or **Delete comment**. To remove the entire conversation and its pin, choose **Delete thread** in the thread header and confirm. A single comment shares the header menu. Deleting that last comment also asks for confirmation. Choose **Undo** within 10 seconds to restore a deletion.
+Use the three-dot menu beside a message to **Edit comment** or **Delete comment**. You can edit your feedback in place until the agent acknowledges it. After acknowledgment, saving a change keeps the original and adds a new reply labeled **Edited**. To remove the entire conversation and its pin, choose **Delete thread** in the thread header and confirm. A single comment shares the header menu. Deleting that last comment also asks for confirmation. Choose **Undo** within 10 seconds to restore a deletion.
 
 When writing a new comment, close it with the × button or Escape to save the pin and text in this tab. Each page and the board can hold one unsent comment. Choose **Draft** on that page to resume it. **Discard** removes it and frees the page for a different pin. The browser may warn before leaving with unsent comments. Reloading or closing the tab clears them.
 
@@ -115,7 +117,11 @@ Click or tap outside an open conversation to close it. Reopen the same thread to
 
 To share a conversation, choose **Copy link** in **Thread details** or copy the address bar while the conversation is open. A link such as `/?thread=1` opens the page and jumps to the thread, even after resolution. The recipient needs access to the running viewer. The link gives access to the whole workspace.
 
-New threads start as **Submitted**. Purple **Acknowledged** means the agent has read the feedback and plans to start soon. Sending another reply or editing a message while the thread is acknowledged returns it to **Submitted**. Amber **In progress** means the agent is working on the feedback. Green **Resolved** marks finished work. Resolved pins disappear when you close the conversation. Select a thread in **Resolved** or follow its link to see its pin again. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant returns the conversation to **Open** as **Submitted** and keeps its history.
+New threads start as **Submitted**. Purple **Acknowledged** means the agent has read the feedback and plans to start soon. Amber **In progress** means the agent is working on it. Blue **Responded** means the agent's reply or question needs your attention. Teal **Ready for review** means the work is ready for you to verify. Both handoff statuses stay in **Open** and appear in the conversation history. A reviewer reply or choice returns an acknowledged thread or either handoff status to **Submitted**. Editing acknowledged feedback also returns the thread to **Submitted** even after its status changes and notifies the agent of new feedback.
+
+Use the checkmark to mark a thread **Resolved** once you have reviewed the result. Resolved pins disappear when you close the conversation. Select a thread in **Resolved** or follow its link to see its pin again. To reopen a resolved thread, choose **Reopen** or send a reply. A reply from either participant on a resolved thread returns the conversation to **Open** as **Submitted** and keeps its history.
+
+Agents set the handoff statuses with `node <skill-dir>/canvas.mjs --status DIR ID responded --revision N` or `node <skill-dir>/canvas.mjs --status DIR ID ready-for-review --revision N`. Use the revision returned by the reply or question command, or read it with `--comments`.
 
 ## Download a page
 

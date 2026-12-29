@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setActivity } from './lib/activity.mjs';
 import { pageLink, serve, startWorker, stop, threadLinks } from './lib/lifecycle.mjs';
-import { formatThreads, statuses, updateThread } from './lib/threads.mjs';
+import { formatThreads, guardedStatuses, statuses, updateThread } from './lib/threads.mjs';
 import { waitForComments, watchComments } from './lib/watch.mjs';
 import { describeWorkspace, workspaceRoot } from './lib/workspace.mjs';
 import { linkTarget } from './web/link-target.js';
@@ -29,7 +29,8 @@ const usage = `Visual Canvas
   --decide DIR ID QUESTION_MESSAGE REVIEWER_MESSAGE CHOICE --revision N
                                       Record a choice based on a specific reviewer reply
   --status DIR ID STATUS [--revision N] Set status to ${statuses.join(', ')}
-                                      Acknowledgment and completion require N from --comments or a guarded reply
+                                      Require N for ${guardedStatuses.join(', ')}
+                                      Use N from --comments or the latest guarded command
   --activity DIR working [--label TEXT | --count N]
                                       Show a short label (up to 72 characters) or the number
                                       of items taken on. Expires after 15 minutes.
@@ -139,7 +140,7 @@ async function main([command, dir, ...args]) {
     case '--status': {
       const [id, value, flag, number] = args;
       const reply = command === '--reply';
-      const required = !reply && ['acknowledged', 'completed'].includes(value);
+      const required = !reply && guardedStatuses.includes(value);
       const guarded = args.length === 4 && validRevision(flag, number);
       checkArgs(guarded || (!required && args.length === 2),
         `${command} DIR ID ${reply ? 'TEXT' : 'STATUS'} ${required ? '--revision N' : '[--revision N]'}`);

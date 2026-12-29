@@ -293,8 +293,23 @@ test('new feedback prevents stale status changes from the viewer and CLI', async
   await assert.rejects(command('--reply', dir, id, 'Done', '--revision', '0'), /Thread changed/);
   assert.match((await command('--comments', dir)).stdout, /submitted · revision 1/);
   assert.match((await command('--reply', dir, id, 'Done', '--revision', '1')).stdout, /revision 2/);
-  await command('--status', dir, id, 'completed', '--revision', '2');
-  assert.match((await command('--comments', dir, '--all')).stdout, /completed · revision 3/);
+  let revision = 2;
+  for (const handoff of ['responded', 'ready-for-review']) {
+    await assert.rejects(command('--status', dir, id, handoff), /--revision/);
+    await assert.rejects(command('--status', dir, id, handoff, '--revision', '1'), /Thread changed/);
+    assert.equal((await post({ ...status, status: handoff, revision })).status, 400);
+    await command('--status', dir, id, handoff, '--revision', String(revision));
+    revision++;
+    await command('--reply', dir, id, 'Follow-up from the agent', '--revision', String(revision));
+    revision++;
+    assert.match((await command('--comments', dir)).stdout, new RegExp(handoff + ' · revision ' + revision));
+    const { thread } = await (await post({ action: 'reply', id, text: 'A reviewer follow-up' })).json();
+    revision++;
+    assert.equal(thread.status, 'submitted');
+    assert.equal(thread.reviewerRevision, revision);
+  }
+  await command('--status', dir, id, 'completed', '--revision', String(revision));
+  assert.match((await command('--comments', dir, '--all')).stdout, /completed · revision 9/);
 });
 
 test('reviewer changes preserve attribution and reject stale message positions', async t => {
@@ -645,6 +660,55 @@ test('the feedback listener skips history and agent activity and catches up afte
   });
 });
 
+test('comment reports remind agents about workspace activity without changing it', async t => {
+  const { dir } = await workspace(t);
+  const activityFile = join(dir, '.visual-canvas', 'activity.json');
+  const reminderHeading = /^Workspace activity reminder$/m;
+  const check = output => {
+    const sections = output.split(reminderHeading);
+    assert.equal(sections.length, 2, output);
+    const reminder = sections[1];
+    for (const state of ['working', 'done', 'idle']) {
+      assert.match(reminder, new RegExp(`--activity DIR ${state}\\b`));
+    }
+    assert.match(reminder, /milestones?\b/i);
+    assert.match(reminder, /reading\b/i);
+  };
+  const cursor = output => {
+    const match = output.match(/^Reviewer feedback cursor: ([a-f0-9]{64})\n/);
+    assert.ok(match, output);
+    return match[1];
+  };
+  const emptyFilters = [[], ['--all'], ['--thread', '1']];
+  for (const args of emptyFilters) check((await command('--comments', dir, ...args)).stdout);
+  const initial = (await command('--wait-comments', dir)).stdout;
+  check(initial);
+  const before = cursor(initial);
+  await assert.rejects(readFile(activityFile), { code: 'ENOENT' });
+
+  for (const text of ['First review', 'Second review']) {
+    await updateThread(dir, {
+      action: 'create', pageId: 'overview', anchor: { kind: 'point', x: 0, y: 0, label: 'Title' }, text,
+    }, 'user');
+  }
+  await command('--activity', dir, 'working', '--label', 'Updating the overview');
+  const activity = await readFile(activityFile, 'utf8');
+  for (const args of [[], ['--all'], ['--thread', '1,2']]) {
+    const { stdout } = await command('--comments', dir, ...args);
+    check(stdout);
+    assert.match(stdout, /First review/);
+    assert.match(stdout, /Second review/);
+  }
+  const snapshot = (await command('--wait-comments', dir, before)).stdout;
+  check(snapshot);
+  assert.match(snapshot, /Second review/);
+  const next = cursor(snapshot);
+  assert.notEqual(next, before);
+  const quiet = (await command('--wait-comments', dir, next, '--timeout', '1')).stdout;
+  assert.equal(quiet, `Reviewer feedback cursor: ${next}\n\nNo new reviewer feedback.\n`);
+  assert.equal(await readFile(activityFile, 'utf8'), activity);
+});
+
 test('activity accepts one short working label or a positive batch count', async t => {
   const { dir } = await workspace(t);
   const set = (...args) => command('--activity', dir, ...args);
@@ -751,6 +815,70 @@ test('only the agent can acknowledge the revision it read, and new feedback need
   await assert.rejects(ack('--revision', '9'), /submitted/i);
   await command('--status', dir, id, 'completed', '--revision', '9');
   await assert.rejects(ack('--revision', '10'), /submitted/i);
+  const read = async () => (await (await get(url, '/api/threads')).json()).threads[0];
+  const edit = async (index, text) => {
+    const response = await post({ action: 'edit', id, index, text, revision: (await read()).revision });
+    assert.equal(response.status, 200);
+    return (await response.json()).thread;
+  };
+  const { thread: withUnread } = await (await post({ action: 'reply', id, text: 'New detail' })).json();
+  const unread = await edit(7, 'New detail refined');
+  assert.deepEqual(unread.messages.slice(0, 7), withUnread.messages.slice(0, 7));
+  assert.equal(unread.messages.length, 8);
+  assert.equal(unread.messages[7].text, 'New detail refined');
+  await command('--status', dir, id, 'completed', '--revision', String(unread.revision));
+  const before = await read();
+  const { stdout: waiting } = await command('--wait-comments', dir);
+  const cursor = waiting.match(/^Reviewer feedback cursor: ([a-f0-9]{64})$/m)[1];
+  const corrected = await edit(0, 'Review the heading');
+  assert.equal(corrected.status, 'submitted');
+  assert.equal(corrected.reviewerRevision, corrected.revision);
+  assert.deepEqual(corrected.messages.slice(0, -1), before.messages);
+  assert.equal(corrected.messages.length, 9);
+  assert.equal(corrected.messages[8].author, 'user');
+  assert.equal(corrected.messages[8].text, 'Review the heading');
+  const { stdout: feedback } = await command('--wait-comments', dir, cursor, '--timeout', '1');
+  assert.match(feedback, /user \([^\n]+\): Review\n/);
+  assert.match(feedback, /user \([^\n]+\): \(edited\) Review the heading/);
+  assert.deepEqual(await edit(0, ' Review '), corrected);
+  assert.deepEqual(await edit(0, 'Review the heading'), corrected);
+  assert.deepEqual(await edit(8, 'Review the heading'), corrected);
+});
+
+test('saved acknowledgments protect earlier feedback and leave later replies editable', async t => {
+  const { dir } = await workspace(t);
+  const state = join(dir, '.visual-canvas');
+  await mkdir(state);
+  const at = second => `2026-01-01T00:00:0${second}.000Z`;
+  const original = { author: 'user', text: 'Original', at: at(0) };
+  await writeFile(join(state, 'threads.json'), JSON.stringify({ threads: [{
+    id: '1', revision: 4, pageId: 'overview', status: 'reviewed',
+    anchor: { kind: 'point', x: 0, y: 0, label: 'Title' },
+    messages: [
+      original,
+      { author: 'user', text: 'Edited after acknowledgment', at: at(0), editedAt: at(2) },
+      { author: 'user', text: 'Later reply', at: at(2) },
+    ],
+    history: [
+      { author: 'user', status: 'submitted', at: at(0) },
+      { author: 'agent', status: 'acknowledged', at: at(1) },
+      { author: 'user', status: 'submitted', at: at(2) },
+      { author: 'agent', status: 'reviewed', at: at(3) },
+    ],
+  }] }));
+  const url = await serve(dir);
+  const { token } = await (await get(url, '/api/workspace')).json();
+  const edit = (index, text, revision) => writeThread(url, token, { action: 'edit', id: '1', index, text, revision });
+  const { thread: revised } = await (await edit(1, 'Edited again', 4)).json();
+  assert.deepEqual(revised.messages.map(message => message.text), ['Original', 'Edited again', 'Later reply']);
+  const { thread: updated } = await (await edit(2, 'Updated later reply', 5)).json();
+  assert.deepEqual(updated.messages.map(message => message.text), ['Original', 'Edited again', 'Updated later reply']);
+  assert.equal(updated.status, 'reviewed');
+  const { thread: corrected } = await (await edit(0, 'Corrected original', 6)).json();
+  assert.equal(corrected.status, 'submitted');
+  assert.deepEqual(corrected.messages.slice(0, 3), updated.messages);
+  assert.deepEqual(corrected.messages[0], original);
+  assert.equal(corrected.messages[3].text, 'Corrected original');
 });
 
 test('one-shot watcher exits on a batch of six pins without claiming agent receipt', async t => {

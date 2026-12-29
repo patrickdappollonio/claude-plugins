@@ -6,6 +6,8 @@ const statuses = {
   submitted: { label: 'Submitted', action: 'submitted this thread', path: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18' },
   acknowledged: { label: 'Acknowledged', action: 'saw your feedback and will start soon', path: 'M2 12l5 5L18 6M11 15l2 2 9-9' },
   reviewed: { label: 'In progress', action: 'started work', path: 'M12 3a9 9 0 1 1-9 9M4 8l.5-1M7 4.5 8 4M12 7v5l3 2' },
+  responded: { label: 'Responded', action: 'responded', path: 'M4 4h16v12H9l-5 4V4M8 8h8M8 12h5' },
+  'ready-for-review': { label: 'Ready for review', action: 'marked this thread ready for review', path: 'M2 12s3-6 10-6 10 6 10 6-3 6-10 6-10-6-10-6ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z' },
   completed: { label: 'Resolved', action: 'resolved this thread', path: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 12l3 3 5-6' },
 };
 const reopened = { action: 'reopened this thread', path: 'M3 4v6h6M3 10a9 9 0 1 1 2 8' };
@@ -51,7 +53,8 @@ function chronological(thread) {
   }));
   // A follow-up awaiting acknowledgment is already visible as a message.
   const events = history.filter((event, i) => event.status !== 'submitted' ||
-    (i === 0 ? event.at !== thread.messages[0]?.at : history[i - 1].status !== 'acknowledged'));
+    (i === 0 ? event.at !== thread.messages[0]?.at :
+      !['acknowledged', 'responded', 'ready-for-review'].includes(history[i - 1].status)));
   const entries = thread.messages.map((message, index) => ({ ...message, index, kind: 'message' }));
   entries.splice(1, 0, ...events);
   return entries
@@ -147,9 +150,9 @@ function timelineEntry(group, compact, thread, { mutate, choose }) {
     if (message.question) {
       body.append(questionOptions(message.question, (id, choice, option) => choose(thread, id, choice, option)));
     }
-    if (message.editedAt) {
-      const edited = element('small', 'edited', 'edited by You');
-      edited.title = new Date(message.editedAt).toLocaleString();
+    if (message.correction || message.editedAt) {
+      const edited = element('small', 'edited', message.correction ? 'Edited' : 'edited by You');
+      edited.title = new Date(message.editedAt ?? message.at).toLocaleString();
       body.append(edited);
     }
   }
@@ -308,22 +311,46 @@ export class ThreadUI {
     byId('panelLocation').textContent = workspace.title;
     const titles = new Map(workspace.pages.map(page => [page.id, page.title]));
     if (workspace.board) titles.set('board', 'Board');
-    byId('openTab').setAttribute('aria-pressed', String(tab === 'open'));
-    byId('resolvedTab').setAttribute('aria-pressed', String(tab === 'resolved'));
     const shown = tab === 'open' ? open : resolved;
     const key = JSON.stringify([tab, selected, [...titles], shown.map((thread) => [thread, isStale(thread.id)])]);
     if (key === this.listKey) return;
     this.listKey = key;
+    const openTab = byId('openTab');
+    const resolving = tab === 'resolved' && openTab.ariaPressed === 'true' && !this.drawer.hidden &&
+      shown.some(thread => thread.id === selected);
+    const previousRow = resolving ? this.list.querySelector('.threadhead[aria-current]') : null;
+    const previousTop = previousRow?.dataset.thread === selected ? previousRow.getBoundingClientRect().top : null;
+    openTab.ariaPressed = String(tab === 'open');
+    byId('resolvedTab').ariaPressed = String(tab === 'resolved');
     const previousFocus = this.list.contains(document.activeElement) ? document.activeElement.dataset.thread : null;
     if (!shown.length) {
       this.list.replaceChildren(element('div', 'empty', 'No threads here yet.'));
       return;
     }
+    const createdAt = thread => {
+      const message = Date.parse(thread.messages[0]?.at);
+      const status = Date.parse(thread.history[0]?.at);
+      if (Number.isNaN(message)) return status || 0;
+      return Number.isNaN(status) ? message : Math.min(message, status);
+    };
+    shown.sort((a, b) => createdAt(b) - createdAt(a) || Number(b.id) - Number(a.id));
     this.list.replaceChildren(...shown.map((thread) =>
       this.threadRow(thread, thread.id === selected, isStale(thread.id), titles.get(thread.pageId))));
     if (previousFocus) {
       const focused = [...this.list.querySelectorAll('button')].find((item) => item.dataset.thread === previousFocus);
       focused?.focus({ preventScroll: true });
+    }
+    if (previousTop !== null) {
+      const row = this.list.querySelector('.threadhead[aria-current]');
+      const bounds = this.list.getBoundingClientRect();
+      const target = row.getBoundingClientRect();
+      if (target.top < bounds.top || target.bottom > bounds.bottom) {
+        this.list.scrollTop += target.top - bounds.top - (bounds.height - target.height) / 2;
+      }
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const offsetY = previousTop - row.getBoundingClientRect().top;
+      row.animate({ opacity: [.55, 1], translate: [`-24px ${offsetY}px`, 'none'] },
+        { duration: 240, easing: 'cubic-bezier(.2,.7,.25,1)' });
     }
   }
 
@@ -337,13 +364,14 @@ export class ThreadUI {
     const first = thread.messages[0];
     const body = element('span', 'thread-body');
     const summary = clip(first?.text || 'Thread ' + thread.id, 180);
-    body.append(element('span', 'summary', first?.editedAt ? 'Edited by You · ' + summary : summary));
+    body.append(element('span', 'summary', first?.editedAt && !first.correction ? 'Edited by You · ' + summary : summary));
     const header = first && messageHeader(first);
     const replies = thread.messages.length - 1;
     if (replies > 0) {
       header.append(element('span', 'reply-count', replies === 1 ? '1 reply' : replies + ' replies'));
       const latest = thread.messages.at(-1);
-      const author = authorName(latest) + (latest.editedAt ? ' (edited by You)' : '');
+      const edit = latest.correction ? ' (Edited)' : latest.editedAt ? ' (edited by You)' : '';
+      const author = authorName(latest) + edit;
       body.append(element('span', 'preview', author + ': ' + clip(latest.text, 122)));
     }
 

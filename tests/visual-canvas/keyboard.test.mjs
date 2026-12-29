@@ -59,9 +59,14 @@ for (const type of ['board', 'document', 'canvas']) {
     await keys.press('ArrowLeft');
     await keys.type('!');
     const saved = page.waitForResponse(r => r.url().endsWith('/api/threads') && r.request().method() === 'POST');
-    await keys.press('Control+Enter');
+    if (type === 'document') {
+      await keys.press('End');
+      await keys.press('Shift+Enter');
+      await keys.type('Next');
+    }
+    await keys.press(type === 'document' ? 'Enter' : 'Control+Enter');
     const { thread } = await (await saved).json();
-    assert.equal(thread.messages[0].text, 'Revie!w');
+    assert.equal(thread.messages[0].text, type === 'document' ? 'Revie!w\nNext' : 'Revie!w');
     if (type === 'board') {
       assert.equal(thread.anchor.kind, 'preview');
       assert.equal(thread.anchor.childId, 'two');
