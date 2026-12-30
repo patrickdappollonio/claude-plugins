@@ -99,7 +99,7 @@ Use the renderer inside the installed skill's own directory. Do not run the `vis
 2. The page is a markdown file in that directory, named after the decision. Diagrams go in `mermaid` fences and comparisons in tables; `<skill>/shared/authoring-guide.md` has the syntax. **Never use a `question` or `ask` fence**: it puts an answer box on the page.
 3. Lint it and fix every finding: `node "<skill>/server/bin/visual-docs-lint.js" "<file>"`.
 4. Serve it: `node "<skill>/server/bin/visual-docs-server.js" --serve "<directory>"`. It starts in the background, prints the address, and listens on this machine only.
-5. When the session ends or the user says they are done with the page: `node "<skill>/server/bin/visual-docs-server.js" "<directory>" --stop`.
+5. When the session ends or the user says they are done with the page: `node "<skill>/server/bin/visual-docs-server.js" "<directory>" --stop`. A `--local` folder stays in the project: give its path then and offer to delete it, and delete it only on a yes.
 
 A harness with a sandbox may block the server from listening. Run steps 4 and 5 outside the sandbox when the harness allows it; when it does not, take the next renderer.
 
