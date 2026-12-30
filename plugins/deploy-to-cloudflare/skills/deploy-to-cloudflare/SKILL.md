@@ -290,13 +290,14 @@ Create three workflows under `.github/workflows/`, from `github-actions.md` for 
 | --- | --- | --- |
 | `publish.yaml` | A push to `<default-branch>`, and a weekly schedule if wanted | Checks, builds, then `cf deploy`. Shows on GitHub as a `Production` deployment. |
 | `check.yaml` | Every pull request | Checks and builds; then `cf previews deploy` and a comment with the address. Shows as a `Preview` deployment. |
-| `preview-cleanup.yaml` | A pull request closing | Deletes that pull request's preview and marks its deployment inactive. |
+| `preview-cleanup.yaml` | A pull request being merged, or closed without a merge | Deletes that pull request's preview and marks its deployment inactive. |
 
 These hold for every version of them:
 
 - The `environment:` block on a job is what makes GitHub record a deployment. Keep it.
 - The preview jobs run only for pull requests from the repository itself, and never for Dependabot.
 - Never print the raw output of `cf` or Wrangler: anyone can read the logs of a public repository, and the output names the account ID in every API error and can carry an email address. From the JSON of a preview, print the addresses only. Send everything else through the `redact` filter of the workflows, which hides both and leaves the error readable.
+- `preview-cleanup.yaml` is part of every setup, for a static and a server-rendered site alike. Add it without asking. Leave it out only when the user says, without being offered the choice, that they want to keep previews after a pull request closes. Then tell them once that old previews stay online, still show as active on GitHub, and count toward the limit in `previews.md` until someone deletes them.
 - `preview-cleanup.yaml` runs on `pull_request_target`, because GitHub starts no `pull_request` workflow for a pull request that has a merge conflict, and its preview would stay behind. Its job holds the Cloudflare token and checks out the default branch. Never give that checkout a `ref:`, and never build or install the pull request's code in that job.
 - Do not fail a deploy because `curl` from the runner got a `403`. Cloudflare can answer GitHub's machines that way while visitors get the site.
 
@@ -418,5 +419,5 @@ Answer these when the question comes up. Do not open with them.
 - [ ] The dry run passed, and the workflows were parsed and linted
 - [ ] Production answers on the domain, and the old DNS rows are saved
 - [ ] The user was reminded to protect the previews; once they did, an address was requested without signing in and the answer quoted to them
-- [ ] Closing a pull request deleted its preview, and GitHub shows its deployment as inactive
+- [ ] Merging or closing a pull request deleted its preview, and GitHub shows its deployment as inactive (skip only if the user asked to keep old previews)
 - [ ] The old host's files, its domain setting, and its tokens are cleaned up, or listed for the user
