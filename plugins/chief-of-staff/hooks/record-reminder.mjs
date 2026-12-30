@@ -186,9 +186,9 @@ try {
     mine = own;
   } else {
     others = worktreeRecords(root);
+    if (existsSync(shared)) others.push(shared);
     const matches = input.session_id ? others.filter((file) => sessionOf(file) === input.session_id) : [];
     if (matches.length === 1) mine = matches[0];
-    else if (others.length === 0 && existsSync(shared)) others = [shared];
   }
 
   if (mine) {

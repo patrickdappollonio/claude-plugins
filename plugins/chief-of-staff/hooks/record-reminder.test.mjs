@@ -356,6 +356,7 @@ function writeNotes(w, name, session = 'other', dir = w.notes) {
 
 const certain = (file) => `This session is in chief-of-staff mode and its record is at ${file}. Now ${read}`;
 const hedged = (file, draft = '') => `A chief-of-staff record exists at ${file}. If this session is in chief-of-staff mode, ${read}${draft} If it is not, ignore this line.\n`;
+const several = (...files) => `Chief-of-staff records exist at ${files.join(' and ')}. If this session is in chief-of-staff mode, ${read.replace('the record,', 'the one record that is this session\'s,')} If it is not, ignore this line.\n`;
 
 test('a work tree record with this session\'s ID is this session\'s record', () => {
   const w = notesWorld();
@@ -388,7 +389,7 @@ test('several work tree records of other sessions are each named, with no draft 
   const w = notesWorld();
   const a = writeNotes(w, 'a.md');
   const b = writeNotes(w, 'b-2.md');
-  assert.equal(run(w, { session_id: 's1' }), `Chief-of-staff records exist at ${a} and ${b}. If this session is in chief-of-staff mode, ${read.replace('the record,', 'the one record that is this session\'s,')} If it is not, ignore this line.\n`);
+  assert.equal(run(w, { session_id: 's1' }), several(a, b));
 });
 
 test('a work tree record is found from a subdirectory', () => {
@@ -415,12 +416,38 @@ test('a scratchpad record wins over a work tree record', () => {
   assert.equal(run(w, { session_id: 's1' }), `${own(w)}${w.draft}\n`);
 });
 
-test('a work tree record wins over a record in the shared directory', () => {
+function sharedDir(w) {
+  const dir = join(w.root, 'chief-of-staff-repo');
+  mkdirSync(dir);
+  return dir;
+}
+
+test('a work tree record and a record in the shared directory are each named when neither has this session\'s ID', () => {
   const w = notesWorld();
   const file = writeNotes(w, 'fix-login.md');
-  const shared = join(w.root, 'chief-of-staff-repo');
-  mkdirSync(shared);
+  const shared = sharedDir(w);
   writeRecord(shared, recordLines('feat', 'main', w.base));
+  assert.equal(run(w, { session_id: 's1' }), several(file, join(shared, 'chief-of-staff-record.md')));
+});
+
+test('a record in the shared directory with this session\'s ID is this session\'s, beside a work tree record of another session', () => {
+  const w = notesWorld();
+  writeNotes(w, 'fix-login.md');
+  const file = writeNotes(w, 'chief-of-staff-record.md', 's1', sharedDir(w));
+  assert.equal(run(w, { session_id: 's1' }), `${certain(file)}${w.draft}\n`);
+});
+
+test('two records with this session\'s ID are each named, and neither is taken as this session\'s', () => {
+  const w = notesWorld();
+  const a = writeNotes(w, 'a.md', 's1');
+  const b = writeNotes(w, 'b.md', 's1');
+  assert.equal(run(w, { session_id: 's1' }), several(a, b));
+});
+
+test('a session ID on any line but the fifth does not make the record this session\'s', () => {
+  const w = notesWorld();
+  const file = join(w.notes, 'fix-login.md');
+  writeFileSync(file, `${[...recordLines('feat', 'main', w.base), '', 'Session: s1'].join('\n')}\n`);
   assert.equal(run(w, { session_id: 's1' }), hedged(file, w.draft));
 });
 
