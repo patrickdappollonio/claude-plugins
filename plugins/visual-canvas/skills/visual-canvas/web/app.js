@@ -780,6 +780,13 @@ function watchActivity(events) {
       translate: 'none', opacity: getComputedStyle(pill).opacity };
   }
 
+  // A canceled CSS animation never restarts on its own, so the halo keeps running.
+  function cancelMoves() {
+    for (const animation of pill.getAnimations()) {
+      if (animation.animationName !== 'halo') animation.cancel();
+    }
+  }
+
   function hide(immediate = false) {
     if (pill.hidden) return;
     const finish = () => {
@@ -787,7 +794,7 @@ function watchActivity(events) {
       text.textContent = '';
     };
     const from = frame();
-    for (const animation of pill.getAnimations()) animation.cancel();
+    cancelMoves();
     if (reduced.matches || immediate) return finish();
     pill.disabled = true;
     const exit = pill.animate([from, { ...from, opacity: 0 }], { duration: 160, fill: 'forwards' });
@@ -799,7 +806,7 @@ function watchActivity(events) {
 
   function show(message, done = false, open = true) {
     const from = pill.hidden ? null : frame();
-    for (const animation of pill.getAnimations()) animation.cancel();
+    cancelMoves();
     pill.disabled = false;
     pill.hidden = false;
     pill.classList.toggle('done', done);

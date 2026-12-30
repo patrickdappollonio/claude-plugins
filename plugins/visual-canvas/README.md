@@ -64,7 +64,7 @@ On desktop, **Threads** opens alongside the artifact, even before anyone leaves 
 
 A dot by the page selector means another page has unseen changes. Open the selector to find new pages, updated content, or changes to conversations. Visiting a page clears its dot. The open thread count stays visible until those threads are resolved.
 
-While the agent works on the shared canvas, three dots appear at the bottom center. The indicator can describe a task or show how many items the agent is handling. Click to minimize it, then click the dots in the lower right to reopen it. On phones, the dots sit beside the board and document zoom controls when space allows. A green check marks completion for six seconds of viewing time. Switching tabs or focusing another window pauses the countdown.
+While the agent works on the shared canvas, three dots appear at the bottom center. The indicator can describe a task or show how many items the agent is handling. Click to minimize it, then click the dots in the lower right to reopen it. While the agent works and the indicator is open, a soft halo pulsates around it; the halo stays steady when your system asks for reduced motion. On phones, the dots sit beside the board and document zoom controls when space allows. A green check marks completion for six seconds of viewing time. Switching tabs or focusing another window pauses the countdown.
 
 The skill signals activity with `node <skill-dir>/canvas.mjs --activity DIR working`, optionally adding `--label "Adjusting the page headings"` or `--count 7`. It sends `done` on success or `idle` to clear the indicator. Activity is shared across the workspace. The comment listener and thread statuses do not trigger it. An interrupted task clears after 15 minutes without a refresh.
 
