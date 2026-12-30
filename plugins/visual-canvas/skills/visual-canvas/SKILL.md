@@ -28,7 +28,7 @@ Preserve any source Markdown. Write the plan or recap as a separate self-contain
 
 ## Build the workspace
 
-Replace `<skill-dir>` with the installed directory containing this file and `canvas.mjs`. Never write there. Use the existing writable workspace as `DIR` in every command. For a new review, use the user’s chosen directory or run `node <skill-dir>/canvas.mjs --docdir` for a temporary path.
+Replace `<skill-dir>` with the installed directory containing this file and `canvas.mjs`. Never write there. Use the existing writable workspace as `DIR` in every command. For a new review, use the user’s chosen directory or run `node <skill-dir>/canvas.mjs --docdir` for a throwaway path. When your harness gives you no scratch directory of your own, add `--local`.
 
 Write self-contained HTML files and a `canvas.json` like this one. A directory of HTML files also works without a manifest. To try the examples, copy `examples/demo` into a writable workspace.
 

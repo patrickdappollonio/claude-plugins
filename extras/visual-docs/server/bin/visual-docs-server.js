@@ -3,6 +3,7 @@ import { startServer, readComments, renderCommentsMarkdown, setCommentStatus } f
 import { readPluginVersion } from '../lib/version.js';
 import { PREF_SCHEMA, prefsFile, readPrefs, sanitizePrefs, updatePrefs } from '../lib/prefs.js';
 import { buildExportHtml, docStem } from '../lib/export.js';
+import { localScratch } from '../lib/scratch.js';
 import { resolve, join, dirname, basename } from 'node:path';
 import { statSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, realpathSync, openSync, closeSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -37,6 +38,8 @@ Options:
   --no-watch       Disable live reload
   --docdir         Print a fresh, session-scoped docs directory and exit
                    (cross-platform temp dir; write your .md there, then serve it)
+  --local          With --docdir: create the directory in the project's
+                   git-ignored .agent-scratch/ instead of the temp dir
   --serve          Start in the background and print the URL, then return
                    (cross-platform; no nohup/& needed)
   --comments <dir> [<path.md>]
@@ -236,16 +239,20 @@ const CANNOT_STOP = 'Cannot stop it from here: its PID is not visible and this p
 
 const args = process.argv.slice(2);
 
-// `--docdir`: print a fresh, session-scoped documents directory and exit. Cross-
-// platform (os.tmpdir() → %TEMP% on Windows, /tmp or $TMPDIR on Unix), scoped by
-// VISUAL_DOCS_SESSION_ID (agent-agnostic — any platform can export one) so it's
-// unique per session, else by pid (fresh each run, no overlap with other
-// projects). Skills call this instead of hand-building /tmp paths.
+// `--docdir`: print a documents directory and exit. It is under the OS temp dir, or the
+// project's .agent-scratch/ with --local, and unique per session or else per run.
 if (args.includes('--docdir')) {
   const safe = (s) => String(s || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
   const sess = safe(process.env.VISUAL_DOCS_SESSION_ID) || String(process.pid);
   const name = `${safe(basename(process.cwd())) || 'docs'}-${sess}`;
-  const dir = join(tmpdir(), 'visual-docs', name);
+  let parent;
+  try {
+    parent = args.includes('--local') ? localScratch('visual-docs') : join(tmpdir(), 'visual-docs');
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  const dir = join(parent, name);
   mkdirSync(dir, { recursive: true });
   process.stdout.write(dir + '\n');
   process.exit(0);

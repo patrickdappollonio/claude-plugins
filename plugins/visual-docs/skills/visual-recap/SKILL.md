@@ -48,11 +48,13 @@ Do not print this checklist into your reply — its only visible trace is the co
 
 ### 3. Write the recap file
 
-Directory selection and serving are identical to the visual-plan skill. Default to a fresh, session-scoped temp directory resolved by the server itself — cross-platform (OS temp dir under the hood), unique per session so it starts empty every session and never overlaps another project's recaps. Don't hand- build paths; run this, and it **prints the directory** — reuse that path (referred to below as `$DIR`). Use a user-chosen repo path only if they want it kept:
+Directory selection and serving are identical to the visual-plan skill. Default to a fresh, session-scoped throwaway directory resolved by the server itself — cross-platform (the OS temp dir unless you pass `--local`), unique per session so it starts empty every session and never overlaps another project's recaps. Don't hand- build paths; run this, and it **prints the directory** — reuse that path (referred to below as `$DIR`). Use a user-chosen repo path only if they want it kept:
 
 ```
 node "${CLAUDE_PLUGIN_ROOT}/skills/visual-recap/server/bin/visual-docs-server.js" --docdir
 ```
+
+When your harness gives you no scratch directory of your own, add `--local`.
 
 **The renderer ships inside this skill's own directory**, so `server/` is always a sibling of this `SKILL.md`. `${CLAUDE_PLUGIN_ROOT}` is where the plugin is installed, and Claude Code sets it automatically for plugin installs. **If it is not set** — a skill-only install such as `npx skills`, or any other agent platform — replace `${CLAUDE_PLUGIN_ROOT}/skills/visual-recap` with the directory this skill was loaded from (agents are told it at load time; Claude Code prints it as *"Base directory for this skill"*) in this and every command below.
 
