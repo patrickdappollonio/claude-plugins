@@ -32,7 +32,7 @@ let threadsLoaded = false;
 let tab = 'open';
 let selected = null;
 let pendingResolution = null;
-let focusReplyOnOpen = false;
+let selectionOptions = {};
 let returningToPage = false;
 let draft = null;
 const drafts = new Map();
@@ -55,7 +55,7 @@ const surface = new Surface(main, {
 
 const threadUI = new ThreadUI({
   mutate,
-  select: (id) => selectThread(id, { reveal: true }),
+  select: (id) => selectThread(id, { reveal: true, fromSidebar: true }),
   close: closeFloat,
   editDraft: value => {
     draft.text = value;
@@ -597,17 +597,18 @@ function closeFloat(focus = true, { updateLocation = true, preservePosition = fa
   if (focus !== false) (pin ?? commentButton).focus({ preventScroll: true });
 }
 
-function selectThread(id, { reveal = false, push = true, focusReply = false } = {}) {
+function selectThread(id, options = {}) {
+  const { reveal = false, push = true } = options;
   const thread = threads.find((item) => item.id === id);
   if (!thread) return;
   if (thread.pageId !== route && hasPage(thread.pageId)) {
-    return navigate(thread.pageId, false, () => selectThread(id, { reveal, push, focusReply }));
+    return navigate(thread.pageId, false, () => selectThread(id, options));
   }
   draft = null;
   surface.clearLink();
   const opening = threadUI.thread?.id !== id;
   selected = id;
-  focusReplyOnOpen = focusReply;
+  selectionOptions = options;
   tab = thread.status === 'completed' ? 'resolved' : 'open';
   writeLocation(push);
   if (reveal) setMarkersVisible(true);
@@ -625,9 +626,11 @@ function selectThread(id, { reveal = false, push = true, focusReply = false } = 
 
 function finishThreadSelection(opening) {
   positionFloat();
-  if (opening) threadUI.scrollToBottom();
-  const focusTarget = focusReplyOnOpen ? threadUI.editor : threadUI.closeButton;
-  focusReplyOnOpen = false;
+  const { focusReply, fromSidebar } = selectionOptions;
+  selectionOptions = {};
+  if (fromSidebar) threadUI.scrollToLatestMessage();
+  else if (opening) threadUI.scrollToBottom();
+  const focusTarget = focusReply ? threadUI.editor : threadUI.closeButton;
   focusTarget.focus({ preventScroll: true });
 }
 
@@ -1030,11 +1033,6 @@ document.addEventListener('click', (event) => {
   if (!switchMenu.hidden && !event.target.closest('#board,#boardBtn')) toggleSwitcher(false);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing &&
-      event.target.matches('#newText,.reply')) {
-    event.preventDefault();
-    if (!event.repeat && event.target.value.trim()) event.target.form.requestSubmit();
-  }
   if (event.key !== 'Escape' || document.querySelector('.comment-dialog[open], .comment-menu:popover-open')) return;
   if (placing) {
     setPlacing(false);

@@ -46,7 +46,7 @@ test('a focused draft stays editable when the visual viewport shrinks above its 
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   assert.equal(await editor.isVisible(), true);
   await page.keyboard.type(' text');
-  assert.equal(await editor.inputValue(), 'Draft text');
+  assert.equal(await editor.evaluate(node => node.value), 'Draft text');
   const send = page.locator('#newform .send');
   assert.ok(await send.evaluate(el => el.getBoundingClientRect().bottom <= visualViewport.offsetTop + visualViewport.height));
   await send.tap();
