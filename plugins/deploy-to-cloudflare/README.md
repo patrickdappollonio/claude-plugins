@@ -19,9 +19,12 @@ Files are free and unlimited on Cloudflare. Server code has a free allowance.
 
 ## Frameworks
 
-| Framework | Tool |
+A static site deploys with `cf`, whatever built it. For a server-rendered site, the tool depends on the framework:
+
+| Framework, server-rendered | Tool |
 |---|---|
-| Astro, React Router, Next.js 16 or later | `cf` |
+| Astro 7.5 or later, React Router, Next.js 16 or later | `cf` |
+| Astro before 7.5 | Wrangler, for now, or `cf` once Astro is updated: your choice |
 | SvelteKit, older Next.js, OpenNext | Wrangler, for now |
 | Others | Follows Cloudflare's current guide |
 

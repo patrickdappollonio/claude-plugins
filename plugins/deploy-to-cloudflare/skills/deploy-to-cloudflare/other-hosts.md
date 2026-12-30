@@ -23,16 +23,74 @@ Guide: `developers.cloudflare.com/workers/static-assets/migration-guides/migrate
 
 | Pages | Workers with `cf` |
 | --- | --- |
-| `pages_build_output_dir`, or the output directory in the dashboard | The directory given to `cf deploy <build-dir>`. Delete the setting |
+| `pages_build_output_dir`, or the output directory in the dashboard | The directory given to `cf deploy <build-dir>`, or `assetsDirectory` in `wrangler.config.ts` when the project has a `functions/` folder. Delete the setting |
 | A `404.html` or single-page app that Pages recognized by itself | `assets.notFoundHandling`: `"404-page"` or `"single-page-application"`. Workers does not guess |
-| `functions/` | One Worker file. `npx wrangler pages functions build --outdir=./dist/worker/` compiles the folder into `dist/worker/index.js`; use that as the `entrypoint`, with `ASSETS: bindings.assets()` in `env`. The site is then server-rendered: read `server-rendered.md` |
-| `_worker.js` | The `entrypoint`, moved out of the output directory so it is not served as a file |
+| `functions/` | One Worker file, compiled from the folder and used as the `entrypoint`. The site then has server code: follow *A project with a `functions/` folder* below, and read `server-rendered.md` |
+| `_worker.js` | The `entrypoint`, moved out of the output directory so it is not served as a file. Then the steps of *A project with a `functions/` folder* below, without the compile |
 | `_routes.json` and `_middleware` | `assets.runWorkerFirst`, with the paths whose code must run before the files. `/api/*` does not match `/api` there: list both |
 | Variables and storage of the project | `env` in `cloudflare.config.ts`, for production and for previews |
 | `_headers` and `_redirects` | The same files, unchanged |
 | `<project>.pages.dev` | Stays with the Pages project. If people use that address, say it does not come along |
 
 `runWorkerFirst` does not limit the code to those paths: a request that matches no file still reaches it. When `_routes.json` kept the code away from some paths, check the path in the code too.
+
+### A project with a `functions/` folder
+
+The folder becomes one Worker file, and the site becomes a Worker with code and files. `cf deploy` then takes no directory: with an `entrypoint` in the configuration, `cf deploy <build-dir>` stops with `Omit the directory so cf can build and include its server-side code`. Wrangler compiles the folder, and `cf` builds the Worker through Wrangler.
+
+1. **Packages.** `npm install --save-dev --save-exact cf wrangler`. `cf` needs `wrangler` 4.163.0 or later in `package.json` for this kind of project. Without it, `cf build` stops with `No Cloudflare dev server is installed`.
+2. **Compile the folder**, into a directory outside `<build-dir>`, so that the code is never served as a file:
+
+   ```bash
+   npx wrangler pages functions build --outdir=./functions-build/
+   ```
+
+   It writes `functions-build/index.js`. It works on this machine only: it needs no login and sends nothing to Cloudflare. Add `functions-build/` to `.gitignore`.
+3. **Configuration.** Two files at the repository root. Take `compatibilityDate` and `compatibilityFlags` from the Pages project, in its `wrangler.toml` or in its settings in the dashboard, and not today's date: a new date changes how the code runs.
+
+   ```ts
+   // cloudflare.config.ts
+   import { bindings, defineConfig } from "cf/config";
+
+   export default defineConfig({
+     worker: {
+       name: "<worker-name>",
+       compatibilityDate: "<date of the Pages project>",
+       entrypoint: "./functions-build/index.js",
+       assets: {
+         htmlHandling: "auto-trailing-slash",
+         notFoundHandling: "404-page",
+       },
+       env: {
+         ASSETS: bindings.assets(),
+       },
+     },
+   });
+   ```
+
+   ```ts
+   // wrangler.config.ts
+   import { defineWranglerConfig } from "wrangler/experimental-config";
+
+   export default defineWranglerConfig({
+     assetsDirectory: "./<build-dir>",
+   });
+   ```
+
+   Add the `domains`, `workersDev`, and `previewUrls` lines of step 4, the project's variables and storage under `env`, and `assets.runWorkerFirst` as the table says.
+4. **Check it** before any workflow exists. Run the site's build, then the compile, then `CF_SEND_TELEMETRY=false npx cf deploy --dry-run`. Afterward `.cloudflare/output/v1/workers/default/` must hold `worker.config.json` and an `assets` folder with the site's files.
+5. **Workflows.** Take `publish.yaml` and `check.yaml` from `server-rendered.md`. Here `cf` runs neither the site's build nor the compile, so add this step in three places: before the step that runs `npx cf build`, before the one that runs `npx cf deploy --dry-run`, and before the one that runs `npx cf previews deploy`. Leave out its first line when the site has no build.
+
+   ```yaml
+   - name: Build site and compile functions
+     run: |
+       npm run build
+       npx wrangler pages functions build --outdir=./functions-build/
+   ```
+
+**When the check of step 4 stops.** `cf` builds some frameworks itself and then does not use this setup: the dry run stops, for example with `cf can only run <framework> projects as static sites`, or the output is not there. Do not work around it. That site deploys with Wrangler for now: write the `wrangler.jsonc` of the guide (`main`, `assets.directory`, `assets.binding`), keep the compile step, and take the workflows from *A site that stays on Wrangler* in `server-rendered.md`.
+
+### The domain and the old project
 
 The switch of the domain has one more step than others. The user deletes the `CNAME` row that points at `pages.dev`, and removes the domain from the Pages project. `domain-switch.md` has the clicks.
 

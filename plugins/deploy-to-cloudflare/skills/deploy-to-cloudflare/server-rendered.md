@@ -13,7 +13,8 @@ Four things differ from a static site:
 
 | Framework | Tool | Guide |
 | --- | --- | --- |
-| Astro | `cf`, with `@astrojs/cloudflare` | `web-apps/astro/` |
+| Astro 7.5 or later | `cf`, with `@astrojs/cloudflare` 15 or later | `web-apps/astro/` |
+| Astro before 7.5 | Wrangler, or `cf` after an update of Astro: see below | `web-apps/astro/` |
 | Next.js 16 or later | `cf`, through vinext | `web-apps/nextjs/` |
 | React Router 8 | `cf`, with `@cloudflare/vite-plugin` | `web-apps/react-router/` |
 | SvelteKit | Wrangler: `cf init` refuses it | `web-apps/sveltekit/` |
@@ -21,6 +22,13 @@ Four things differ from a static site:
 | TanStack Start, Nuxt, and the rest | Decide from the guide | `web-apps/tanstack-start/`, `web-apps/more-web-frameworks/` |
 
 The guides are under `developers.cloudflare.com/workers/framework-guides/`. Read the one for this framework before you write anything: support changes from month to month. Most of them still show Wrangler commands; `developers.cloudflare.com/cf/wrangler/reference/` gives the `cf` form of each setting.
+
+**Astro before 7.5.** Read the version of `astro` from `package.json` before you propose a tool. `cf` stops on Astro 6 or older with `cf only supports Astro 7 or later`, and `@astrojs/cloudflare` 15, the first adapter that reads `cloudflare.config.ts`, needs Astro 7.5 (check with `npm view @astrojs/cloudflare peerDependencies`). Give the user the choice:
+
+- **Update Astro first**, in a pull request of its own that deploys nothing, and then follow this file. From 7.0 to 7.4 it is a small update. From 6 or older it is a major upgrade that can change the site's code, and it is work of its own: `docs.astro.build/en/guides/upgrade-to/v7/`, and *Upgrading to v15* in `docs.astro.build/en/guides/integrations-guide/cloudflare/` for the adapter.
+- **Stay on Wrangler**, with the adapter made for that Astro (`@astrojs/cloudflare` 14 for Astro 7.0 to 7.4, 13 for Astro 6, 12 for Astro 5), its settings in `wrangler.jsonc`, and the workflows of *A site that stays on Wrangler*. Nothing has to change in the site's code.
+
+A static Astro site is not affected: it deploys as files, whatever its version.
 
 **A Next.js 16 site on OpenNext.** `cf build` converts it to vinext without saying so. vinext is a different implementation of Next.js, and it is in beta. Ask the user first, with this choice: stay on OpenNext and Wrangler, or move to vinext after `npx vinext check` shows what it does not support.
 
@@ -32,7 +40,7 @@ Add the `domains`, `workersDev`, and `previewUrls` lines of step 4 to each. Use 
 
 ### Astro
 
-Install the adapter that belongs to the site's version of Astro, `npm install @astrojs/cloudflare`. Astro 7.5 needs Node.js 22.23.4 or later, more than `cf` does.
+This needs Astro 7.5 or later; for an older one, see *Astro before 7.5* above. Install the adapter, version 15 or later: `npm install @astrojs/cloudflare`. Astro 7.5 needs Node.js 22.23.4 or later, more than `cf` does.
 
 ```js
 // astro.config.mjs
@@ -65,6 +73,34 @@ export default defineConfig({
 ```
 
 The adapter adds storage for sessions by itself: a KV binding named `SESSION`, which Cloudflare creates at the first deploy. The token therefore needs `workers_kv_storage` (step 3). Pages that are the same for everybody can stay files, with `export const prerender = true`.
+
+**Sessions in previews.** That storage exists for production only. The binding the adapter adds has no ID, `cf deploy` creates the namespace for it, and a preview upload leaves out a KV binding that has no ID. A page that uses sessions then fails in every preview and works in production. Search the site for `Astro.session` and `context.session`. No hit: nothing to do. A hit: give previews a namespace of their own, in three steps.
+
+1. Create it. It changes the account, so it needs its own yes: `npx cf kv namespaces create --title <worker-name>-preview-sessions`. The answer holds its ID. The user can also create it in the dashboard, at `https://dash.cloudflare.com/?to=/:account/workers/kv/namespaces`, and read the ID to you.
+2. Declare the binding yourself, with the function form of the configuration. The adapter then leaves it alone:
+
+   ```ts
+   // cloudflare.config.ts
+   import { bindings, defineConfig } from "cf/config";
+   import * as entrypoint from "@astrojs/cloudflare/entrypoints/server" with { type: "cf-worker" };
+
+   export default defineConfig(({ isPreview }) => ({
+     worker: {
+       name: "<worker-name>",
+       compatibilityDate: "<YYYY-MM-DD>",
+       compatibilityFlags: ["global_fetch_strictly_public"],
+       entrypoint,
+       env: {
+         ASSETS: bindings.assets(),
+         // Without an ID, cf deploy creates the namespace; a preview upload drops a KV binding that has none.
+         SESSION: isPreview ? bindings.kv({ id: "<preview-kv-id>" }) : bindings.kv(),
+       },
+       observability: { enabled: true },
+     },
+   }));
+   ```
+
+3. Have the user open, on the next preview, a page that uses a session, and tell you that it answers. All previews share that namespace: say so to the user.
 
 ### Next.js 16, through vinext
 
@@ -169,7 +205,7 @@ Keep `public/_headers` for the files. Astro and SvelteKit add the caching rule f
 **A preview that is bound to the production database writes to the production database.** The same `id` means the same data. Give previews their own:
 
 ```ts
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 export default defineConfig(({ isPreview }) => ({
   worker: {
@@ -183,6 +219,8 @@ export default defineConfig(({ isPreview }) => ({
       UPLOADS: bindings.r2({ name: isPreview ? "<preview-bucket>" : "<production-bucket>" }),
       API_KEY: bindings.secret(),
     },
+    // A preview upload stops at any trigger, and none of them runs in a preview.
+    triggers: isPreview ? [] : [triggers.scheduled({ schedule: "0 3 * * *" })],
   },
 }));
 ```
@@ -191,15 +229,19 @@ export default defineConfig(({ isPreview }) => ({
 - All previews share the preview database. Say so to the user.
 - A Durable Object bound by name (`bindings.durableObject({ worker, exportName })`) is the production one, even in a preview. Reach it through `ctx.exports` in the code and each preview gets its own.
 - A message that a preview sends to a production queue, and a call it makes to another Worker, reach production. Give previews a queue of their own. Scheduled jobs and queue consumers do not run in a preview. See `developers.cloudflare.com/workers/previews/resources/`.
+- **A configuration with `triggers` cannot be uploaded as a preview.** Scheduled jobs (`triggers.scheduled`), routes (`triggers.fetch`), queue consumers (`triggers.queue`), and the other triggers all count, and the preview job stops with ``Preview uploads from Build Output don't support the `triggers` field.`` Return an empty list for a preview, as the last line of the example does. Production keeps its triggers, and `domains` is not a trigger: leave it as it is.
 
 **Secrets.** Declare each one as `bindings.secret()`. The first deploy of a new Worker stops when a declared secret has no value, with `The following required secrets have not been set`, so the deploy has to bring the values along. The user stores each value as a GitHub secret, a test value for previews and the real one for production. The deploy step writes them to a file that is gone when the job ends, and passes it with `--secrets-file`:
 
 ```yaml
 - name: Deploy to Cloudflare
   run: |
+    set -o pipefail
+    # cf names the account ID in API errors; it and email addresses stay out of a log anyone can read.
+    redact() { sed -E -e 's/[0-9a-f]{32}/[hidden]/g' -e 's/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/[hidden]/g'; }
     secrets_file="$RUNNER_TEMP/secrets.json"
     jq -n '{API_KEY: env.API_KEY}' > "$secrets_file"
-    npx cf deploy --prebuilt --secrets-file "$secrets_file"
+    npx cf deploy --prebuilt --secrets-file "$secrets_file" 2>&1 | redact
   env:
     API_KEY: ${{ secrets.API_KEY }}
     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
@@ -210,7 +252,7 @@ In the preview step, write the file the same way from a secret such as `PREVIEW_
 
 ## Workflows
 
-`preview-cleanup.yaml` is the one in `github-actions.md`, unchanged, and so are the notes there on versions, Node.js, and placeholders. The other two follow. The differences: production uploads what `cf build` wrote and deploys it with `--prebuilt`; a preview is built again in its own job, because a preview build has its own settings and a production build cannot be used for it.
+`preview-cleanup.yaml` is the one in `github-actions.md`, unchanged, and so are the notes there on versions, Node.js, logs, and placeholders. The other two follow. The differences: production uploads what `cf build` wrote and deploys it with `--prebuilt`; a preview is built again in its own job, because a preview build has its own settings and a production build cannot be used for it.
 
 ### Production deploy (`.github/workflows/publish.yaml`)
 
@@ -222,7 +264,10 @@ on:
     branches:
       - <default-branch>
 
-# A newer push waits for the deploy in progress, so an older build never lands last.
+  # A manual run deploys the newest commit; a re-run of an older run deploys that run's commit.
+  workflow_dispatch:
+
+# Deploys run one at a time: a newer run waits for the one in progress.
 concurrency:
   group: production
   cancel-in-progress: false
@@ -293,7 +338,11 @@ jobs:
           path: .cloudflare/output
 
       - name: Deploy to Cloudflare
-        run: npx cf deploy --prebuilt
+        run: |
+          set -o pipefail
+          # cf names the account ID in API errors; it and email addresses stay out of a log anyone can read.
+          redact() { sed -E -e 's/[0-9a-f]{32}/[hidden]/g' -e 's/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/[hidden]/g'; }
+          npx cf deploy --prebuilt 2>&1 | redact
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
           CF_SEND_TELEMETRY: "false"
@@ -368,7 +417,15 @@ jobs:
         id: preview
         run: |
           set -o pipefail
-          output="$(npx cf previews deploy --preview-name "pr-${{ github.event.pull_request.number }}")"
+          # cf names the account ID in API errors; it and email addresses stay out of a log anyone can read.
+          redact() { sed -E -e 's/[0-9a-f]{32}/[hidden]/g' -e 's/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/[hidden]/g'; }
+          status=0
+          output="$(npx cf previews deploy --preview-name "pr-${{ github.event.pull_request.number }}" 2>"$RUNNER_TEMP/cf.log")" || status=$?
+          redact < "$RUNNER_TEMP/cf.log"
+          if [ "$status" -ne 0 ]; then
+            printf '%s\n' "$output" | redact
+            exit "$status"
+          fi
           # Addresses only: anyone can read the logs of a public repository.
           printf '%s' "$output" | jq -r '.preview_urls[]?, .deployment_urls[]?'
           url="$(printf '%s' "$output" | jq -r '[.preview_urls[]? | select(test("^https://[^/]+\\.previews\\.<escaped-domain>(/|$)"))][0] // empty')"
@@ -405,6 +462,7 @@ Keep the shape of the workflows, the `PREVIEWS_LOCKED` condition, and the enviro
 | `npx cf previews delete "$name" --worker <worker-name> --force` | `npx wrangler preview delete --name "$name" --skip-confirmation` |
 
 - Put `npm run build` in a step of its own before the preview step, so its messages do not end up in the JSON that `jq` reads.
+- Keep the `redact` lines around every Wrangler command that has the token: Wrangler names the account ID in its API errors too.
 - OpenNext builds and deploys with its own commands, `npx opennextjs-cloudflare build` and `npx opennextjs-cloudflare deploy`.
 - Previews need Wrangler 4.135.0 or later, a `previews` block in `wrangler.jsonc` for their variables and storage, and, for a custom subdomain, a route with `"custom_domain": true, "previews_enabled": true, "enabled": false`.
 - The cleanup job reads `cf`'s message for a preview that does not exist. Wrangler's can read differently: look at the first real one before you match it.

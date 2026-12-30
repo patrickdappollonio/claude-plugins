@@ -8,9 +8,11 @@ Replace `<default-branch>`, `<build-dir>`, `<domain>`, `<escaped-domain>` (dots 
 
 **Action versions.** The major versions below are current as of `cf` 1.4.0. Look at the releases page of each action before you copy them, and keep a newer one the repository already uses.
 
+**Logs.** Every step that calls `cf` with the token sends its output through `redact`, a `sed` filter that replaces each 32-character hexadecimal ID (the account ID is one) and each email address with `[hidden]`. Error codes and messages pass unchanged, so a failed run can still be diagnosed. Keep the filter in every version of these workflows, and add it to any step you write that calls `cf` or Wrangler with the token.
+
 ## Production deploy (`.github/workflows/publish.yaml`)
 
-Keep the `environment:` block on the `deploy` job so GitHub records a deployment only when that job runs (skipping records on `[deploy-skip]` commits). Remove the `schedule:` block if weekly rebuilds are unnecessary, remove the `Cache Astro image assets` step for non-Astro sites, and remove the `Clear Cloudflare cache` step if cache purging was skipped.
+Keep the `environment:` block on the `deploy` job so GitHub records a deployment only when that job runs (skipping records on `[deploy-skip]` commits). Keep `workflow_dispatch:`, which the domain switch needs to deploy the newest commit when the last run is too old to re-run (`domain-switch.md`). Remove the `schedule:` block if weekly rebuilds are unnecessary, remove the `Cache Astro image assets` step for non-Astro sites, and remove the `Clear Cloudflare cache` step if cache purging was skipped.
 
 ```yaml
 name: Publish to Cloudflare
@@ -24,7 +26,10 @@ on:
   schedule:
     - cron: "0 0 * * 0"
 
-# A newer push waits for the deploy in progress, so an older build never lands last.
+  # A manual run deploys the newest commit; a re-run of an older run deploys that run's commit.
+  workflow_dispatch:
+
+# Deploys run one at a time: a newer run waits for the one in progress.
 concurrency:
   group: production
   cancel-in-progress: false
@@ -103,7 +108,11 @@ jobs:
           path: <build-dir>
 
       - name: Deploy to Cloudflare
-        run: npx cf deploy <build-dir>
+        run: |
+          set -o pipefail
+          # cf names the account ID in API errors; it and email addresses stay out of a log anyone can read.
+          redact() { sed -E -e 's/[0-9a-f]{32}/[hidden]/g' -e 's/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/[hidden]/g'; }
+          npx cf deploy <build-dir> 2>&1 | redact
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
           CF_SEND_TELEMETRY: "false"
@@ -212,7 +221,15 @@ jobs:
         id: preview
         run: |
           set -o pipefail
-          output="$(npx cf previews deploy <build-dir> --preview-name "pr-${{ github.event.pull_request.number }}")"
+          # cf names the account ID in API errors; it and email addresses stay out of a log anyone can read.
+          redact() { sed -E -e 's/[0-9a-f]{32}/[hidden]/g' -e 's/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/[hidden]/g'; }
+          status=0
+          output="$(npx cf previews deploy <build-dir> --preview-name "pr-${{ github.event.pull_request.number }}" 2>"$RUNNER_TEMP/cf.log")" || status=$?
+          redact < "$RUNNER_TEMP/cf.log"
+          if [ "$status" -ne 0 ]; then
+            printf '%s\n' "$output" | redact
+            exit "$status"
+          fi
           # Addresses only: anyone can read the logs of a public repository.
           printf '%s' "$output" | jq -r '.preview_urls[]?, .deployment_urls[]?'
           url="$(printf '%s' "$output" | jq -r '[.preview_urls[]? | select(test("^https://[^/]+\\.previews\\.<escaped-domain>(/|$)"))][0] // empty')"
@@ -241,11 +258,14 @@ If the site uses built-in `workers.dev` previews instead of a custom preview sub
 
 GitHub does not know that the preview is gone, so the last step tells it: every `Preview` deployment of the pull request's branch is set to `inactive`. The previews of other pull requests keep their state.
 
+The trigger is `pull_request_target`, not `pull_request`. GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so on that event a pull request closed with a conflict would keep its preview and its active deployment, and nothing would say so. `pull_request_target` runs in that case too (`docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows`). It runs the workflow file and the code of the default branch, with the repository's secrets, also for a pull request from a fork. That is safe here for two reasons, and both stay: the `if:` skips forks, and the checkout has no `ref:`, so `npm ci` and `cf` come from the default branch. **Never check out, install, or build the pull request's code in this job.** Because the file that runs is the one on the default branch, the cleanup starts to work once the workflows are merged, and a change to it takes effect after its own merge.
+
 ```yaml
 name: Delete preview
 
 on:
-  pull_request:
+  # pull_request_target also runs for a pull request with a merge conflict; pull_request does not.
+  pull_request_target:
     types: [closed]
 
 # Same group as check.yaml: this run waits for an upload in progress instead of overlapping it.
@@ -262,6 +282,7 @@ jobs:
       contents: read
       deployments: write
     steps:
+      # Deliberately no ref: this checks out the default branch, so no pull request code runs in the job that holds the token.
       - name: Check out
         uses: actions/checkout@v7
 
@@ -276,12 +297,14 @@ jobs:
 
       - name: Delete preview
         run: |
+          # cf names the account ID in API errors; it and email addresses stay out of a log anyone can read.
+          redact() { sed -E -e 's/[0-9a-f]{32}/[hidden]/g' -e 's/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}/[hidden]/g'; }
           name="pr-${{ github.event.pull_request.number }}"
           if output="$(npx cf previews delete "$name" --worker <worker-name> --force 2>&1)"; then
-            printf '%s\n' "$output"
+            printf '%s\n' "$output" | redact
             exit 0
           fi
-          printf '%s\n' "$output"
+          printf '%s\n' "$output" | redact
           # 10025 is the API code for a missing preview; the 404 line ties the error to this DELETE.
           if printf '%s\n' "$output" | grep -qF '[10025]' &&
             printf '%s\n' "$output" | grep -qE "404 Not Found · HTTP /accounts/[^/]+/workers/workers/<worker-name>/previews/$name\$"; then

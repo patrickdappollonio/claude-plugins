@@ -27,15 +27,18 @@ Guide, with the steps for each registrar: `developers.cloudflare.com/dns/zone-se
    | Look at | How |
    | --- | --- |
    | Other Workers | `npx cf workers list`, under `references.domains` |
-   | Pages projects | `npx cf pages list`, then `npx cf pages domains list --project-name <project>` |
+   | Pages projects | `npx cf pages list`, then `npx cf pages domains list --project-name <project>` for each project it names |
    | Worker Routes | Dashboard: the domain > **Workers Routes** |
    | Redirect Rules and Page Rules | Dashboard: the domain > **Rules** |
+
+   Both list commands return one page: 10 Workers, or 10 Pages projects. Run each again with `--page 2`, `--page 3`, and so on, until a page comes back empty. Workers come with the newest deploy first, so an old site that owns the hostname is on a later page. Without a login, the user reads you every entry under **Compute** > **Workers & Pages**.
 
    A Route or a redirect on that hostname wins over the new domain. If another site of the user's owns the hostname, stop and ask which one should have it.
 2. **Save the rows.** Run `npx cf dns records list --zone <domain> --name <hostname>`, or have the user open the domain > **DNS** > **Records**. Keep name, type, content, proxied (the orange cloud), and TTL of each row, for the domain and for `previews.<domain>`. Show them to the user and keep them out of the repository: they can hold the address of a server that Cloudflare hides.
 3. **See the new site work** before anybody depends on it: the local build, and a locked preview when previews are already on.
 4. **Say what will happen**, in this order: the merge deploys; it will most likely fail on the domain; the site stays up on the old host; then the switch takes seconds. Say also that the deploy may replace the old row by itself, so the domain can move at the merge.
-5. **Get the yes to the re-run now**, before any row is deleted. Afterward every minute of waiting for an answer is a minute without a site.
+
+Do not ask for a yes to the re-run here. Its command holds the number of a run that the merge has yet to create, and a yes counts only for a command the user has seen. *The switch* asks for it once, in step 3.
 
 ## The switch
 
@@ -47,15 +50,45 @@ Guide, with the steps for each registrar: `developers.cloudflare.com/dns/zone-se
      Hostname '<domain>' already has externally managed DNS records (A, CNAME, etc). Delete them first or try a different hostname. [code: 100117]
      ```
 
-     The files are uploaded and the Worker exists. "Only partially updated" and "not rolled back" in the same message mean just that. Nothing is broken, and the old site still answers.
-2. Ask for a yes to the exact re-run, and wait for it:
+     The files are uploaded and the Worker exists. "Only partially updated" and "not rolled back" in the same message mean just that. Nothing is broken, and the old site still answers. Nothing is urgent from here to step 3: the rows can stay for an hour or for a month.
+2. **Check the run, right before the rows go.** A re-run of the failed job does not build again. It publishes the build its own run made, which GitHub keeps for one day (`retention-days: 1`), and it stays on that run's commit whatever was merged since (`docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs`). Take the newest run of `publish.yaml`:
 
    ```bash
-   gh run rerun <run-id> --failed
+   gh run list --workflow publish.yaml --branch <default-branch> --limit 1 --json databaseId,headSha,conclusion,createdAt
    ```
 
-3. The user deletes the old rows: the domain > **DNS** > **Records**, then **Edit** > **Delete** on each `A`, `AAAA`, and `CNAME` row whose name is **exactly** that hostname. Every other row stays, and so do all `MX` and `TXT` rows. For a Cloudflare Pages project, the user also removes the domain from the project: **Workers & Pages** > the project > **Custom domains** > the three dots > **Remove domain**.
-4. The user tells you it is done. Run the re-run at once. Cloudflare adds the new row and a certificate by itself.
+   Its `databaseId` is the `<run-id>` of the commands below. Three things must hold for that run:
+
+   - **It is of the newest commit.** Its `headSha` equals the answer of `gh api repos/<owner>/<repo>/commits/<default-branch> --jq .sha`.
+   - **Its build is still there.** This command prints `false` and a time more than an hour away for each line. A workflow that builds inside its deploy job prints nothing, and that passes.
+
+     ```bash
+     gh api repos/<owner>/<repo>/actions/runs/<run-id>/artifacts --jq '.artifacts[] | "\(.name) \(.expired) \(.expires_at)"'
+     ```
+
+   - **Only the domain failed.** `gh run view <run-id> --log-failed` shows error 100117 and no other. Another error is a fault to fix first, with the rows still in place.
+
+   If the run is of an older commit, or its build is gone or about to go, make a new run first. Ask for a yes to `gh workflow run publish.yaml --ref <default-branch>`: it builds the newest commit and tries to deploy it. With the old rows in place it stops at the same error and the old site keeps answering. Then check that run in the same way, and do not go on until all three hold. If it succeeds instead, the domain has moved: go to *After the switch*.
+3. **Ask one question**, in the shape of the hard rule, with the real run number, the commit, and the saved rows in it. The user's answer is both "the rows are gone" and the yes, so nobody waits for anybody while the domain answers nothing:
+
+   ````text
+   I need your yes for one command:
+
+   ```bash
+   gh run rerun 1234567890 --failed
+   ```
+
+   What it does: runs the failed deploy job of that run again. GitHub Actions publishes the build of commit 3f9c2ab, the newest on main, as the Worker "bakery-site", and connects bakery.example to it.
+   Undo: yes. You remove the domain from the Worker and put the saved rows back, and the old site answers again.
+
+   Before you answer, delete this row in Cloudflare, under the domain > DNS > Records: the A row "bakery.example" (192.0.2.10). Every other row stays, and so do all MX and TXT rows. From that moment your site is unreachable until the job has finished, so answer as soon as the row is gone.
+
+   Is the row deleted, and may I run it?
+   ````
+
+   The rows to name are each `A`, `AAAA`, and `CNAME` row whose name is **exactly** that hostname; the user deletes one with **Edit** > **Delete**. For a Cloudflare Pages project, the question also asks the user to remove the domain from the project: **Workers & Pages** > the project > **Custom domains** > the three dots > **Remove domain**.
+4. The user answers. Run the command at once and follow it with `gh run watch <run-id>`. Cloudflare adds the new row and a certificate by itself.
+5. If the job fails again, the domain answers nothing. Have the user put the saved rows back at once, exactly as they were, so that the old site answers again; *The way back* has the clicks. Then read the error with `gh run view <run-id> --log-failed`, and start again at step 2.
 
 Visitors usually notice nothing, or a gap of seconds. A network that asked for the name during the gap can remember "not found" for up to 30 minutes, so the user may see an error that others do not. `curl -sSI https://<domain>` from another network settles it.
 

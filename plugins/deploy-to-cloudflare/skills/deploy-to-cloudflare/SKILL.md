@@ -21,9 +21,11 @@ The rule follows the change, not the tool. The same change made with `wrangler`,
 | Anything that changes the Cloudflare account: `cf deploy`, `cf previews deploy`, `cf previews delete`, and every command that creates, changes, or deletes a domain, DNS record, secret, database, bucket, or Access policy | `--help`, `--version`, `cf cli search`, and `list` and `get` commands |
 | Commands that rewrite the project: `cf migrate`, `cf init`, `vinext init` | `cf migrate --dry-run` |
 | `cf build`, `cf dev`, and `cf deploy --dry-run` in a project with **no** `cloudflare.config.ts`: they install packages and edit files without asking | The same three once the project has its `cloudflare.config.ts` |
-| Once the workflows of step 7 exist: a push, opening or merging a pull request, running or re-running a workflow, setting `PREVIEWS_LOCKED`. GitHub Actions then runs the `cf` write for you | Editing the project's files, and running its own checks and build |
+| A push, opening or merging a pull request, running or re-running a workflow, or setting `PREVIEWS_LOCKED`, whenever it makes something deploy: through the workflows of step 7, a workflow the repository already had, or a builder connected to the repository (Cloudflare's own, a Pages project, Netlify, Vercel). That system then runs the write for you | Editing the project's files, and running its own checks and build |
 
 Not sure whether a command writes? It writes. Ask.
+
+**What a push starts.** Before the first push, merge, or workflow run in a repository, find out what it starts: read the triggers of every file under `.github/workflows/`, and look at the checks on the last commits for a connected builder (step 1). A connected builder can deploy from any branch, not only `<default-branch>`. Cannot tell whether it deploys? It deploys. Ask.
 
 **How to ask.** One command per question, in this shape, and then end your turn and wait:
 
@@ -40,7 +42,7 @@ Undo: yes. The previous version can be put back from the dashboard, under Deploy
 May I run it?
 ````
 
-For a push, a merge, or a workflow run, the "What it does" line says what GitHub Actions will then do on Cloudflare.
+For a push, a merge, or a workflow run, the "What it does" line says what GitHub Actions, or the builder connected to the repository, will then deploy, and where.
 
 **What counts as a yes.** The user's own answer, given after they saw that exact command. It covers one run of that command. A changed command, a second run, and the next command each need their own question. If nobody can answer, the question is your final message and the command stays unrun.
 
@@ -59,7 +61,7 @@ For a push, a merge, or a workflow run, the "What it does" line says what GitHub
 | "It only edits files here" (`cf migrate`, `cf init`) | It is in the left column. Ask. |
 | "`cf` failed, but `wrangler` or the API would do it" / "the re-run did not start, so I deployed from here" | Another route to the same write. Report the failure, and ask with the new command. |
 | "They said yes to the last deploy" | That yes was used up by that run. |
-| "It's just a `git push`" | With the workflows in place, a push is a deploy. |
+| "It's just a `git push`" / "the workflows of step 7 are not there yet" | A push is a deploy whenever a workflow or a connected builder reacts to it. Find out what it starts first. |
 
 ## Read the companion files first
 
@@ -103,7 +105,8 @@ Read the repository before asking questions or editing files:
 | Framework | Deploys with |
 | --- | --- |
 | Any static build | `cf` |
-| Astro, React Router 8, Next.js 16 or later (through vinext), server-rendered | `cf` |
+| Astro 7.5 or later, React Router 8, Next.js 16 or later (through vinext), server-rendered | `cf` |
+| Astro before 7.5, server-rendered | Wrangler, for now, or `cf` after an update of Astro: the user chooses, see `server-rendered.md` |
 | SvelteKit, Next.js before 16, OpenNext, server-rendered | Wrangler, for now |
 | Others, server-rendered | What its guide says: `developers.cloudflare.com/workers/framework-guides/` |
 
@@ -287,7 +290,8 @@ These hold for every version of them:
 
 - The `environment:` block on a job is what makes GitHub record a deployment. Keep it.
 - The preview jobs run only when the repository variable `PREVIEWS_LOCKED` is `true`, for pull requests from the repository itself, and never for Dependabot. That is what keeps a preview from going out before step 9.
-- Print addresses only, never the full output of `cf` or Wrangler: anyone can read the logs of a public repository, and the output can carry account details.
+- Never print the raw output of `cf` or Wrangler: anyone can read the logs of a public repository, and the output names the account ID in every API error and can carry an email address. From the JSON of a preview, print the addresses only. Send everything else through the `redact` filter of the workflows, which hides both and leaves the error readable.
+- `preview-cleanup.yaml` runs on `pull_request_target`, because GitHub starts no `pull_request` workflow for a pull request that has a merge conflict, and its preview would stay behind. Its job holds the Cloudflare token and checks out the default branch. Never give that checkout a `ref:`, and never build or install the pull request's code in that job.
 - Do not fail a deploy because `curl` from the runner got a `403`. Cloudflare can answer GitHub's machines that way while visitors get the site.
 
 If Cloudflare's own builder is connected to this repository, have the user disconnect it before the first push to `<default-branch>`. Otherwise one push deploys twice.
@@ -337,7 +341,7 @@ Tell the user the previews are locked only after that answer, and quote it.
 Each push, merge, and re-run below needs its own yes.
 
 1. Have the user add `CLOUDFLARE_TOKEN` (and `CLOUDFLARE_ZONE` if cache purge is enabled) as repository secrets in GitHub, and set `SITE_ORIGIN` as a repository variable if it differs from the default.
-2. **Find out who owns the domain now.** Without a terminal, and so in GitHub Actions, `cf deploy` takes a hostname over from another Worker without asking. Look for it on another Worker (`npx cf workers list`, under `references.domains`), on a Pages project (`npx cf pages domains list --project-name <project>`), and in Worker Routes (dashboard, the domain > **Workers Routes**). Routes take precedence over Custom Domains, so a conflicting Route will capture traffic ahead of the new Worker's domain binding. Tell the user what you found.
+2. **Find out who owns the domain now.** Without a terminal, and so in GitHub Actions, `cf deploy` takes a hostname over from another Worker without asking. Look for it on another Worker (`npx cf workers list`, under `references.domains`), on a Pages project (`npx cf pages list`, then `npx cf pages domains list --project-name <project>` for each project), and in Worker Routes (dashboard, the domain > **Workers Routes**). Both list commands return one page of 10: run each again with `--page 2`, `--page 3`, and so on, until a page comes back empty. Routes take precedence over Custom Domains, so a conflicting Route will capture traffic ahead of the new Worker's domain binding. Tell the user what you found.
 3. **Save the DNS rows** of the domain: name, type, content, proxied, and TTL. `domain-switch.md` says how.
 4. Push the branch and open a pull request to verify the build and check jobs.
 5. Merge into `<default-branch>` so `publish.yaml` runs the first production deploy and binds the Custom Domains configured in `cloudflare.config.ts`. A domain that already points somewhere else fails here, as explained below: follow `domain-switch.md`.
@@ -352,7 +356,13 @@ Each push, merge, and re-run below needs its own yes.
 Hostname '<domain>' already has externally managed DNS records (A, CNAME, etc). Delete them first or try a different hostname. [code: 100117]
 ```
 
-The site's files are uploaded, and only the domain is missing; the message says "only partially updated" and that nothing was rolled back. The old site keeps running. `cf` has no option that overrides it. Agree on the re-run with the user first, then they delete the old `A`, `AAAA`, and `CNAME` rows at that exact hostname, never `MX` or `TXT`, and you re-run the failed job at once. The deploy can also succeed and replace the old row without asking, so say before the merge that the domain may move at that moment.
+The site's files are uploaded, and only the domain is missing; the message says "only partially updated" and that nothing was rolled back. The old site keeps running. `cf` has no option that overrides it. What follows is a re-run of the failed job, once the user has deleted the old `A`, `AAAA`, and `CNAME` rows at that exact hostname, never `MX` or `TXT`. Three rules, with the commands in `domain-switch.md`:
+
+- **Check the run before any row is deleted.** A re-run does not build again: it publishes the build its own run made, which GitHub keeps for one day, and it stays on that run's commit. So the run must be of the newest commit on `<default-branch>`, its build must not have expired, and its only error must be 100117. An older commit or a build that is gone: start a new run first, with a yes to `gh workflow run publish.yaml --ref <default-branch>`, and check that one. Another error: fix it first, with the rows still in place.
+- **Ask once, when the run exists.** One question shows `gh run rerun <run-id> --failed` with the real number, names the rows to delete, and asks the user to delete them and then answer. Their answer is the yes. Do not ask for it before the merge: there is no run and no command to show yet.
+- **Run it the moment they answer.** From the deletion until the job ends, the domain answers nothing. If the re-run fails, the user puts the saved rows back at once.
+
+The deploy can also succeed and replace the old row without asking, so say before the merge that the domain may move at that moment.
 
 **The preview of the pull request that makes the switch**, with a custom preview subdomain and previews already on:
 
@@ -364,7 +374,7 @@ This has a different cause. `previews.<domain>` is bound by the first production
 
 ## Convert a Wrangler project to `cf`
 
-Read `wrangler-to-cf.md` before touching the project. In short: start from a clean git tree, run `cf migrate --dry-run`, ask for a yes, run `cf migrate`, resolve every TODO it leaves, compare the old and new configuration field by field, then switch the workflows, a preview, and production. Delete `wrangler.*` last, once production runs from `cf`. Keep the Worker's name: then the domain stays where it is and no DNS changes.
+Read `wrangler-to-cf.md` before touching the project. In short: start from a clean git tree, run `cf migrate --dry-run`, ask for a yes, run `cf migrate`, resolve every TODO it leaves, return no `triggers` for a preview, compare the old and new configuration field by field, then switch the workflows, a preview, and production. Delete `wrangler.*` last, once production runs from `cf`. Keep the Worker's name: then the domain stays where it is and no DNS changes.
 
 A yes to the migration is not a yes to a deploy. And a user who prefers Wrangler keeps it: leave their setup alone.
 
@@ -379,16 +389,18 @@ Answer these when the question comes up. Do not open with them.
 
 ## Red flags: stop
 
+- Starting step 1 without having read the companion files listed for a first use, or reaching the step of a later one without having read it
 - About to run a `cf`, `wrangler`, or API write, and the user's last message is not a yes to that exact command
 - "They asked for it to be live, so…", "to save time…", "I'll mention it at the end"
 - A `--force` or `--yes` you added yourself
 - Looking for a login or a token on disk, or printing one
 - Reaching for `wrangler`, `curl`, or a browser because `cf` refused
-- Pushing, merging, or re-running a job without having said what GitHub Actions will do on Cloudflare
+- Pushing, merging, or re-running a job without having found out what it starts and said what will then deploy
 - `cf build` or a deploy dry run in a project with no `cloudflare.config.ts`
 - A preview about to go out with no lock proven, or "it's fine, it has `noindex`"
 - Asking the user something the repository, `dig`, or `curl` could answer
-- Telling the user to delete DNS rows before the old ones are saved, or an `MX` or `TXT` row at all
+- Telling the user to delete DNS rows before the old ones are saved and the run to re-run is checked, or an `MX` or `TXT` row at all
+- A `ref:` on the checkout of `preview-cleanup.yaml`, or raw `cf` output in a workflow log
 - Deleting `CNAME` or `wrangler.*` in the same pull request as the switch
 - Quoting a price or a limit without having checked its page
 

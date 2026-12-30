@@ -65,6 +65,26 @@ export default defineConfig({
 - A class that was deleted: leave it out. Do not copy old renames or deletions.
 - The history does not say how a class was created: ask the user. Do not guess.
 
+### Triggers: none for a preview
+
+`cf migrate` writes scheduled jobs, routes, and queue consumers as `triggers`. A configuration that has any cannot be uploaded as a preview: the preview job of every pull request stops with ``Preview uploads from Build Output don't support the `triggers` field.`` None of them runs in a preview anyway. So make the configuration a function of `isPreview`, and give a preview an empty list:
+
+```ts
+import { defineConfig, triggers } from "cf/config";
+
+export default defineConfig(({ isPreview }) => ({
+  worker: {
+    name: "<worker-name>",
+    compatibilityDate: "<date from the old file>",
+    entrypoint: "src/index.ts",
+    // A preview upload stops at any trigger, and none of them runs in a preview.
+    triggers: isPreview ? [] : [triggers.scheduled({ schedule: "0 3 * * *" })],
+  },
+}));
+```
+
+When the old file had a `previews` block, `cf migrate` has already written an `if (ctx.isPreview)` branch: check that the configuration it returns there has no `triggers`. Production keeps every trigger the old file had, and `domains` is not a trigger.
+
 ### Environments
 
 Each `env.<name>` block becomes a `case` in a `switch (ctx.mode)`, and each case is complete: nothing is inherited from the top. Compare the name of the Worker in every case with the old one (`<name>-<environment>` when the block had none). In a Vite project, a `case` called `production` or `development` has to be renamed, because those are the default modes: without `--mode`, the wrong one would be used.
@@ -76,7 +96,7 @@ Before anything is deployed, put both side by side and account for each line. Sh
 - the Worker's name, in every environment
 - domains and routes, and whether `workers.dev` and preview addresses are on
 - every binding, with the same ID or name
-- scheduled jobs and queue consumers
+- scheduled jobs, routes, and queue consumers: all of them for production, none for a preview
 - compatibility date and flags: keep the old ones. A new date changes how the code runs
 - secrets: each name declared as `bindings.secret()`. The values stay on the Worker
 - Durable Object classes and their storage
