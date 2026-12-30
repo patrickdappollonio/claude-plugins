@@ -154,4 +154,4 @@ When the session is done, stop the server for this directory:
 node "${CLAUDE_PLUGIN_ROOT}/skills/visual-recap/server/bin/visual-docs-server.js" "$DIR" --stop
 ```
 
-It finds the instance from the lock file and stops just that one. Avoid `pkill -f visual-docs-server` — it kills every instance on the machine.
+It finds the instance from the lock file and stops just that one. Avoid `pkill -f visual-docs-server` — it kills every instance on the machine. A `--local` folder stays in the project: once the user is done with the review and the server is stopped, give its path and offer to delete it, and delete it only on a yes.

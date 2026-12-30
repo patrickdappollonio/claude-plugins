@@ -30,6 +30,13 @@ async function localDocdir(cwd, env) {
   return stdout.trim();
 }
 
+test('--docdir creates the folder in the system temporary directory', async (t) => {
+  const repo = await repository(t);
+  const temp = await folder(t);
+  const { stdout } = await command(repo, ['--docdir'], { TMPDIR: temp, TEMP: temp, TMP: temp });
+  assert.equal(dirname(stdout.trim()), temp);
+});
+
 test('--docdir --local creates a new folder under the root of the work tree', async (t) => {
   const repo = await repository(t);
   const sub = join(repo, 'src');

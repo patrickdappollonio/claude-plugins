@@ -134,6 +134,8 @@ If a reviewer clearly chooses an option in their own words, use `--decide` with 
 | Mark **Resolved** after reviewer acceptance or on request | `node <skill-dir>/canvas.mjs --status DIR ID completed --revision N` |
 | Stop before moving the workspace, when finished, or on request | `node <skill-dir>/canvas.mjs --stop DIR` |
 
+A `--local` folder stays in the project: once the user is done with the review and the server is stopped, give its path and offer to delete it, and delete it only on a yes.
+
 The server binds to loopback by default and has no authentication. Only on explicit request for a trusted network, add `--host=IP`, `--host=INTERFACE`, or `--host=tailscale` after `DIR` when serving. Add `--restart` if needed. Restarting without a host returns to loopback.
 
 ### Common mistakes
