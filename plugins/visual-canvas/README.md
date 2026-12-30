@@ -60,7 +60,7 @@ Select the **Visual Canvas** logo to return to the top of the workspace. On a bo
 
 When you open a page, its contents zoom in from the board preview. They shrink back into the same preview when you return. Pages slide left or right in board order when you switch between them. Selecting a thread on another page uses the same transitions. If its preview is offscreen, the page opens from the center. Navigation is immediate when reduced motion is on or the browser lacks view transition support.
 
-On desktop, **Threads** opens alongside the artifact, even before anyone leaves a comment. The list covers the board and its pages. Select a thread to open its page and jump to its pin. The conversation opens at the bottom so you can see the latest message or status change. Collapse the sidebar for a full-width view. On a phone, tap **Threads** to open the list. Drag the top of the drawer down or tap the page above it to close it.
+On desktop, **Threads** opens alongside the artifact, even before anyone leaves a comment. The list covers the board and its pages. Select a thread to open its page, jump to its pin, and start reading the latest message. Collapse the sidebar for a full-width view. On a phone, tap **Threads** to open the list. Drag the top of the drawer down or tap the page above it to close it.
 
 A dot by the page selector means another page has unseen changes. Open the selector to find new pages, updated content, or changes to conversations. Visiting a page clears its dot. The open thread count stays visible until those threads are resolved.
 
@@ -97,7 +97,7 @@ Use **Reset** on the board or **Fit** on a fixed canvas to get back to the start
 
 Open a pin to read the conversation and reply. The info icon opens **Thread details**, where you can check the status and see what the comment refers to, including the HTML selector or the marked image pixel. Select the checkmark to resolve the thread. If someone replies while you’re resolving it, the thread stays open so you can review the new message.
 
-The reply field receives focus after you send a comment or reply, so you can keep typing. Conversations format inline code in backticks, fenced code blocks, and flat numbered or bulleted lists. When you use any of this formatting in a new comment, reply, or edit, a preview appears below the field while you type. HTML appears as text, and the editor shows the original markup.
+The reply field receives focus after you send a comment or reply, so you can keep typing. New comments, replies, and edits format code as soon as you type matching backticks. Fenced code blocks and flat numbered or bulleted lists format in the same field. Press Shift+Enter on a list item to add the next bullet or number. Press it on an empty item to continue on a plain line. HTML appears as text, and the saved comment keeps its Markdown.
 
 When the agent asks a question in a thread, select a numbered choice or reply in your own words. A reply with just the number or exact choice label works when it clearly matches one option in the thread’s only open question. The agent can also record a choice from a clear written reply. Your original reply stays in the conversation.
 

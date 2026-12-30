@@ -91,7 +91,7 @@ test('tapping a choice preserves a draft and exact label replies also settle que
   await page.context().setOffline(true);
   await option.tap();
   await card.getByRole('alert').waitFor();
-  assert.equal(await editor.inputValue(), draft);
+  assert.equal(await editor.evaluate(node => node.value), draft);
   assert.ok(await option.isEnabled());
 
   await page.context().setOffline(false);
@@ -108,7 +108,7 @@ test('tapping a choice preserves a draft and exact label replies also settle que
   assert.equal(await options.getByRole('button').count(), 0);
   assert.equal(readThreads(root)[0].messages.at(-1).text, 'Lake walk');
   await card.getByRole('status').filter({ hasText: 'Selected option 2, Lake walk.' }).waitFor();
-  assert.equal(await editor.inputValue(), draft);
+  assert.equal(await editor.evaluate(node => node.value), draft);
   assert.ok(await editor.evaluate(node => node.matches(':focus')));
 
   ask(root, 'Pick a subtitle', 'First', 'Second');
@@ -143,6 +143,6 @@ test('a delayed typed answer stays a draft when another question replaces the or
   assert.equal((await reply).status(), 409);
   await card.getByRole('alert').filter({ hasText: 'Thread changed' }).waitFor();
   await options.getByRole('button', { name: 'Second', exact: true }).waitFor();
-  assert.equal(await editor.inputValue(), '2');
+  assert.equal(await editor.evaluate(node => node.value), '2');
   assert.equal(readThreads(root)[0].messages.at(-1).text, 'Pick a subtitle');
 });

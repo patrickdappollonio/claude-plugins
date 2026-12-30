@@ -97,7 +97,7 @@ test('Space-drag scrolls the board without opening cards or placing comments', {
   assert.equal(await page.locator('#newText').isVisible(), false);
   await mouse.click(150, 320);
   await keyboard.type('Two words');
-  assert.equal(await page.locator('#newText').inputValue(), 'Two words');
+  assert.equal(await page.locator('#newText').evaluate(node => node.value), 'Two words');
   await page.locator('#newform .send').click();
   const pin = page.locator('.pin-layer [data-thread]').first();
   await pin.waitFor();
