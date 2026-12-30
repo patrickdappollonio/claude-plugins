@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -87,6 +87,41 @@ test('links reveal items and relative positions without threads, including on a 
   assert.equal(page.url(), link);
   centered(await highlight.boundingBox(), await viewport.boundingBox());
   centered(await frame.boundingBox(), await viewport.boundingBox(), 14200 / 16000, 7170 / 9000);
+
+  await t.test('internal content links open in the viewer and support browser Back', async t => {
+    await appendFile(join(root, 'guide.html'),
+      `<a href="${url}?page=rtl"><span>Open RTL</span></a>` +
+      '<a href="?page=map&amp;element=A%2BB%26%231">Open depot</a>');
+    const guide = url + '?page=guide';
+    const content = frame.contentFrame();
+    const blocked = [];
+    const captureBlock = message => {
+      if (message.text().includes('frame-src')) blocked.push(message.text());
+    };
+    page.on('console', captureBlock);
+    t.after(() => page.off('console', captureBlock));
+    await page.goto(guide);
+    await content.getByText('Open RTL', { exact: true }).click();
+    await page.waitForURL(url + '?page=rtl').catch(error => {
+      for (const message of blocked) t.diagnostic(message);
+      throw error;
+    });
+    await content.locator('html[dir=rtl]').waitFor();
+    await page.waitForFunction(() => !document.activeViewTransition);
+    await page.goBack();
+    assert.equal(page.url(), guide);
+    await page.waitForFunction(() => !document.activeViewTransition);
+
+    await content.getByRole('link', { name: 'Open depot' }).click();
+    await page.waitForURL(link);
+    await highlight.waitFor();
+    await page.waitForFunction(() => !document.activeViewTransition);
+    centered(await highlight.boundingBox(), await boxOf(content.getByText('Depot')));
+    await page.goBack();
+    assert.equal(page.url(), guide);
+    await content.getByRole('link', { name: 'Open depot' }).waitFor();
+    assert.deepEqual(blocked, []);
+  });
 
   await t.test('empty anchors get a centered point', async () => {
     await page.goto(await command('--link', 'map', '--element', 'depot'));

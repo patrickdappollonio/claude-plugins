@@ -1,6 +1,6 @@
 import { offerUndo } from './comment-actions.js';
 import { byId, button, downloadButton, element, setDownload } from './dom.js';
-import { bundledBridge, onPointerClick } from './frame-policy.js';
+import { bundledBridge, onPointerClick, viewerLink } from './frame-policy.js';
 import { keyboardPlacement } from './keyboard-placement.js';
 import { linkTarget } from './link-target.js';
 import { unseenPages, onPageSeen } from './page-updates.js';
@@ -44,6 +44,7 @@ const peerErrors = new Set();
 const surface = new Surface(main, {
   onNavigate: navigate,
   onFrameClick: dismissConversation,
+  onFrameLink: openFrameLink,
   onPin: (id) => selectThread(id),
   onPosition: positionFloat,
   onLayout: renderThreads,
@@ -151,6 +152,16 @@ function writeLocation(push) {
   if (url.href === location.href) return;
   if (push) history.pushState(fromPage ? { returnPage: route, fromLink } : null, '', url);
   else history.replaceState(null, '', url);
+}
+
+function openFrameLink(href) {
+  const url = viewerLink(href);
+  if (!url) return;
+  const params = url.searchParams;
+  if (params.has('page') && !hasPage(params.get('page'))) return;
+  if (params.has('thread') && !threads.some(thread => thread.id === params.get('thread'))) return;
+  if (url.href !== location.href) history.pushState(null, '', url);
+  restoreLocation();
 }
 
 function restoreLocation() {
