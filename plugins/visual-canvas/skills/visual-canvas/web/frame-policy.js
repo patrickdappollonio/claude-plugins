@@ -76,8 +76,16 @@ export function onPointerClick(handle, capture = false) {
   }, capture);
 }
 
+export function viewerLink(href) {
+  if (typeof href !== 'string' || !href.trim() || href.trimStart().startsWith('#')) return;
+  const base = new URL(document.baseURI);
+  const url = URL.parse(href, base);
+  if (!url || url.origin !== base.origin || url.pathname !== base.pathname || url.username || url.password) return;
+  if (url.searchParams.has('page') || url.searchParams.has('thread')) return url;
+}
+
 export function bundledBridge(source) {
-  const shared = [onPointerClick, clampUnit, fractionsAt, imagePlacement, intrinsicPoint, pointInRect, positionOffsets,
+  const shared = [onPointerClick, viewerLink, clampUnit, fractionsAt, imagePlacement, intrinsicPoint, pointInRect, positionOffsets,
     record, keysAre, numberIn, integerIn, point, text, validTarget, validateHit, validateLayout, validOutline];
   return ['(() => {', ...shared.map((fn) => fn.toString()), source, '})();'].join('\n');
 }
