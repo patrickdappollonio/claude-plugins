@@ -1,6 +1,12 @@
 import { element } from './dom.js';
 
-function appendInline(parent, line) {
+function hiddenText(text) {
+  const span = element('span', '', text);
+  span.hidden = true;
+  return span;
+}
+
+function appendInline(parent, line, editable) {
   const ticks = [...line.matchAll(/`+/g)];
   let offset = 0;
   for (let i = 0; i < ticks.length; i++) {
@@ -10,14 +16,17 @@ function appendInline(parent, line) {
     while (end < ticks.length && ticks[end][0] !== marker) end++;
     if (end === ticks.length) continue;
     const close = ticks[end].index;
-    parent.append(line.slice(offset, start), element('code', '', line.slice(start + marker.length, close)));
+    parent.append(line.slice(offset, start));
+    if (editable) parent.append(hiddenText(marker));
+    parent.append(element('code', '', line.slice(start + marker.length, close)));
+    if (editable) parent.append(hiddenText(marker));
     offset = close + marker.length;
     i = end;
   }
   parent.append(line.slice(offset));
 }
 
-export function commentText(text) {
+export function commentText(text, editable = false) {
   const content = element('div', 'comment-text');
   const lines = text.split(/\r\n?|\n/);
   const paragraph = [];
@@ -35,6 +44,12 @@ export function commentText(text) {
     paragraph.length = 0;
   }
 
+  function appendLine(parent, line, index) {
+    appendInline(parent, line, true);
+    if (!line) parent.append(element('br'));
+    if (index < lines.length - 1) parent.append(hiddenText('\n'));
+  }
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
@@ -47,7 +62,18 @@ export function commentText(text) {
         flushParagraph();
         list = null;
         const block = element('pre');
-        block.append(element('code', '', lines.slice(i + 1, end).join('\n')));
+        const body = lines.slice(i + 1, end).join('\n');
+        const code = element('code', '', body);
+        if (editable) {
+          block.append(hiddenText(line + '\n'));
+          if (!body || body.endsWith('\n')) code.append(element('br'));
+        }
+        block.append(code);
+        if (editable) {
+          const before = end > i + 1 ? '\n' : '';
+          const after = end < lines.length - 1 ? '\n' : '';
+          block.append(hiddenText(before + lines[end] + after));
+        }
         content.append(block);
         i = end;
         continue;
@@ -57,7 +83,11 @@ export function commentText(text) {
     const bullet = /^ {0,3}(?:[-+*]|(\d{1,9})[.)])[ \t]+(.+)$/.exec(line);
     if (!bullet) {
       list = null;
-      if (line.trim() || paragraph.length) paragraph.push(line);
+      if (editable) {
+        const block = element('p');
+        appendLine(block, line, i);
+        content.append(block);
+      } else if (line.trim() || paragraph.length) paragraph.push(line);
       continue;
     }
 
@@ -71,26 +101,12 @@ export function commentText(text) {
       content.append(list);
     }
     const item = element('li');
-    appendInline(item, label);
+    if (editable) {
+      item.append(hiddenText(line.slice(0, -label.length)));
+      appendLine(item, label, i);
+    } else appendInline(item, label);
     list.append(item);
   }
   flushParagraph();
   return content;
-}
-
-export function commentPreview(editor) {
-  const node = element('section', 'comment-preview');
-  node.setAttribute('aria-label', 'Markdown preview');
-  const label = element('span', 'comment-preview-label', 'Preview');
-
-  function refresh() {
-    const content = commentText(editor.value.trim());
-    node.hidden = !content.querySelector('code, ul, ol');
-    if (node.hidden) node.replaceChildren();
-    else node.replaceChildren(label, content);
-  }
-
-  editor.addEventListener('input', refresh);
-  refresh();
-  return { node, refresh };
 }

@@ -968,21 +968,24 @@ body:has(#markersBtn[aria-pressed="false"]) :is(.pin-layer, .float-thread),
 .comment-text code { font-family: var(--mono); font-size: .92em; }
 .comment-text :not(pre) > code { padding: 1px 3px; border-radius: 3px; background: var(--surface-2); }
 .comment-text pre { padding: 6px 8px; border-radius: 6px; background: var(--surface-2); overflow-x: auto; }
-.comment-preview {
-  margin-top: 6px;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  font-size: .8rem;
-}
-.comment-preview-label { display: block; margin-bottom: 4px; color: var(--ink-soft); font-size: .73rem; }
-.comment-preview .comment-text {
-  max-height: min(6rem, 15dvh);
+comment-editor {
+  display: block;
+  position: relative;
   overflow: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
 }
+comment-editor[aria-placeholder][data-empty]::before {
+  position: absolute;
+  color: var(--stone);
+  content: attr(aria-placeholder);
+  pointer-events: none;
+}
+comment-editor.comment-text > * + * { margin-top: 0; }
+comment-editor.comment-text :not(pre) > code, comment-editor.comment-text pre {
+  background: color-mix(in srgb, var(--surface-2) 75%, var(--line-strong));
+}
+comment-editor pre { white-space: pre-wrap; }
 .message-head + .comment-text, .grouped-comment { margin-top: 4px; }
 .grouped-comment { display: flow-root; }
 .grouped-comment .comment-text { padding-top: calc(14px - .5lh); }
@@ -1074,13 +1077,11 @@ time { white-space: nowrap; }
   background: var(--surface-2);
 }
 .reply-row .send { grid-area: 1 / 2; align-self: end; }
-.reply-row :is(.shortcut-hint, .comment-preview) { grid-column: 1 / -1; }
+.reply-row .shortcut-hint { grid-column: 1 / -1; }
 .reply-row:focus-within { box-shadow: 0 0 0 1px var(--accent); }
 .reply {
   min-width: 0;
-  field-sizing: content;
   max-height: min(130px, 20dvh);
-  resize: none;
   padding: 2px 0;
   border: 0;
   background: none;
@@ -1108,11 +1109,10 @@ time { white-space: nowrap; }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.composer-box textarea {
-  display: block;
+.composer-box comment-editor {
   width: 100%;
   min-height: 40px;
-  max-height: 180px;
+  max-height: min(180px, 28dvh);
   resize: vertical;
   padding: 9px 11px 2px;
   border: none;
@@ -1120,10 +1120,8 @@ time { white-space: nowrap; }
   overflow-y: auto;
 }
 
-.composer-box textarea:focus { outline: none; }
-.composer-box textarea::placeholder { color: var(--stone); }
+.composer-box comment-editor:focus { outline: none; }
 .composer-box .shortcut-hint { padding: 2px 11px 0; }
-.composer-box .comment-preview { margin-inline: 10px; }
 .actions {
   display: flex;
   align-items: center;
@@ -1199,10 +1197,10 @@ time { white-space: nowrap; }
 .comment-dialog::backdrop { background: rgba(0,0,0,.28); }
 .comment-dialog h2 { margin: 0 0 10px; font-size: .94rem; }
 .comment-dialog form > p { margin: 8px 0; }
-.comment-dialog textarea {
-  display: block;
+.comment-dialog comment-editor {
   width: 100%;
   min-height: 60px;
+  max-height: min(180px, 40dvh);
   padding: 8px 10px;
   border: 1px solid var(--accent);
   border-radius: 8px;
@@ -1210,7 +1208,7 @@ time { white-space: nowrap; }
   font-size: .88rem;
   resize: vertical;
 }
-.comment-dialog textarea:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.comment-dialog comment-editor:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .comment-dialog .shortcut-hint { margin-top: 5px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .confirm {
@@ -1310,7 +1308,7 @@ time { white-space: nowrap; }
     border-radius: 2px;
     background: var(--ink-soft);
   }
-  .comment-dialog textarea, .composer-box textarea, .reply { font-size: 16px; }
+  comment-editor, .comment-dialog comment-editor { font-size: 16px; }
   .reply { padding: 9px 0; }
   .message-head { flex-wrap: wrap; gap: 2px 6px; }
   .mobile-label {

@@ -97,7 +97,7 @@ Use **Reset** on the board or **Fit** on a fixed canvas to get back to the start
 
 Open a pin to read the conversation and reply. The info icon opens **Thread details**, where you can check the status and see what the comment refers to, including the HTML selector or the marked image pixel. Select the checkmark to resolve the thread. If someone replies while you’re resolving it, the thread stays open so you can review the new message.
 
-The reply field receives focus after you send a comment or reply, so you can keep typing. Conversations format inline code in backticks, fenced code blocks, and flat numbered or bulleted lists. When you use any of this formatting in a new comment, reply, or edit, a preview appears below the field while you type. HTML appears as text, and the editor shows the original markup.
+The reply field receives focus after you send a comment or reply, so you can keep typing. New comments, replies, and edits format code as soon as you type matching backticks. Fenced code blocks and flat numbered or bulleted lists format in the same field. HTML appears as text, and the saved comment keeps its Markdown.
 
 When the agent asks a question in a thread, select a numbered choice or reply in your own words. A reply with just the number or exact choice label works when it clearly matches one option in the thread’s only open question. The agent can also record a choice from a clear written reply. Your original reply stays in the conversation.
 

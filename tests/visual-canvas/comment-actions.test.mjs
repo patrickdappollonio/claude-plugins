@@ -74,7 +74,7 @@ test('Enter sends replies and saves edits while Shift+Enter inserts a line break
   await reply.fill('First');
   await reply.press('Shift+Enter');
   await reply.pressSequentially('Second');
-  assert.equal(await reply.inputValue(), 'First\nSecond');
+  assert.equal(await reply.evaluate(node => node.value), 'First\nSecond');
   const sent = page.waitForResponse(r => r.url().endsWith('/api/threads') && r.request().method() === 'POST');
   await reply.press('Enter');
   await sent;
@@ -86,7 +86,7 @@ test('Enter sends replies and saves edits while Shift+Enter inserts a line break
   await editor.fill('Edited');
   await editor.press('Shift+Enter');
   await editor.pressSequentially('text');
-  assert.equal(await editor.inputValue(), 'Edited\ntext');
+  assert.equal(await editor.evaluate(node => node.value), 'Edited\ntext');
   const saved = page.waitForResponse(r => r.url().endsWith('/api/threads') && r.request().method() === 'POST');
   await editor.press('Enter');
   await saved;
@@ -306,7 +306,7 @@ for (const mobile of [false, true]) {
     const sent = await page.evaluate(at => new Date(at).toLocaleString(), at('10:00'));
     assert.equal(await group.locator('.comment-menu:popover-open').getAttribute('data-sent'), sent);
     await button(page, 'Edit comment').click();
-    assert.equal(await editor.inputValue(), 'Use sentence case.');
+    assert.equal(await editor.evaluate(node => node.value), 'Use sentence case.');
     await editor.fill('Use title case.');
     await button(page, 'Save').click();
     await group.getByText('Use title case.').waitFor();
@@ -357,7 +357,7 @@ test('home closes a standalone thread and preserves its reply when returning', {
   assert.equal(page.url(), new URL('/', url).href);
   await card.waitFor({ state: 'hidden' });
   await page.goBack();
-  assert.equal(await reply.inputValue(), 'Unsent reply');
+  assert.equal(await reply.evaluate(node => node.value), 'Unsent reply');
 });
 
 test('adding a second document creates a board and preserves the original thread link', { skip }, async (t) => {
@@ -374,7 +374,7 @@ test('adding a second document creates a board and preserves the original thread
   await writeFile(join(root, 'details.html'), '<!doctype html><h1>Details</h1>');
   await page.locator('#boardBtn .update-dot').waitFor();
   await heading.waitFor();
-  assert.equal(await card.locator('#newText').inputValue(), 'Unsent comment');
+  assert.equal(await card.locator('#newText').evaluate(node => node.value), 'Unsent comment');
   // The later full-page navigation would otherwise trigger the unsaved draft warning.
   await card.getByRole('button', { name: 'Discard' }).click();
   await page.locator('#boardBtn').click();
@@ -392,7 +392,6 @@ test('adding a second document creates a board and preserves the original thread
 
 test('mobile compact menu edits or deletes the only comment with confirmation and Undo', { skip }, async (t) => {
   const { page, card, threads, pin, menu, editor, dialog } = await openThread(t, { mobile: true });
-  const preview = dialog.getByRole('region', { name: 'Markdown preview' });
   await menu.tap();
   await button(page, 'Delete thread').waitFor();
   await page.keyboard.press('Escape');
@@ -400,7 +399,7 @@ test('mobile compact menu edits or deletes the only comment with confirmation an
   await menu.tap();
   await button(page, 'Edit comment').tap();
   await checkShortcutHint(page, editor, 'save');
-  assert.equal(await editor.inputValue(), 'Change the title');
+  assert.equal(await editor.evaluate(node => node.value), 'Change the title');
   await editor.fill('Discard this');
   await button(page, 'Cancel').tap();
   await editor.waitFor({ state: 'hidden' });
@@ -408,7 +407,7 @@ test('mobile compact menu edits or deletes the only comment with confirmation an
 
   await menu.tap();
   await button(page, 'Edit comment').tap();
-  assert.equal(await editor.inputValue(), 'Change the title');
+  assert.equal(await editor.evaluate(node => node.value), 'Change the title');
   const markdown = [
     'Shorten the title to `Welcome` and keep <em>this literal</em>.',
     '',
@@ -425,23 +424,36 @@ test('mobile compact menu edits or deletes the only comment with confirmation an
     '',
     'An unmatched ` backtick stays. [Reference](/example)',
   ].join('\n');
-  await editor.fill(markdown);
-  await preview.waitFor();
+  await editor.fill('');
+  await editor.pressSequentially('Shorten the title to `Welcome`');
+  assert.equal(await editor.locator('p code').textContent({ timeout: 1000 }), 'Welcome');
+  await editor.pressSequentially(' and keep <em>this literal</em>.');
+  for (const line of markdown.split('\n').slice(1)) {
+    await editor.press('Shift+Enter');
+    await editor.pressSequentially(line);
+  }
   await checkShortcutHint(page, editor, 'save');
-  assert.equal(await editor.inputValue(), markdown);
-  const previewMarkup = await preview.locator('.comment-text').innerHTML();
-  assert.ok(await preview.evaluate(node => {
-    const text = node.querySelector('.comment-text');
+  const formatted = [
+    'Shorten the title to Welcome and keep <em>this literal</em>.',
+    'Check draft', 'Check mobile', 'Update the copy', 'Preview the page',
+    '<h1>Welcome</h1>', '  - Keep this code',
+    'An unmatched ` backtick stays. [Reference](/example)',
+  ];
+  const visibleLines = async () => (await editor.innerText()).split('\n').filter(line => line.trim());
+  assert.deepEqual(await visibleLines(), formatted);
+  assert.deepEqual(await editor.locator('ul li code').allTextContents(), ['draft']);
+  assert.equal(await editor.locator('ol').getAttribute('start'), '3');
+  assert.equal(await editor.locator('pre code').textContent(), '<h1>Welcome</h1>\n  - Keep this code');
+  assert.ok(await editor.evaluate(node => {
     const bounds = node.getBoundingClientRect();
     return bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight &&
-      text.scrollHeight > text.clientHeight && text.scrollWidth <= text.clientWidth;
-  }), 'The preview scrolls within the mobile dialog');
+      node.scrollHeight > node.clientHeight && node.scrollWidth <= node.clientWidth;
+  }), 'The composer scrolls within the mobile dialog');
   await button(page, 'Save').tap();
   await card.getByText('Shorten the title').waitFor();
   await page.reload();
   const message = card.locator('.timeline .message');
   await message.getByText('Shorten the title').waitFor();
-  assert.equal(await message.locator('.comment-text').innerHTML(), previewMarkup);
   assert.equal(await message.locator('p code').first().textContent(), 'Welcome');
   assert.equal(await message.locator('p').first().textContent(), 'Shorten the title to Welcome and keep <em>this literal</em>.');
   assert.deepEqual(await message.locator('ul li').allTextContents(), ['Check draft', 'Check mobile']);
@@ -455,8 +467,14 @@ test('mobile compact menu edits or deletes the only comment with confirmation an
   assert.equal(edited.messages[0].text, markdown);
   await menu.tap();
   await button(page, 'Edit comment').tap();
-  assert.equal(await editor.inputValue(), markdown);
-  assert.equal(await preview.locator('.comment-text').innerHTML(), previewMarkup);
+  assert.deepEqual(await visibleLines(), formatted);
+  assert.equal(await editor.locator('p code').first().textContent(), 'Welcome');
+  await editor.press('Control+Home');
+  for (const _ of 'Shorten the title to Wel') await editor.press('ArrowRight');
+  await editor.press('Delete');
+  assert.equal(await editor.locator('p code').first().textContent(), 'Welome');
+  await editor.pressSequentially('c');
+  assert.equal(await editor.evaluate(node => node.value), markdown);
   await button(page, 'Cancel').tap();
   await editor.waitFor({ state: 'hidden' });
   await menu.tap();
@@ -483,7 +501,7 @@ test('editing an agent reply preserves authorship and Undo restores replies and 
   assert.equal(await comments.count(), 3);
   await comments.nth(1).click();
   await button(page, 'Edit comment').click();
-  assert.equal(await editor.inputValue(), 'Which title?');
+  assert.equal(await editor.evaluate(node => node.value), 'Which title?');
   await editor.fill('Which heading?');
   await button(page, 'Save').click();
   await card.getByText('Which heading?').waitFor();
@@ -561,7 +579,7 @@ for (const fixed of [false, true]) {
     assert.equal(threads()[0].messages.length, 1);
     await pin.click();
     assert.ok(await button(card, 'Close conversation').evaluate(node => node.matches(':focus')));
-    assert.equal(await reply.inputValue(), draft);
+    assert.equal(await reply.evaluate(node => node.value), draft);
     const field = frame.frameLocator('iframe').locator('input');
     await clickAt(page, field);
     await card.waitFor({ state: 'hidden' });
@@ -571,17 +589,17 @@ for (const fixed of [false, true]) {
     const anchor = { kind: 'point', label: 'Other', x: 0.8, y: 0.8 };
     await updateThread(root, { action: 'create', pageId: 'review', anchor, text: 'Other' }, 'user');
     await button(page, 'Open thread 2').click();
-    assert.equal(await reply.inputValue(), '');
+    assert.equal(await reply.evaluate(node => node.value), '');
     await reply.fill('Second');
     await page.locator('.threadhead[data-thread="1"]').click();
-    assert.equal(await reply.inputValue(), draft);
+    assert.equal(await reply.evaluate(node => node.value), draft);
     await button(card, 'Reply').click();
-    await card.getByText('first line').waitFor();
+    await card.locator('.timeline').getByText('first line').waitFor();
     assert.ok(await reply.evaluate(node => node.matches(':focus')));
     await button(page, 'Open thread 2').click();
-    assert.equal(await reply.inputValue(), 'Second');
+    assert.equal(await reply.evaluate(node => node.value), 'Second');
     await pin.click();
-    assert.equal(await reply.inputValue(), '');
+    assert.equal(await reply.evaluate(node => node.value), '');
   });
 }
 
@@ -592,19 +610,18 @@ test('a tap outside dismisses the conversation without discarding an unposted co
   await page.frameLocator('iframe').getByRole('heading').tap();
   await card.waitFor({ state: 'hidden' });
   await pin.tap();
-  assert.equal(await card.locator('.reply').inputValue(), 'Keep this');
+  assert.equal(await card.locator('.reply').evaluate(node => node.value), 'Keep this');
   await button(page, 'Place a comment').tap();
   await page.touchscreen.tap(150, 250);
   await checkShortcutHint(page, card.locator('#newText'), 'send');
   await card.locator('#newText').fill('New');
   await page.touchscreen.tap(30, 100);
-  assert.equal(await card.locator('#newText').inputValue(), 'New');
+  assert.equal(await card.locator('#newText').evaluate(node => node.value), 'New');
 });
 
 test('a pending reply only clears the original draft when it succeeds', { skip }, async t => {
   const { page, pin, card } = await openThread(t);
   const reply = card.locator('.reply');
-  const preview = card.getByRole('region', { name: 'Markdown preview' });
   for (const next of ['', 'More `to add`']) {
     const pending = Promise.withResolvers();
     await page.route('**/api/threads', async route => {
@@ -612,25 +629,29 @@ test('a pending reply only clears the original draft when it succeeds', { skip }
       await route.continue();
     });
     const text = next ? 'Another `reply`' : 'First `reply`';
-    await reply.fill(text);
-    await preview.waitFor();
-    assert.equal(await preview.locator('code').textContent(), 'reply');
+    await reply.pressSequentially(text.slice(0, -1));
+    assert.equal(await reply.innerText(), text.slice(0, -1));
+    await reply.pressSequentially('`');
+    assert.equal(await reply.locator('code').textContent({ timeout: 1000 }), 'reply');
+    assert.equal(await reply.innerText(), text.replaceAll('`', ''));
     const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/threads'));
     await button(card, 'Reply').click();
     await request;
     await page.locator('#theme-toggle').click();
     await card.waitFor({ state: 'hidden' });
     await pin.click();
-    assert.equal(await reply.inputValue(), text);
-    await preview.waitFor();
+    assert.equal(await reply.innerText(), text.replaceAll('`', ''));
+    assert.equal(await reply.locator('code').textContent(), 'reply');
     if (next) await reply.fill(next);
     pending.resolve();
     await card.locator('.timeline').getByText(text.replaceAll('`', ''), { exact: true }).waitFor();
-    assert.equal(await reply.inputValue(), next);
-    if (next) assert.equal(await preview.locator('code').textContent(), 'to add');
-    else assert.ok(!await preview.isVisible());
+    assert.equal(await reply.evaluate(node => node.value), next);
+    if (next) {
+      assert.equal(await reply.innerText(), 'More to add');
+      assert.equal(await reply.locator('code').textContent(), 'to add');
+    }
     await reply.fill('Plain text');
-    assert.ok(!await preview.isVisible());
+    assert.equal(await reply.innerText(), 'Plain text');
     await reply.clear();
     await page.unroute('**/api/threads');
   }

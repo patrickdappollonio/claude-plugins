@@ -314,7 +314,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
   await checkDocument(page, 'A walk by the lake');
   await card.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Open thread 2' }).click();
-  assert.equal(await reply.inputValue(), 'My reply');
+  assert.equal(await reply.evaluate(node => node.value), 'My reply');
   assert.equal(await page.locator('.thread.selected').count(), 1);
   assert.equal(await page.locator('.threadhead').count(), 2);
   assert.equal(await page.locator('.pin').count(), 1);
@@ -330,7 +330,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
   await markers.click();
   await page.locator('#floating').getByText('Agent live update').waitFor();
   assert.equal(await selected.locator('.preview').innerText(), 'Agent: Agent live update');
-  assert.equal(await reply.inputValue(), 'My reply');
+  assert.equal(await reply.evaluate(node => node.value), 'My reply');
   await reply.press('Meta+Enter');
   await page.locator('#floating').getByText('My reply').waitFor();
   await selected.getByText('2 replies').waitFor();
@@ -390,13 +390,13 @@ test('preview and image pins, live agent review, reopening and source changes', 
   await details.click();
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
   await openResolvedThread(page, 2);
-  await card.getByPlaceholder('Reply to reopen…').waitFor();
+  await reply.and(card.locator('[aria-placeholder="Reply to reopen…"]')).waitFor();
   await reply.fill('Try a wider crop');
   await reply.press('Control+Enter');
   await selected.getByText('You: Try a wider crop').waitFor();
   assert.equal(await page.locator('#openTab').getAttribute('aria-pressed'), 'true');
   assert.equal(await selected.locator('.status').innerText(), 'Submitted');
-  assert.equal(await reply.getAttribute('placeholder'), 'Write a reply…');
+  assert.equal(await reply.getAttribute('aria-placeholder'), 'Write a reply…');
   const latest = (await card.locator('.timeline > *').allTextContents()).slice(-3);
   assert.match(latest[0], /You resolved this thread/);
   assert.match(latest[1], /You reopened this thread/);
@@ -405,7 +405,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
     node.scrollHeight - node.scrollTop - node.clientHeight < 2));
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
   await openResolvedThread(page, 2);
-  await card.getByPlaceholder('Reply to reopen…').waitFor();
+  await reply.and(card.locator('[aria-placeholder="Reply to reopen…"]')).waitFor();
   await cli('--reply', '2', 'One more question');
   await card.getByText('Agent reopened this thread').waitFor();
   assert.equal(await selected.locator('.preview').innerText(), 'Agent: One more question');
@@ -619,7 +619,7 @@ test('resolving a thread animates it out of Open and preserves the review positi
 
   await resolved.click();
   await row(12).click();
-  assert.equal(await reply.inputValue(), 'Unsaved follow-up');
+  assert.equal(await reply.evaluate(node => node.value), 'Unsaved follow-up');
   await page.evaluate(() => window.resolveExits.clear());
   await reopen.click();
   await resolve.waitFor();
@@ -1029,7 +1029,7 @@ test('thread navigation keeps the author visible and returns to the board after 
   await page.getByRole('heading', { name: 'Field notes' }).waitFor();
   assert.equal(page.url(), origin + '/');
   await page.goBack();
-  assert.equal(await replyDraft.inputValue(), 'Keep this reply');
+  assert.equal(await replyDraft.evaluate(node => node.value), 'Keep this reply');
   await page.goto(origin + '/?page=studio-settings&thread=99');
   await page.locator('.canvas-view .pin').first().waitFor();
   assert.equal(await page.locator('#floating').isVisible(), false);
@@ -1051,7 +1051,7 @@ test('thread navigation keeps the author visible and returns to the board after 
     await page.goBack();
     await card.waitFor({ state: 'hidden' });
     await page.goForward();
-    assert.equal(await page.getByRole('textbox', { name: 'Reply to thread ' + id }).inputValue(), 'Draft ' + id);
+    assert.equal(await page.getByRole('textbox', { name: 'Reply to thread ' + id }).evaluate(node => node.value), 'Draft ' + id);
     await checkTimelineBottom(timeline);
     const controls = card.locator('.thread-controls');
     await waitForThreadAnimation(card);
@@ -1087,7 +1087,7 @@ test('thread navigation keeps the author visible and returns to the board after 
     document.querySelector('#newText').value = 'Keep this draft';
   });
   await page.waitForURL(origin + '/?page=studio-settings');
-  assert.equal(await page.getByRole('textbox', { name: 'New comment' }).inputValue(), 'Keep this draft');
+  assert.equal(await page.getByRole('textbox', { name: 'New comment' }).evaluate(node => node.value), 'Keep this draft');
   await page.keyboard.press('Escape');
   await page.goBack();
   assert.equal(page.url(), origin + '/');
@@ -1238,7 +1238,7 @@ test('mobile Threads switches pages without covering the conversation or losing 
   });
   await page.locator('#close').tap();
   assert.deepEqual(await page.evaluate(() => window.visibleSheets), ['floating']);
-  assert.equal(await reply.inputValue(), 'Keep this draft');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep this draft');
   await toggle.tap();
   const frame = page.frameLocator('.document-view iframe').locator('body');
   await frame.evaluate(() => window.addEventListener('click', () => window.tapped = true, true));
@@ -1247,7 +1247,7 @@ test('mobile Threads switches pages without covering the conversation or losing 
   assert.equal(await frame.evaluate(() => !!window.tapped), false);
   assert.equal(page.url(), firstThread);
   await reply.waitFor();
-  assert.equal(await reply.inputValue(), 'Keep this draft');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep this draft');
   await toggle.tap();
   await page.locator('.threadhead[data-thread="2"]').tap();
   await page.getByRole('textbox', { name: 'Reply to thread 2' }).waitFor();
@@ -1255,7 +1255,7 @@ test('mobile Threads switches pages without covering the conversation or losing 
   await checkSettledConversation(page);
   await page.goBack();
   assert.equal(page.url(), firstThread);
-  assert.equal(await reply.inputValue(), 'Keep this draft');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep this draft');
   assert.equal(await page.evaluate(() => window.moves.at(-1).conversationHidden), true);
   await checkSettledConversation(page);
   await page.touchscreen.tap(4, 300);
@@ -1467,6 +1467,48 @@ test('edited headings retain a flagged pin only while the ID is unique', { skip 
   await page.getByText('Target changed', { exact: true }).waitFor();
 });
 
+test('new comments format matching backticks while typing and keep Markdown when posted', { skip }, async t => {
+  const { page, origin } = await demo(t);
+  await page.goto(origin + '/?page=lake-walk');
+  const heading = page.frameLocator('iframe').getByRole('heading').first();
+  await page.getByRole('button', { name: 'Place a comment' }).click();
+  await clickPlacement(page, await boxOf(heading));
+  const editor = page.getByRole('textbox', { name: 'New comment' });
+  assert.ok(await editor.evaluate(node => node.matches(':focus')));
+  await editor.pressSequentially('Keep ``a`b');
+  assert.equal(await editor.locator('code').count(), 0);
+  await editor.pressSequentially('``');
+  assert.equal(await editor.locator('code').textContent({ timeout: 1000 }), 'a`b');
+  assert.equal(await editor.innerText(), 'Keep a`b');
+  await editor.pressSequentially(' in the title.');
+  await editor.press('Control+z');
+  assert.equal(await editor.innerText(), 'Keep a`b in the title');
+  await editor.press('Control+Shift+z');
+  assert.equal(await editor.innerText(), 'Keep a`b in the title.');
+  for (const key of ['ArrowLeft', 'Backspace']) await editor.press(key);
+  assert.equal(await editor.innerText(), 'Keep a`b in the titl.');
+  await editor.pressSequentially('e');
+  await editor.press('End');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('- Keep <strong>literal HTML</strong>');
+  await editor.pressSequentially(' ');
+  const input = await page.context().newCDPSession(page);
+  await input.send('Input.imeSetComposition', { text: 'nihon', selectionStart: 5, selectionEnd: 5 });
+  await input.send('Input.insertText', { text: '日本' });
+  await input.detach();
+  assert.equal(await editor.locator('li').innerText(), 'Keep <strong>literal HTML</strong> 日本');
+  assert.equal(await editor.locator('strong').count(), 0);
+  await editor.press('Escape');
+  await page.getByRole('button', { name: 'Resume comment draft' }).click();
+  assert.equal(await editor.locator('code').textContent(), 'a`b');
+  await editor.press('Control+Enter');
+  const reply = page.getByRole('textbox', { name: /Reply to thread/ });
+  await reply.waitFor();
+  assert.ok(await reply.evaluate(node => node.matches(':focus')));
+  const { threads } = await (await page.request.get(origin + '/api/threads')).json();
+  assert.equal(threads[0].messages[0].text, 'Keep ``a`b`` in the title.\n- Keep <strong>literal HTML</strong> 日本');
+});
+
 test('docking preserves a draft and workspace rows reveal offscreen targets', { skip }, async (t) => {
   const { page, origin, root } = await demo(t);
   await writeFile(join(root, 'search-comparison.html'), `
@@ -1493,7 +1535,7 @@ test('docking preserves a draft and workspace rows reveal offscreen targets', { 
   await page.locator('#panel').evaluate(panel => Promise.all(panel.getAnimations().map(a => a.finished)));
   await markers.click();
   await page.locator('.pending-pin').waitFor();
-  assert.equal(await draft.inputValue(), 'Update the button');
+  assert.equal(await draft.evaluate(node => node.value), 'Update the button');
   const box = await page.locator('#floating').boundingBox();
   assert.ok(box.x + box.width <= (await page.locator('#panel').boundingBox()).x);
   await draft.press('Control+Enter');
@@ -1676,7 +1718,9 @@ test('mobile replies stay visible when a nested target changes and when replying
   await page.setViewportSize({ width: 390, height: 844 });
   await details.tap();
   assert.equal(await timeline.evaluate(node => node.scrollTop), 0);
-  await page.getByPlaceholder('Reply to reopen').fill('Another question');
+  const reply = page.getByRole('textbox', { name: 'Reply to thread 1' });
+  assert.equal(await reply.getAttribute('aria-placeholder'), 'Reply to reopen…');
+  await reply.fill('Another question');
   await page.getByRole('button', { name: 'Reply', exact: true }).tap();
   await timeline.getByText('Another question').waitFor();
   await checkTimelineBottom(timeline);
