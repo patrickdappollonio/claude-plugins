@@ -67,6 +67,9 @@ for (const mobile of [true, false]) {
     await code.waitFor();
     await item.waitFor();
     assert.deepEqual(await pin.boundingBox(), location);
+    await page.keyboard.type('more');
+    assert.equal(await editor.evaluate(node => node.value), text + 'more');
+    await editor.fill(text);
     await editor.press('Escape');
     await editor.waitFor({ state: 'hidden' });
     await comment.press('Enter');

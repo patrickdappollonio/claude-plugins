@@ -977,7 +977,6 @@ comment-editor {
 }
 comment-editor[aria-placeholder][data-empty]::before {
   position: absolute;
-  color: var(--stone);
   content: attr(aria-placeholder);
   pointer-events: none;
 }
@@ -1035,7 +1034,7 @@ button.question-option { scroll-margin-block: 40px 12px; }
   color: var(--ink-soft);
   font-size: .75rem;
 }
-time, .reply::placeholder { color: color-mix(in srgb, var(--ink-soft) 85%, var(--ink)); }
+time, comment-editor[aria-placeholder][data-empty]::before { color: color-mix(in srgb, var(--ink-soft) 85%, var(--ink)); }
 .event, time { font-size: .75rem; }
 .event {
   gap: 8px;

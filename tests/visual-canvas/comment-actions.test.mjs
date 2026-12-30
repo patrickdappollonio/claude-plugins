@@ -71,6 +71,12 @@ test('Enter sends replies and saves edits while Shift+Enter inserts a line break
   const { page, card, editor, dialog, threads } = await openThread(t);
   const reply = card.locator('.reply');
   await checkShortcutHint(page, reply, 'send');
+  await reply.fill('Keep `word`');
+  await reply.locator('code').dblclick();
+  await page.keyboard.press('Backspace');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep ');
+  await page.keyboard.press('Control+z');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep `word`');
   await reply.fill('First');
   await reply.press('Shift+Enter');
   await reply.pressSequentially('Second');
@@ -400,6 +406,8 @@ test('mobile compact menu edits or deletes the only comment with confirmation an
   await button(page, 'Edit comment').tap();
   await checkShortcutHint(page, editor, 'save');
   assert.equal(await editor.evaluate(node => node.value), 'Change the title');
+  await page.keyboard.type(' here');
+  assert.equal(await editor.evaluate(node => node.value), 'Change the title here');
   await editor.fill('Discard this');
   await button(page, 'Cancel').tap();
   await editor.waitFor({ state: 'hidden' });
@@ -580,6 +588,10 @@ for (const fixed of [false, true]) {
     await pin.click();
     assert.ok(await button(card, 'Close conversation').evaluate(node => node.matches(':focus')));
     assert.equal(await reply.evaluate(node => node.value), draft);
+    await reply.locator('p').first().click({ position: { x: 1, y: 10 } });
+    await page.keyboard.type('Start');
+    assert.equal(await reply.evaluate(node => node.value), 'Start' + draft);
+    await reply.fill(draft);
     const field = frame.frameLocator('iframe').locator('input');
     await clickAt(page, field);
     await card.waitFor({ state: 'hidden' });

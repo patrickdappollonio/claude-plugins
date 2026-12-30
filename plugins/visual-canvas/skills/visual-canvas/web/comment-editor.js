@@ -9,6 +9,7 @@ class CommentEditor extends HTMLElement {
 
   constructor() {
     super();
+    this.addEventListener('focus', () => this.#select(this.#text.length), { once: true });
     this.addEventListener('beforeinput', event => this.#beforeInput(event));
     this.addEventListener('keydown', event => this.#keyDown(event));
     this.addEventListener('compositionstart', () => {
@@ -82,12 +83,14 @@ class CommentEditor extends HTMLElement {
     return point;
   }
 
-  #render(start, end = start) {
-    const focused = document.activeElement === this;
+  #render(start, end) {
     const scrollTop = this.scrollTop;
     this.replaceChildren(...commentText(this.#text, true).childNodes);
     this.toggleAttribute('data-empty', !this.#text);
-    if (!focused) return;
+    if (document.activeElement === this) this.#select(start, end, scrollTop);
+  }
+
+  #select(start, end = start, scrollTop = this.scrollTop) {
     const selection = getSelection();
     const [node, offset] = this.#point(start);
     selection.setBaseAndExtent(node, offset, ...this.#point(end));
@@ -99,16 +102,32 @@ class CommentEditor extends HTMLElement {
     if (rect.height && rect.top < bounds.top) this.scrollTop -= bounds.top - rect.top;
   }
 
+  #deletionRange(start, end) {
+    const walker = document.createTreeWalker(this, NodeFilter.SHOW_TEXT);
+    let offset = 0;
+    while (offset < end && walker.nextNode()) {
+      const node = walker.currentNode;
+      const code = node.parentElement;
+      if (offset >= start && offset + node.length <= end && code.matches('p > code, li > code')) {
+        start = Math.min(start, offset - code.previousSibling.textContent.length);
+        end = Math.max(end, offset + node.length + code.nextSibling.textContent.length);
+      }
+      offset += node.length;
+    }
+    return [start, end];
+  }
+
   #replace(start, end, text) {
     const insert = text.replace(/\r\n?/g, '\n');
-    const value = this.#text.slice(0, start) + insert + this.#text.slice(end);
+    const [from, to] = insert ? [start, end] : this.#deletionRange(start, end);
+    const value = this.#text.slice(0, from) + insert + this.#text.slice(to);
     if (value !== this.#text) {
       this.#undo.push({ text: this.#text, start, end });
       if (this.#undo.length > 100) this.#undo.shift();
       this.#redo.length = 0;
     }
     this.#text = value;
-    this.#render(start + insert.length);
+    this.#render(from + insert.length);
     this.dispatchEvent(new InputEvent('input', { bubbles: true }));
   }
 

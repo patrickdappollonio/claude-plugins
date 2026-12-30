@@ -446,11 +446,12 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   const sidebarOrder = () => rows.locator('.number').allTextContents();
   const row = id => rows.and(page.locator(`[data-thread="${id}"]`));
   const card = page.locator('#floating');
+  const timeline = card.locator('.timeline');
   const preview = page.locator('[data-preview="lake-walk"]');
   await preview.waitFor();
   const { x, y } = await preview.boundingBox();
   await place(page, x + 76, y + 94, /Preview.*A walk by the lake/, 'Newest note');
-  await card.getByText('Newest note', { exact: true }).waitFor();
+  await timeline.getByText('Newest note', { exact: true }).waitFor();
   assert.deepEqual(await sidebarOrder(), ['#3', '#1', '#2']);
   await checkPin(page, 3, x + 76, y + 94);
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
@@ -460,16 +461,16 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   assert.deepEqual(await sidebarOrder(), ['#3']);
 
   await page.getByRole('button', { name: 'Open thread 2', exact: true }).click();
-  await card.getByText('Older note', { exact: true }).waitFor();
+  await timeline.getByText('Older note', { exact: true }).waitFor();
   assert.deepEqual(await sidebarOrder(), ['#1', '#2']);
   const reply = page.getByRole('textbox', { name: 'Reply to thread 2' });
   for (const text of ['First reply', 'Second reply']) {
     await reply.fill(text);
     await reply.press('Control+Enter');
-    await card.getByText(text, { exact: true }).waitFor();
+    await timeline.getByText(text, { exact: true }).waitFor();
     assert.deepEqual(await sidebarOrder(), ['#1', '#2']);
   }
-  assert.deepEqual(await card.locator('.timeline .comment-text').allTextContents(),
+  assert.deepEqual(await timeline.locator('.comment-text').allTextContents(),
     ['Older note', 'First reply', 'Second reply']);
   assert.equal(await row(2).getAttribute('aria-current'), 'true');
 
@@ -1080,7 +1081,8 @@ test('thread navigation keeps the author visible and returns to the board after 
     await page.waitForURL(origin + '/?page=studio-settings');
   }
   await page.locator('.threadhead').first().click();
-  await checkTimelineBottom(card.locator('.timeline'));
+  await waitForThreadAnimation(card);
+  await checkFirstLineVisible(card.locator('.timeline .comment-text').last());
   await page.evaluate(() => {
     document.querySelector('#commentBtn').click();
     document.querySelector('.canvas-view').click();
@@ -1475,12 +1477,23 @@ test('new comments format matching backticks while typing and keep Markdown when
   await clickPlacement(page, await boxOf(heading));
   const editor = page.getByRole('textbox', { name: 'New comment' });
   assert.ok(await editor.evaluate(node => node.matches(':focus')));
+  await editor.pressSequentially('Keep `x`');
+  await editor.press('ArrowLeft');
+  await editor.press('Delete');
+  assert.equal(await editor.evaluate(node => node.value), 'Keep ');
+  await editor.fill('');
   await editor.pressSequentially('Keep ``a`b');
   assert.equal(await editor.locator('code').count(), 0);
   await editor.pressSequentially('``');
   assert.equal(await editor.locator('code').textContent({ timeout: 1000 }), 'a`b');
   assert.equal(await editor.innerText(), 'Keep a`b');
-  await editor.pressSequentially(' in the title.');
+  await editor.pressSequentially('.');
+  assert.equal(await editor.evaluate(node => node.value), 'Keep ``a`b``.');
+  await editor.press('Backspace');
+  await editor.press('Escape');
+  await page.getByRole('button', { name: 'Resume comment draft' }).click();
+  await page.keyboard.type(' in the title.');
+  assert.equal(await editor.evaluate(node => node.value), 'Keep ``a`b`` in the title.');
   await editor.press('Control+z');
   assert.equal(await editor.innerText(), 'Keep a`b in the title');
   await editor.press('Control+Shift+z');
@@ -1584,6 +1597,17 @@ test('docking preserves a draft and workspace rows reveal offscreen targets', { 
   assert.equal(page.url(), boardURL);
 });
 
+async function checkFirstLineVisible(message) {
+  assert.ok(await message.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node.firstElementChild);
+    const line = range.getClientRects()[0];
+    const viewport = node.closest('.timeline').getBoundingClientRect();
+    const header = node.closest('.message').querySelector('.message-head').getBoundingClientRect();
+    return line.top >= Math.max(viewport.top, header.bottom) && line.bottom <= viewport.bottom;
+  }), 'the first line is visible below the sticky header');
+}
+
 async function checkTimelineBottom(timeline) {
   assert.ok(await timeline.evaluate(node =>
     node.scrollHeight > node.clientHeight && node.scrollHeight - node.clientHeight - node.scrollTop < 2),
@@ -1643,14 +1667,7 @@ test('mobile grouped replies open at the bottom from a link or pin and at the la
     await page.waitForFunction(() => !document.activeViewTransition);
     await page.locator('#floating').evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)));
     assert.equal(await message.evaluate(node => !!node.closest('.grouped-comment')), grouped);
-    assert.ok(await message.evaluate(node => {
-      const range = document.createRange();
-      range.selectNodeContents(node.firstElementChild);
-      const line = range.getClientRects()[0];
-      const viewport = node.closest('.timeline').getBoundingClientRect();
-      const header = node.closest('.message').querySelector('.message-head').getBoundingClientRect();
-      return line.top >= Math.max(viewport.top, header.bottom) && line.bottom <= viewport.bottom;
-    }), 'the first line of ' + firstLine + ' is visible below the sticky header');
+    await checkFirstLineVisible(message);
   };
 
   await checkSidebarOpen('Updated reply', false);
