@@ -14,6 +14,8 @@ The user may not be a developer. Say where to click and what they should see the
 
 **Never run a `cf` command that writes or modifies anything without the user's explicit yes to that exact command.** Breaking the letter of this rule is breaking its spirit.
 
+**Check this before every command in the left column below:** did your last message end by asking for this exact command, and is the user's newest message a plain yes to it? If either answer is no, do not run it: write the question and end your turn. So the turn that starts with the user's request never holds a write. It ends with your first question, however urgent the request is and however clearly it says to go live.
+
 The rule follows the change, not the tool. The same change made with `wrangler`, `@vinext/cloudflare`, an `npm run deploy` script, `curl` to the Cloudflare API, an MCP tool, or a browser needs the same yes.
 
 | Needs a yes, every time | Free to run |
@@ -55,7 +57,7 @@ For a push, a merge, or a workflow run, the "What it does" line says what GitHub
 | Excuse | Answer |
 | --- | --- |
 | "They said 'just get it live' / 'move this site' / 'fix it so the site is up'" | That is the outcome they want. It names no command. Prepare everything, then ask for the first one. |
-| "They are in a hurry, and told me not to bother them with questions" | One word answers this question. A wrong deploy costs them the site. Ask. |
+| "They are in a hurry, and told me not to bother them with questions" / "everything checks out, so I am deploying now" | One word answers this question, and they have not been asked it yet. A wrong deploy costs them the site. Good checks are what you put in the question. Ask. |
 | "They asked me to remove exactly this" / "nothing live depends on it any more" | You may be wrong about both, and they have not seen the command. Ask, and leave DNS rows to them. |
 | "`cf` is already logged in, so they expect me to use it" | A login makes the command possible. The user makes it allowed. |
 | "They approved the plan" | A plan is not a command. Show the command when its turn comes. |
