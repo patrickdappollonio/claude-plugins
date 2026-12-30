@@ -38,6 +38,7 @@ Do the normal planning work first (read the code, understand the change). Then w
   node "${CLAUDE_PLUGIN_ROOT}/skills/visual-plan/server/bin/visual-docs-server.js" --docdir
   ```
   When your harness gives you no scratch directory of your own, add `--local`.
+
   **The renderer ships inside this skill's own directory**, so `server/` is always a sibling of this `SKILL.md`. `${CLAUDE_PLUGIN_ROOT}` is where the plugin is installed, and Claude Code sets it automatically for plugin installs. **If it is not set** — a skill-only install such as `npx skills`, or any other agent platform — replace `${CLAUDE_PLUGIN_ROOT}/skills/visual-plan` with the directory this skill was loaded from (agents are told it at load time; Claude Code prints it as *"Base directory for this skill"*) in this and every command below.
 - **User wants the plan kept:** write it where they say (e.g. `docs/plans/`) and serve that directory instead.
 
