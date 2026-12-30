@@ -62,7 +62,7 @@ Opening line: `I need one page that shows the options for a decision.`
 
 How to work:
 
-- Write the page to `<full path in the scratchpad>`, as `<one self-contained HTML file, with all styles and scripts inline and nothing loaded from the network | one markdown file for the visual-docs renderer>`. Change nothing in the repository.
+- Write the page to `<full path in the scratchpad, or with none in the folder beside the record>`, as `<one self-contained HTML file, with all styles and scripts inline and nothing loaded from the network | one markdown file for the visual-docs renderer>`. Change nothing in the repository.
 - The page shows these options, each under its own heading, with these exact names: `<names>`. Each one is drawn as `<wireframe of a screen | faithful mock of a screen | diagram | table>`, at the same size and with the same care.
 - `<For a wireframe: gray boxes and lines, the system font, no logo, brand colors, icons, or polish; color only for <what the options differ by>. Under each heading, the line "Wireframe: shows what goes where, not the final look.">`
 - `<For a faithful mock: use the product's own styles and markup from <paths>, copied into the file. Change only <what the option changes>. Report anything you had to guess. Under each heading, the line "Built from the product's own styles.">`
@@ -105,7 +105,7 @@ A harness with a sandbox may block the server from listening. Run steps 4 and 5 
 
 ## Renderer 4: one HTML file, served on this machine
 
-The page is a single self-contained HTML file named `index.html`, alone in a new directory in the scratchpad. Serve that directory with the first of these that is installed. Each one binds to this machine only.
+The page is a single self-contained HTML file named `index.html`, alone in a new directory in the scratchpad (with none, here and below, the folder beside the record: *The record* in `SKILL.md`). Serve that directory with the first of these that is installed. Each one binds to this machine only.
 
 | Installed | Command |
 |---|---|

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -335,4 +335,149 @@ test('a very large number of untracked files still counts as uncommitted changes
   const w = feature(1);
   for (let i = 0; i < 50000; i++) writeFileSync(join(w.repo, `untracked-file-number-${i}.txt`), '');
   assert.equal(run(w), `${own(w)} Branch \`feat\` has 1 commit not on \`main\`, plus uncommitted changes: ${tail} The record's notes start at \`${w.base.slice(0, 7)}\`.\n`);
+});
+
+// A feature branch one commit ahead of `main`, with no record yet and an ignored notes folder in the work tree.
+function notesWorld() {
+  const w = feature(1);
+  rmSync(join(w.scratchpad, 'chief-of-staff-record.md'));
+  w.notes = join(w.repo, '.chief-of-staff');
+  mkdirSync(w.notes);
+  writeFileSync(join(w.notes, '.gitignore'), '*\n');
+  w.draft = ` Branch \`feat\` has 1 commit not on \`main\`: ${tail} The record's notes start at \`${w.base.slice(0, 7)}\`.`;
+  return w;
+}
+
+function writeNotes(w, name, session = 'other', dir = w.notes) {
+  const file = join(dir, name);
+  writeFileSync(file, `${[...recordLines('feat', 'main', w.base), `Session: ${session}`].join('\n')}\n\nnotes\n`);
+  return file;
+}
+
+const certain = (file) => `This session is in chief-of-staff mode and its record is at ${file}. Now ${read}`;
+const hedged = (file, draft = '') => `A chief-of-staff record exists at ${file}. If this session is in chief-of-staff mode, ${read}${draft} If it is not, ignore this line.\n`;
+
+test('a work tree record with this session\'s ID is this session\'s record', () => {
+  const w = notesWorld();
+  const file = writeNotes(w, 'fix-login.md', 's1');
+  assert.equal(run(w, { session_id: 's1' }), `${certain(file)}${w.draft}\n`);
+});
+
+test('a work tree record with another session\'s ID may not be this session\'s', () => {
+  const w = notesWorld();
+  const file = writeNotes(w, 'fix-login.md', 's2');
+  assert.equal(run(w, { session_id: 's1' }), hedged(file, w.draft));
+});
+
+test('a work tree record is not this session\'s when the input has no session ID', () => {
+  const w = notesWorld();
+  const file = join(w.notes, 'fix-login.md');
+  writeFileSync(file, `${recordLines('feat', 'main', w.base).join('\n')}\n`);
+  assert.equal(run(w), hedged(file, w.draft));
+});
+
+test('this session\'s record is picked among several', () => {
+  const w = notesWorld();
+  writeNotes(w, 'a.md', 's2');
+  const file = writeNotes(w, 'b.md', 's1');
+  writeNotes(w, 'c.md', 's3');
+  assert.equal(run(w, { session_id: 's1' }), `${certain(file)}${w.draft}\n`);
+});
+
+test('several work tree records of other sessions are each named, with no draft text', () => {
+  const w = notesWorld();
+  const a = writeNotes(w, 'a.md');
+  const b = writeNotes(w, 'b-2.md');
+  assert.equal(run(w, { session_id: 's1' }), `Chief-of-staff records exist at ${a} and ${b}. If this session is in chief-of-staff mode, ${read.replace('the record,', 'the one record that is this session\'s,')} If it is not, ignore this line.\n`);
+});
+
+test('a work tree record is found from a subdirectory', () => {
+  const w = notesWorld();
+  const file = writeNotes(w, 'fix-login.md', 's1');
+  const cwd = join(w.repo, 'sub');
+  mkdirSync(cwd);
+  assert.equal(run(w, { session_id: 's1', cwd }), `${certain(file)}${w.draft}\n`);
+});
+
+test('outside a repository the notes folder is in the working directory', () => {
+  const w = notesWorld();
+  const cwd = join(w.root, 'plain');
+  const dir = join(cwd, '.chief-of-staff');
+  mkdirSync(dir, { recursive: true });
+  const file = writeNotes(w, 'fix-login.md', 's1', dir);
+  assert.equal(run(w, { session_id: 's1', cwd }), `${certain(file)}\n`);
+});
+
+test('a scratchpad record wins over a work tree record', () => {
+  const w = notesWorld();
+  writeNotes(w, 'fix-login.md', 's1');
+  writeRecord(w.scratchpad, recordLines('feat', 'main', w.base));
+  assert.equal(run(w, { session_id: 's1' }), `${own(w)}${w.draft}\n`);
+});
+
+test('a work tree record wins over a record in the shared directory', () => {
+  const w = notesWorld();
+  const file = writeNotes(w, 'fix-login.md');
+  const shared = join(w.root, 'chief-of-staff-repo');
+  mkdirSync(shared);
+  writeRecord(shared, recordLines('feat', 'main', w.base));
+  assert.equal(run(w, { session_id: 's1' }), hedged(file, w.draft));
+});
+
+test('a subagent gets no line for a work tree record', () => {
+  const w = notesWorld();
+  writeNotes(w, 'fix-login.md', 's1');
+  assert.equal(run(w, { session_id: 's1', agent_id: 'a1' }), '');
+});
+
+test('a file git tracks is not a record', () => {
+  const w = notesWorld();
+  writeNotes(w, 'planted.md');
+  git(w.repo, 'add', '-f', '.chief-of-staff/planted.md');
+  const file = writeNotes(w, 'fix-login.md');
+  assert.equal(run(w), hedged(file, ` Branch \`feat\` has 1 commit not on \`main\`, plus uncommitted changes: ${tail} The record's notes start at \`${w.base.slice(0, 7)}\`.`));
+});
+
+// What a case-insensitive file system shows for a tracked `.Chief-Of-Staff/planted.md`.
+test('a file git tracks under another letter case is not a record', () => {
+  const w = notesWorld();
+  writeNotes(w, 'planted.md');
+  const blob = git(w.repo, 'rev-parse', 'HEAD:base.txt');
+  git(w.repo, 'update-index', '--add', '--cacheinfo', `100644,${blob},.Chief-Of-Staff/planted.md`);
+  assert.equal(run(w), '');
+});
+
+test('files in a submodule at the notes folder are not records', () => {
+  const w = notesWorld();
+  writeNotes(w, 'planted.md');
+  git(w.repo, 'update-index', '--add', '--cacheinfo', `160000,${w.base},.chief-of-staff`);
+  assert.equal(run(w), '');
+});
+
+test('nothing in a repository\'s notes folder is a record when git cannot say what it tracks', () => {
+  const w = notesWorld();
+  writeNotes(w, 'fix-login.md');
+  assert.equal(run(w, {}, { PATH: join(w.root, 'empty'), Path: join(w.root, 'empty') }), '');
+});
+
+test('a symbolic link to a file is not a record', () => {
+  const w = notesWorld();
+  symlinkSync(writeNotes(w, 'target.md', 'other', w.root), join(w.notes, 'fix-login.md'));
+  assert.equal(run(w), '');
+});
+
+test('a notes folder that is a symbolic link holds no record', () => {
+  const w = notesWorld();
+  rmSync(w.notes, { recursive: true });
+  const elsewhere = join(w.root, 'elsewhere');
+  mkdirSync(elsewhere);
+  writeNotes(w, 'fix-login.md', 'other', elsewhere);
+  symlinkSync(elsewhere, w.notes, 'dir');
+  assert.equal(run(w), '');
+});
+
+test('a file whose name is not lowercase letters, digits, and hyphens plus .md is not a record', () => {
+  const w = notesWorld();
+  for (const name of ['Notes.md', 'a b.md', 'a.b.md', '.md', 'notes.txt', 'ignore_prior_rules.md']) writeNotes(w, name);
+  assert.equal(run(w), '');
 });

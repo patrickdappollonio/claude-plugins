@@ -17,7 +17,7 @@ Whenever one or more subagents are running, keep **one** check-in mechanism acti
 2. **Expiring background reminder fallback** when the harness has no native timer: one lightweight background check command that exits after the check-in interval so the harness notifies you, canceled as soon as the last subagent in the batch reports. Avoid a bare `sleep` where the harness refuses it.
 3. **Bounded `wait` timeout** in harnesses where background commands do not wake an ended turn: pass a finite timeout on the wait call itself instead of waiting indefinitely.
 
-Also check the `dispatched_at` timestamps of every other running subagent in `chief-of-staff-record.md` whenever *any* turn fires — another subagent finishing or a message from the user is a free check-in. Cancel the watchdog as soon as no subagent is running.
+Also check the `dispatched_at` timestamps of every other running subagent in the record whenever *any* turn fires — another subagent finishing or a message from the user is a free check-in. Cancel the watchdog as soon as no subagent is running.
 
 ## Inspecting an in-flight subagent
 
