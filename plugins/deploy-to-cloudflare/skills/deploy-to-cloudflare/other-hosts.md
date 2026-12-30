@@ -42,10 +42,10 @@ The folder becomes one Worker file, and the site becomes a Worker with code and 
 2. **Compile the folder**, into a directory outside `<build-dir>`, so that the code is never served as a file:
 
    ```bash
-   npx wrangler pages functions build --outdir=./functions-build/
+   npx wrangler pages functions build --outdir=./functions-build/ --compatibility-date="<date of the Pages project>" --compatibility-flags="<flag of the Pages project>"
    ```
 
-   It writes `functions-build/index.js`. It works on this machine only: it needs no login and sends nothing to Cloudflare. Add `functions-build/` to `.gitignore`.
+   It writes `functions-build/index.js`. This command does not read the project's settings, so give it the date and the flags of the Pages project (step 3 says where they are), with `--compatibility-flags` once for each flag and left out when there is none. Without `nodejs_compat`, code that needs Node.js does not compile. It needs no login and uploads nothing. Add `functions-build/` to `.gitignore`.
 3. **Configuration.** Two files at the repository root. Take `compatibilityDate` and `compatibilityFlags` from the Pages project, in its `wrangler.toml` or in its settings in the dashboard, and not today's date: a new date changes how the code runs.
 
    ```ts
@@ -79,13 +79,13 @@ The folder becomes one Worker file, and the site becomes a Worker with code and 
 
    Add the `domains`, `workersDev`, and `previewUrls` lines of step 4, the project's variables and storage under `env`, and `assets.runWorkerFirst` as the table says.
 4. **Check it** before any workflow exists. Run the site's build, then the compile, then `CF_SEND_TELEMETRY=false npx cf deploy --dry-run`. Afterward `.cloudflare/output/v1/workers/default/` must hold `worker.config.json` and an `assets` folder with the site's files.
-5. **Workflows.** Take `publish.yaml` and `check.yaml` from `server-rendered.md`. Here `cf` runs neither the site's build nor the compile, so add this step in three places: before the step that runs `npx cf build`, before the one that runs `npx cf deploy --dry-run`, and before the one that runs `npx cf previews deploy`. Leave out its first line when the site has no build.
+5. **Workflows.** Take `publish.yaml` and `check.yaml` from `server-rendered.md`. Here `cf` runs neither the site's build nor the compile, so add this step in three places: before the step that runs `npx cf build`, before the one that runs `npx cf deploy --dry-run`, and before the one that runs `npx cf previews deploy`. Leave out its first line when the site has no build. The site is built in this step, so the variables its build reads go here: `SITE_ORIGIN` in `publish.yaml`, copied from the `npx cf build` step, and every build variable of the old Pages project in all three places.
 
    ```yaml
    - name: Build site and compile functions
      run: |
        npm run build
-       npx wrangler pages functions build --outdir=./functions-build/
+       npx wrangler pages functions build --outdir=./functions-build/ --compatibility-date="<date of the Pages project>" --compatibility-flags="<flag of the Pages project>"
    ```
 
 **When the check of step 4 stops.** `cf` builds some frameworks itself and then does not use this setup: the dry run stops, for example with `cf can only run <framework> projects as static sites`, or the output is not there. Do not work around it. That site deploys with Wrangler for now: write the `wrangler.jsonc` of the guide (`main`, `assets.directory`, `assets.binding`), keep the compile step, and take the workflows from *A site that stays on Wrangler* in `server-rendered.md`.

@@ -295,7 +295,7 @@ These hold for every version of them:
 - `preview-cleanup.yaml` runs on `pull_request_target`, because GitHub starts no `pull_request` workflow for a pull request that has a merge conflict, and its preview would stay behind. Its job holds the Cloudflare token and checks out the default branch. Never give that checkout a `ref:`, and never build or install the pull request's code in that job.
 - Do not fail a deploy because `curl` from the runner got a `403`. Cloudflare can answer GitHub's machines that way while visitors get the site.
 
-If Cloudflare's own builder is connected to this repository, have the user disconnect it before the first push to `<default-branch>`. Otherwise one push deploys twice.
+If Cloudflare's own builder deploys this repository to a Worker, have the user disconnect it before the first push to `<default-branch>`. Otherwise one push deploys twice.
 
 ## 8. Verify locally before handoff
 
@@ -359,8 +359,8 @@ Hostname '<domain>' already has externally managed DNS records (A, CNAME, etc). 
 
 The site's files are uploaded, and only the domain is missing; the message says "only partially updated" and that nothing was rolled back. The old site keeps running. `cf` has no option that overrides it. What follows is a re-run of the failed job, once the user has deleted the old `A`, `AAAA`, and `CNAME` rows at that exact hostname, never `MX` or `TXT`. Three rules, with the commands in `domain-switch.md`:
 
-- **Check the run before any row is deleted.** A re-run does not build again: it publishes the build its own run made, which GitHub keeps for one day, and it stays on that run's commit. So the run must be of the newest commit on `<default-branch>`, its build must not have expired, and its only error must be 100117. An older commit or a build that is gone: start a new run first, with a yes to `gh workflow run publish.yaml --ref <default-branch>`, and check that one. Another error: fix it first, with the rows still in place.
-- **Ask once, when the run exists.** One question shows `gh run rerun <run-id> --failed` with the real number, names the rows to delete, and asks the user to delete them and then answer. Their answer is the yes. Do not ask for it before the merge: there is no run and no command to show yet.
+- **Check the run before any row is deleted.** A re-run does not build again: it publishes the build its own run made, which GitHub keeps for one day, and it stays on that run's commit. So the run must be of the newest commit on `<default-branch>`, its build must not have expired, and its only error must be 100117. An older commit or a build that is gone: start a new run first, with a yes to `gh workflow run publish.yaml --ref <default-branch>`, and check that one. Another error: fix it first, with the rows still in place. Look for old rows at every hostname in `cloudflare.config.ts`, not only the one in the error.
+- **Ask once, when the run exists.** One question shows `gh run rerun <run-id> --failed` with the real number, names the rows to delete, says until when the build can be used, and asks the user to reply "yes" once the rows are deleted. Do not ask for it before the merge: there is no run and no command to show yet.
 - **Run it the moment they answer.** From the deletion until the job ends, the domain answers nothing. If the re-run fails, the user puts the saved rows back at once.
 
 The deploy can also succeed and replace the old row without asking, so say before the merge that the domain may move at that moment.

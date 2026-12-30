@@ -23,10 +23,10 @@ Four things differ from a static site:
 
 The guides are under `developers.cloudflare.com/workers/framework-guides/`. Read the one for this framework before you write anything: support changes from month to month. Most of them still show Wrangler commands; `developers.cloudflare.com/cf/wrangler/reference/` gives the `cf` form of each setting.
 
-**Astro before 7.5.** Read the version of `astro` from `package.json` before you propose a tool. `cf` stops on Astro 6 or older with `cf only supports Astro 7 or later`, and `@astrojs/cloudflare` 15, the first adapter that reads `cloudflare.config.ts`, needs Astro 7.5 (check with `npm view @astrojs/cloudflare peerDependencies`). Give the user the choice:
+**Astro before 7.5.** Read the installed version with `npm ls astro` before you propose a tool: the range in `package.json` can allow a newer one. `cf` stops on Astro 6 or older with `cf only supports Astro 7 or later`, and `@astrojs/cloudflare` 15, the first adapter that reads `cloudflare.config.ts`, needs Astro 7.5 (check with `npm view @astrojs/cloudflare peerDependencies`). Give the user the choice:
 
 - **Update Astro first**, in a pull request of its own that deploys nothing, and then follow this file. From 7.0 to 7.4 it is a small update. From 6 or older it is a major upgrade that can change the site's code, and it is work of its own: `docs.astro.build/en/guides/upgrade-to/v7/`, and *Upgrading to v15* in `docs.astro.build/en/guides/integrations-guide/cloudflare/` for the adapter.
-- **Stay on Wrangler**, with the adapter made for that Astro (`@astrojs/cloudflare` 14 for Astro 7.0 to 7.4, 13 for Astro 6, 12 for Astro 5), its settings in `wrangler.jsonc`, and the workflows of *A site that stays on Wrangler*. Nothing has to change in the site's code.
+- **Stay on Wrangler**, with the adapter made for that Astro (`@astrojs/cloudflare` 14 for Astro 7.0 to 7.4, 13 for Astro 6, 12 for Astro 5; within 14, each release asks for its own minimum, so look for one that fits with `npm view @astrojs/cloudflare@14 peerDependencies.astro`), its settings in `wrangler.jsonc`, and the workflows of *A site that stays on Wrangler*. Nothing has to change in the site's code.
 
 A static Astro site is not affected: it deploys as files, whatever its version.
 
@@ -74,7 +74,7 @@ export default defineConfig({
 
 The adapter adds storage for sessions by itself: a KV binding named `SESSION`, which Cloudflare creates at the first deploy. The token therefore needs `workers_kv_storage` (step 3). Pages that are the same for everybody can stay files, with `export const prerender = true`.
 
-**Sessions in previews.** That storage exists for production only. The binding the adapter adds has no ID, `cf deploy` creates the namespace for it, and a preview upload leaves out a KV binding that has no ID. A page that uses sessions then fails in every preview and works in production. Search the site for `Astro.session` and `context.session`. No hit: nothing to do. A hit: give previews a namespace of their own, in three steps.
+**Sessions in previews.** That storage exists for production only. The binding the adapter adds has no ID, `cf deploy` creates the namespace for it, and a preview upload leaves out a KV binding that has no ID. A page that uses sessions then fails in every preview and works in production. Search the site's `src/` for the word `session`, whatever stands before it: `Astro.session`, `context.session`, `ctx.session`, and `({ session })` in an endpoint, a middleware, or an action are all the same thing. No use of it: nothing to do. A use: give previews a namespace of their own, in three steps.
 
 1. Create it. It changes the account, so it needs its own yes: `npx cf kv namespaces create --title <worker-name>-preview-sessions`. The answer holds its ID. The user can also create it in the dashboard, at `https://dash.cloudflare.com/?to=/:account/workers/kv/namespaces`, and read the ID to you.
 2. Declare the binding yourself, with the function form of the configuration. The adapter then leaves it alone:
