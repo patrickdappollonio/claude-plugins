@@ -776,6 +776,13 @@ body:has(#markersBtn[aria-pressed="false"]) :is(.pin-layer, .float-thread),
 .preview, .thread-page { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .preview, .thread-meta { color: color-mix(in srgb, var(--ink-soft) 85%, var(--ink)); }
 .preview { display: block; margin-top: 3px; font-size: .8rem; }
+.thread-body :is(.summary, .preview) code {
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: .92em;
+}
 .thread-meta { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; font-size: .75rem; }
 .number { font-variant-numeric: tabular-nums; }
 .status {
@@ -1070,7 +1077,7 @@ time { white-space: nowrap; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   flex: none;
-  gap: 2px 8px;
+  gap: 4px 8px;
   padding: 7px 8px 7px 12px;
   border-radius: 10px;
   background: var(--surface-2);
@@ -1120,7 +1127,7 @@ time { white-space: nowrap; }
 }
 
 .composer-box comment-editor:focus { outline: none; }
-.composer-box .shortcut-hint { padding: 2px 11px 0; }
+.composer-box .shortcut-hint { padding: 4px 11px 0; }
 .actions {
   display: flex;
   align-items: center;
@@ -1208,7 +1215,7 @@ time { white-space: nowrap; }
   resize: vertical;
 }
 .comment-dialog comment-editor:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
-.comment-dialog .shortcut-hint { margin-top: 5px; }
+.comment-dialog .shortcut-hint { margin-top: 7px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .confirm {
   padding: 6px 13px;

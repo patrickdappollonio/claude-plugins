@@ -1,6 +1,6 @@
 import { actionMenu, positionCommentMenu } from './comment-actions.js';
 import { commentEditor } from './comment-editor.js';
-import { commentText } from './comment-text.js';
+import { commentSnippet, commentText } from './comment-text.js';
 import { byId, button, element, icon, shortcutHint } from './dom.js';
 
 const statuses = {
@@ -386,8 +386,8 @@ export class ThreadUI {
 
     const first = thread.messages[0];
     const body = element('span', 'thread-body');
-    const summary = clip(first?.text || 'Thread ' + thread.id, 180);
-    body.append(element('span', 'summary', first?.editedAt && !first.correction ? 'Edited by You · ' + summary : summary));
+    const summaryPrefix = first?.editedAt && !first.correction ? 'Edited by You · ' : '';
+    body.append(commentSnippet(first?.text || 'Thread ' + thread.id, 'summary', summaryPrefix, 180));
     const header = first && messageHeader(first);
     const replies = thread.messages.length - 1;
     if (replies > 0) {
@@ -395,7 +395,7 @@ export class ThreadUI {
       const latest = thread.messages.at(-1);
       const edit = latest.correction ? ' (Edited)' : latest.editedAt ? ' (edited by You)' : '';
       const author = authorName(latest) + edit;
-      body.append(element('span', 'preview', author + ': ' + clip(latest.text, 122)));
+      body.append(commentSnippet(latest.text, 'preview', author + ': ', 122));
     }
 
     const footer = element('span', 'thread-meta');
@@ -512,12 +512,19 @@ export class ThreadUI {
 
     this.stopFollowingReplies();
     const message = latest.closest('.message');
-    const headerHeight = message.querySelector('.message-head')?.offsetHeight ?? 0;
     const fadeHeight = Number.parseFloat(getComputedStyle(this.timeline).getPropertyValue('--fade'));
-    const messageTop = message.getBoundingClientRect().top;
-    const textTop = latest.getBoundingClientRect().top;
-    const start = Math.max(messageTop, textTop - headerHeight - fadeHeight);
-    this.timeline.scrollTop += start - this.timeline.getBoundingClientRect().top;
+    const clearance = fadeHeight + 4;
+    const viewportTop = this.timeline.getBoundingClientRect().top;
+    const messageTop = this.timeline.scrollTop + message.getBoundingClientRect().top - viewportTop;
+    let target = messageTop - clearance;
+    if (latest.closest('.grouped-comment')) {
+      const headerHeight = message.querySelector('.message-head').getBoundingClientRect().height;
+      const textTop = this.timeline.scrollTop + latest.getBoundingClientRect().top - viewportTop;
+      const maxScroll = this.timeline.scrollHeight - this.timeline.clientHeight;
+      const stickyTarget = Math.min(textTop - headerHeight - clearance, maxScroll);
+      if (Math.floor(stickyTarget) > messageTop) target = stickyTarget;
+    }
+    this.timeline.scrollTop = target;
   }
 
   scrollToBottom() {

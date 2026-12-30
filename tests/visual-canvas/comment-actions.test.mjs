@@ -81,11 +81,32 @@ test('Enter sends replies and saves edits while Shift+Enter inserts a line break
   await reply.press('Shift+Enter');
   await reply.pressSequentially('Second');
   assert.equal(await reply.evaluate(node => node.value), 'First\nSecond');
+  await reply.press('Shift+Enter');
+  await reply.pressSequentially('+ First choice');
+  await reply.press('Shift+Enter');
+  const emptyItem = reply.locator('ul li').nth(1);
+  assert.ok(await emptyItem.isVisible(), 'The next bullet is visible before typing');
+  assert.equal((await emptyItem.innerText()).trim(), '');
+  assert.equal(await emptyItem.evaluate(node => getComputedStyle(node, '::marker').listStyleType), 'disc');
+  assert.equal(await reply.evaluate(node => node.value), 'First\nSecond\n+ First choice\n+ ');
+  await reply.press('Shift+Enter');
+  assert.equal(await reply.locator('ul li').count(), 1);
+  assert.ok(await reply.locator(':scope > p').last().isVisible());
+  assert.equal(await reply.evaluate(node => node.value), 'First\nSecond\n+ First choice\n');
+  assert.equal(threads()[0].messages.length, 1);
+  await reply.press('Control+z');
+  assert.ok(await emptyItem.isVisible());
+  await reply.pressSequentially('Second choice');
+  await reply.press('Shift+Enter');
+  await reply.press('Shift+Enter');
+  await reply.pressSequentially('After the list');
+  const replyMarkdown = 'First\nSecond\n+ First choice\n+ Second choice\nAfter the list';
+  assert.equal(await reply.evaluate(node => node.value), replyMarkdown);
   const sent = page.waitForResponse(r => r.url().endsWith('/api/threads') && r.request().method() === 'POST');
   await reply.press('Enter');
   await sent;
-  await card.getByText('Second').waitFor();
-  assert.equal(threads()[0].messages[1].text, 'First\nSecond');
+  await card.getByText('First Second', { exact: true }).waitFor();
+  assert.equal(threads()[0].messages[1].text, replyMarkdown);
   await button(card, 'Comment actions').first().click();
   await button(page, 'Edit comment').click();
   await checkShortcutHint(page, editor, 'save');
@@ -436,7 +457,22 @@ test('mobile compact menu edits or deletes the only comment with confirmation an
   await editor.pressSequentially('Shorten the title to `Welcome`');
   assert.equal(await editor.locator('p code').textContent({ timeout: 1000 }), 'Welcome');
   await editor.pressSequentially(' and keep <em>this literal</em>.');
-  for (const line of markdown.split('\n').slice(1)) {
+  await editor.evaluate(node => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '\n\n- Check `draft`\n+ Check mobile');
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+  });
+  await editor.press('Shift+Enter');
+  await editor.press('Shift+Enter');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('3. Update the copy');
+  await editor.press('Shift+Enter');
+  assert.ok(await editor.locator('ol li').nth(1).isVisible());
+  assert.match(await editor.evaluate(node => node.value), /\n4\. $/);
+  await editor.pressSequentially('Preview the page');
+  await editor.press('Shift+Enter');
+  await editor.press('Shift+Enter');
+  for (const line of markdown.split('\n').slice(8)) {
     await editor.press('Shift+Enter');
     await editor.pressSequentially(line);
   }

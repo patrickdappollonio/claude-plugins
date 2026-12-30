@@ -1,4 +1,4 @@
-import { commentText } from './comment-text.js';
+import { commentText, listBreak } from './comment-text.js';
 
 class CommentEditor extends HTMLElement {
   #text = '';
@@ -117,12 +117,12 @@ class CommentEditor extends HTMLElement {
     return [start, end];
   }
 
-  #replace(start, end, text) {
+  #replace(start, end, text, selection = { start, end }) {
     const insert = text.replace(/\r\n?/g, '\n');
     const [from, to] = insert ? [start, end] : this.#deletionRange(start, end);
     const value = this.#text.slice(0, from) + insert + this.#text.slice(to);
     if (value !== this.#text) {
-      this.#undo.push({ text: this.#text, start, end });
+      this.#undo.push({ text: this.#text, ...selection });
       if (this.#undo.length > 100) this.#undo.shift();
       this.#redo.length = 0;
     }
@@ -166,8 +166,10 @@ class CommentEditor extends HTMLElement {
       [start, end] = this.#selection();
     }
     if (type.startsWith('delete')) this.#replace(start, end, '');
-    else if (type === 'insertParagraph' || type === 'insertLineBreak') this.#replace(start, end, '\n');
-    else if (type.startsWith('insert')) {
+    else if (type === 'insertParagraph' || type === 'insertLineBreak') {
+      const edit = listBreak(this.#text, start, end) ?? { start, end, text: '\n' };
+      this.#replace(edit.start, edit.end, edit.text, { start, end });
+    } else if (type.startsWith('insert')) {
       const text = event.data ?? event.dataTransfer?.getData('text/plain');
       if (text != null) this.#replace(start, end, text);
     }

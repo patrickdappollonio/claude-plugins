@@ -482,6 +482,65 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).threads.map(thread => thread.id), ['1', '2', '3']);
 });
 
+test('the sidebar renders Markdown in summaries and reply previews', { skip }, async t => {
+  const { page, origin, root } = await demo(t);
+  const at = '2026-01-01T10:00:00Z';
+  const editedAt = '2026-01-01T10:02:00Z';
+  const opening = [
+    'Use `Idempotency-Key` with <em>literal</em> and `unmatched.',
+    '- First `item`',
+    '- Next',
+    '3. Confirm',
+    '4. Retry',
+    '```js',
+    'return key;',
+    'send(key);',
+    '```',
+  ].join('\n');
+  const longCode = 'Idempotency-Key-'.repeat(15);
+  const longMessage = '`' + longCode + '` followed by more text';
+  const threads = [
+    [
+      { author: 'user', text: opening, at, editedAt },
+      { author: 'user', text: 'Keep `Idempotency-Key`.\n1. Confirm\n2. Retry', at: editedAt, editedAt },
+    ],
+    [
+      { author: 'user', text: longMessage, at },
+      { author: 'agent', text: longMessage, at: editedAt },
+    ],
+  ].map((messages, index) => ({
+    id: String(index + 1), pageId: 'board', status: 'submitted', history: [], messages,
+    anchor: { kind: 'board', x: 0.2 + index * 0.4, y: 0.4, label: 'Board' },
+  }));
+  const state = join(root, '.visual-canvas');
+  await mkdir(state, { recursive: true });
+  await writeFile(join(state, 'threads.json'), JSON.stringify({ threads }));
+  await page.goto(origin);
+
+  const row = page.locator('#threadscroll [data-thread="1"]');
+  const summary = row.locator('.summary');
+  const preview = row.locator('.preview');
+  assert.equal(await summary.textContent(),
+    'Edited by You · Use Idempotency-Key with <em>literal</em> and `unmatched. • First item • Next 3. Confirm 4. Retry return key; send(key);');
+  assert.deepEqual(await summary.locator('code').allTextContents(), ['Idempotency-Key', 'item', 'return key; send(key);']);
+  assert.equal(await summary.locator('em').count(), 0);
+  assert.equal(await preview.textContent(), 'You (edited by You): Keep Idempotency-Key. 1. Confirm 2. Retry');
+  assert.deepEqual(await preview.locator('code').allTextContents(), ['Idempotency-Key']);
+
+  const longRow = page.locator('#threadscroll [data-thread="2"]');
+  for (const [selector, prefix, limit, lines] of [['.summary', '', 180, 3], ['.preview', 'Agent: ', 122, 1]]) {
+    const snippet = longRow.locator(selector);
+    const clipped = longCode.slice(0, limit);
+    assert.equal(await snippet.textContent(), prefix + clipped + '…');
+    assert.deepEqual(await snippet.locator('code').allTextContents(), [clipped]);
+    assert.equal(await snippet.evaluate(text =>
+      Math.round(text.clientHeight / parseFloat(getComputedStyle(text).lineHeight))), lines);
+  }
+  await row.click();
+  assert.equal(await row.getAttribute('aria-current'), 'true');
+  await page.locator('#floating .message code').getByText('Idempotency-Key', { exact: true }).first().waitFor();
+});
+
 async function longThreadList(t, openCount) {
   const { page, origin, root } = await demo(t);
   const threads = Array.from({ length: 22 }, (_, index) => {
@@ -1082,7 +1141,7 @@ test('thread navigation keeps the author visible and returns to the board after 
   }
   await page.locator('.threadhead').first().click();
   await waitForThreadAnimation(card);
-  await checkFirstLineVisible(card.locator('.timeline .comment-text').last());
+  await checkFirstLineVisible(card.locator('.timeline .comment-text').last(), { fade: 24, long: true });
   await page.evaluate(() => {
     document.querySelector('#commentBtn').click();
     document.querySelector('.canvas-view').click();
@@ -1511,6 +1570,12 @@ test('new comments format matching backticks while typing and keep Markdown when
   await input.detach();
   assert.equal(await editor.locator('li').innerText(), 'Keep <strong>literal HTML</strong> 日本');
   assert.equal(await editor.locator('strong').count(), 0);
+  await editor.press('Shift+Enter');
+  assert.ok(await editor.locator('li').nth(1).isVisible());
+  await editor.pressSequentially('Another item');
+  await editor.press('Shift+Enter');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('After the list');
   await editor.press('Escape');
   await page.getByRole('button', { name: 'Resume comment draft' }).click();
   assert.equal(await editor.locator('code').textContent(), 'a`b');
@@ -1519,7 +1584,7 @@ test('new comments format matching backticks while typing and keep Markdown when
   await reply.waitFor();
   assert.ok(await reply.evaluate(node => node.matches(':focus')));
   const { threads } = await (await page.request.get(origin + '/api/threads')).json();
-  assert.equal(threads[0].messages[0].text, 'Keep ``a`b`` in the title.\n- Keep <strong>literal HTML</strong> 日本');
+  assert.equal(threads[0].messages[0].text, 'Keep ``a`b`` in the title.\n- Keep <strong>literal HTML</strong> 日本\n- Another item\nAfter the list');
 });
 
 test('docking preserves a draft and workspace rows reveal offscreen targets', { skip }, async (t) => {
@@ -1597,15 +1662,39 @@ test('docking preserves a draft and workspace rows reveal offscreen targets', { 
   assert.equal(page.url(), boardURL);
 });
 
-async function checkFirstLineVisible(message) {
-  assert.ok(await message.evaluate(node => {
+async function checkFirstLineVisible(message, { fade, long, grouped = false }) {
+  const position = await message.evaluate(node => {
     const range = document.createRange();
     range.selectNodeContents(node.firstElementChild);
     const line = range.getClientRects()[0];
-    const viewport = node.closest('.timeline').getBoundingClientRect();
-    const header = node.closest('.message').querySelector('.message-head').getBoundingClientRect();
-    return line.top >= Math.max(viewport.top, header.bottom) && line.bottom <= viewport.bottom;
-  }), 'the first line is visible below the sticky header');
+    const timeline = node.closest('.timeline');
+    const viewport = timeline.getBoundingClientRect();
+    const head = node.closest('.message').querySelector('.message-head');
+    const header = head.getBoundingClientRect();
+    const topFade = getComputedStyle(timeline, '::before');
+    const headerFade = getComputedStyle(head, '::after');
+    return {
+      topFade: topFade.content !== 'none' ? parseFloat(topFade.height) : 0,
+      headerFade: headerFade.content !== 'none' ? parseFloat(headerFade.height) : 0,
+      headerTop: header.top - viewport.top,
+      headerBottom: header.bottom - viewport.top,
+      lineTop: line.top - viewport.top,
+      lineBottom: line.bottom - viewport.top,
+      height: viewport.height,
+    };
+  });
+  const geometry = JSON.stringify(position);
+  assert.equal(position.topFade, fade, geometry);
+  assert.equal(position.headerFade, grouped ? fade : 0, geometry);
+  const lineGap = position.lineTop - Math.max(position.topFade, position.headerBottom + position.headerFade);
+  assert.ok(lineGap >= 2 && position.lineBottom <= position.height, 'first line clears both fades ' + geometry);
+  if (grouped) {
+    assert.ok(lineGap <= 16, 'first line stays close to the sticky header fade ' + geometry);
+  } else {
+    const headerGap = position.headerTop - position.topFade;
+    assert.ok(headerGap >= 2, 'author clears the timeline fade ' + geometry);
+    if (long) assert.ok(headerGap <= 8, 'author stays close to the timeline fade ' + geometry);
+  }
 }
 
 async function checkTimelineBottom(timeline) {
@@ -1658,7 +1747,7 @@ test('mobile grouped replies open at the bottom from a link or pin and at the la
   await timeline.getByText('Updated reply').waitFor();
   assert.equal(await timeline.evaluate(node => node.scrollTop), 50);
 
-  const checkSidebarOpen = async (firstLine, grouped) => {
+  const openFromSidebar = async firstLine => {
     await page.goto(origin);
     await page.locator('#threadsBtn').tap();
     await page.locator('#threadscroll [data-thread="1"]').tap();
@@ -1666,8 +1755,12 @@ test('mobile grouped replies open at the bottom from a link or pin and at the la
     await message.waitFor();
     await page.waitForFunction(() => !document.activeViewTransition);
     await page.locator('#floating').evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)));
+    return message;
+  };
+  const checkSidebarOpen = async (firstLine, grouped, long = false) => {
+    const message = await openFromSidebar(firstLine);
     assert.equal(await message.evaluate(node => !!node.closest('.grouped-comment')), grouped);
-    await checkFirstLineVisible(message);
+    await checkFirstLineVisible(message, { fade: 12, long, grouped });
   };
 
   await checkSidebarOpen('Updated reply', false);
@@ -1679,7 +1772,7 @@ test('mobile grouped replies open at the bottom from a link or pin and at the la
       at: '2026-01-01T10:0' + (index + 5) + ':00Z',
     });
     await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
-    await checkSidebarOpen(firstLine, index > 0);
+    await checkSidebarOpen(firstLine, index > 0, true);
   }
 
   await timeline.hover();
@@ -1689,6 +1782,18 @@ test('mobile grouped replies open at the bottom from a link or pin and at the la
     return node.scrollHeight - node.clientHeight - node.scrollTop < 2;
   });
   await checkTimelineBottom(timeline);
+
+  thread.messages = [{ ...thread.messages[0], text: 'First message\n' + 'More details.\n'.repeat(40) }];
+  thread.history = [];
+  await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
+  await openFromSidebar('First message');
+  assert.deepEqual(await timeline.evaluate(node => ({
+    scrollable: node.scrollHeight > node.clientHeight,
+    scrollTop: node.scrollTop,
+    topFade: getComputedStyle(node, '::before').content,
+  })), { scrollable: true, scrollTop: 0, topFade: 'none' });
+  await timeline.evaluate(node => { node.scrollTop = 20; });
+  await page.locator('.timeline.fade-top').waitFor();
 });
 
 test('mobile deep links show the end of long conversations and let readers scroll back through live updates', { skip }, async t => {
