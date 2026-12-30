@@ -221,9 +221,21 @@
       "license": "MIT"
     },
     {
+      "name": "deploy-to-cloudflare",
+      "source": "./plugins/deploy-to-cloudflare",
+      "description": "Puts any website on Cloudflare Workers with the cf CLI and GitHub Actions: a new launch, a move from GitHub Pages or another host, or a conversion from Wrangler. The agent reads the repository, works out what the site needs and what it costs, guides you through the API token, locked previews, and the domain switch, and never changes your Cloudflare account without your explicit yes. Static and server-rendered sites.",
+      "category": "deployment",
+      "keywords": ["cloudflare", "workers", "pages", "deployment", "github-actions", "astro", "nextjs", "wrangler", "migration", "preview"],
+      "author": {
+        "name": "Patrick D'appollonio"
+      },
+      "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/deploy-to-cloudflare",
+      "license": "MIT"
+    },
+    {
       "name": "all",
       "source": "./plugins/all",
-      "description": "Installs every plugin except Visual Docs in one step. Includes Visual Canvas for visual plans and recaps. Available only in Claude Code.",
+      "description": "Installs every plugin except Visual Docs and Deploy to Cloudflare in one step. Includes Visual Canvas for visual plans and recaps. Available only in Claude Code.",
       "category": "bundle",
       "keywords": ["bundle", "all", "collection"],
       "author": {
