@@ -1548,7 +1548,7 @@ async function checkTimelineBottom(timeline) {
     'the timeline is scrolled to the end of the conversation');
 }
 
-test('mobile grouped replies open at the bottom from a link and a pin', { skip }, async t => {
+test('mobile grouped replies open at the bottom from a link or pin and at the latest message from the sidebar', { skip }, async t => {
   const { page, origin, root } = await demo(t, true);
   const thread = {
     id: '1', pageId: 'lake-walk', status: 'submitted',
@@ -1591,6 +1591,45 @@ test('mobile grouped replies open at the bottom from a link and a pin', { skip }
   await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
   await timeline.getByText('Updated reply').waitFor();
   assert.equal(await timeline.evaluate(node => node.scrollTop), 50);
+
+  const checkSidebarOpen = async (firstLine, grouped) => {
+    await page.goto(origin);
+    await page.locator('#threadsBtn').tap();
+    await page.locator('#threadscroll [data-thread="1"]').tap();
+    const message = timeline.locator('.comment-text').filter({ hasText: firstLine });
+    await message.waitFor();
+    await page.waitForFunction(() => !document.activeViewTransition);
+    await page.locator('#floating').evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)));
+    assert.equal(await message.evaluate(node => !!node.closest('.grouped-comment')), grouped);
+    assert.ok(await message.evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node.firstElementChild);
+      const line = range.getClientRects()[0];
+      const viewport = node.closest('.timeline').getBoundingClientRect();
+      const header = node.closest('.message').querySelector('.message-head').getBoundingClientRect();
+      return line.top >= Math.max(viewport.top, header.bottom) && line.bottom <= viewport.bottom;
+    }), 'the first line of ' + firstLine + ' is visible below the sticky header');
+  };
+
+  await checkSidebarOpen('Updated reply', false);
+  thread.history.push({ author: 'agent', status: 'responded', at: '2026-01-01T10:10:00Z' });
+  for (const [index, firstLine] of ['Start of the agent response', 'Start of the follow-up'].entries()) {
+    thread.messages.push({
+      author: 'agent',
+      text: firstLine + '\n' + 'More details.\n'.repeat(40),
+      at: '2026-01-01T10:0' + (index + 5) + ':00Z',
+    });
+    await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
+    await checkSidebarOpen(firstLine, index > 0);
+  }
+
+  await timeline.hover();
+  await page.mouse.wheel(0, 5000);
+  await page.waitForFunction(() => {
+    const node = document.querySelector('.timeline');
+    return node.scrollHeight - node.clientHeight - node.scrollTop < 2;
+  });
+  await checkTimelineBottom(timeline);
 });
 
 test('mobile deep links show the end of long conversations and let readers scroll back through live updates', { skip }, async t => {
