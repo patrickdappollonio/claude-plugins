@@ -98,8 +98,8 @@ Either way, every sign that showed is listed under *Gotchas and caveats* in the 
 One markdown file, the single source of truth. The first line of the file is `<!-- planning-flow-quick -->`, so `planning-flow` and `implement-plan` can tell a quick plan from a full one.
 
 - **The session started in plan mode:** the harness plan file is the plan. Write nothing else.
-- **Inside a git repository:** `.plans/<task-name>.md` under the repo root. If `.plans/` holds files that are not plans, use `.planning-flow/`. Keep the folder out of the diff by appending its name to the file `git rev-parse --git-path info/exclude` prints (create it if missing; skip if the line is there). Never touch `.gitignore`.
-- **Not a git repository:** the scratchpad or temp directory your harness gives you; tell the user the path.
+- **Inside a git repository:** `.plans/<task-name>.md` under the repo root. If `.plans/` holds files that are not plans, or files git tracks, use `.planning-flow/`. Keep the folder out of the diff by first writing a `.gitignore` inside it with the single line `*`. Never touch the project's `.gitignore` or anything in `.git`.
+- **Not a git repository:** the scratch directory your harness gives you, or `.plans/` in the current working directory when it gives none; tell the user the path.
 
 Name the file after the task in short kebab-case: "fix the title on the settings page" becomes `fix-settings-page-title.md`. Start fresh for every new ask.
 
@@ -146,7 +146,7 @@ Fold the result in. Weigh each finding about a failure first, as step 3 weighs a
 
 ### 6. Present the plan
 
-If writes are limited to the harness plan file, stay in plan mode. Otherwise use `visual-canvas` first, counting namespaced skills too. Serve the entire technical plan as temporary HTML outside the repository, rendering any special fences and showing each open question with a bold **Your call** line. Fold pinned answers into the markdown file and refresh the view after edits. If Canvas is unavailable, use `visual-plan` when installed (tell it the audience is technical, so its write-for-a-non-developer rule and its warnings about code names in prose do not apply), the harness's plan mode otherwise, or the path and the closing in chat. The file stays the source of truth. Never mention missing viewers.
+If writes are limited to the harness plan file, stay in plan mode. Otherwise use `visual-canvas` first, counting namespaced skills too. Serve the entire technical plan as temporary HTML in a scratch folder (`verification.md` says where it goes), never among the project's files, rendering any special fences and showing each open question with a bold **Your call** line. Fold pinned answers into the markdown file and refresh the view after edits. If Canvas is unavailable, use `visual-plan` when installed (tell it the audience is technical, so its write-for-a-non-developer rule and its warnings about code names in prose do not apply), the harness's plan mode otherwise, or the path and the closing in chat. The file stays the source of truth. Never mention missing viewers.
 
 In the same message, list any check the user deferred and ask whether to run it now. Offer **one** plan review in one plain line: **fast or none**, with your recommendation (none, unless a decision you made on the user's behalf changes behavior they might not expect). Run it only on a yes, as `plan-check.md` describes: the installed `adversarial-review-fast` skill, or the one-reviewer version when it is not installed. Fold its findings in as step 5 does. No second review.
 

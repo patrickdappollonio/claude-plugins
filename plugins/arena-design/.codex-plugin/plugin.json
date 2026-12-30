@@ -20,7 +20,7 @@
   "interface": {
     "displayName": "Arena Design",
     "shortDescription": "Compare competing designs and pick one before building.",
-    "longDescription": "Frames the problem with hard constraints and a short rubric, and shows it to you before spending anything. Then a few subagents each write a design proposal from a different starting angle without seeing the rubric, a fresh judge scores them blind, and the main agent scores them too, picks a base, and folds in the best ideas from the others. A last fresh subagent tries to break the chosen design with a small proof of concept outside your work tree. The report gives the design, the fallbacks in order with when to switch to each, and what was proven versus only argued. It writes no production code.",
+    "longDescription": "Frames the problem with hard constraints and a short rubric, and shows it to you before spending anything. Then a few subagents each write a design proposal from a different starting angle without seeing the rubric, a fresh judge scores them blind, and the main agent scores them too, picks a base, and folds in the best ideas from the others. A last fresh subagent tries to break the chosen design with a small proof of concept that touches none of your project's files. The report gives the design, the fallbacks in order with when to switch to each, and what was proven versus only argued. It writes no production code.",
     "developerName": "Patrick D'appollonio",
     "category": "Productivity",
     "capabilities": [

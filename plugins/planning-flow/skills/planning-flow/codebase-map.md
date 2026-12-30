@@ -6,9 +6,9 @@ The map answers "how is this done here?" for every step after it. Exploration in
 
 ## Where the map lives
 
-- **Inside a git repository:** `codebase-map.md` in the plan folder (`.plans/` or `.planning-flow/`). Choose the folder and add its exclude line before writing the map, as *Where the Plan Lives* in `SKILL.md` says, so the map never shows up in the diff. Look for an existing map in both folders before deciding there is none. One map per clone or worktree, shared by every plan made there.
+- **Inside a git repository:** `codebase-map.md` in the plan folder (`.plans/` or `.planning-flow/`). Choose the folder and write its `.gitignore` before writing the map, as *Where the Plan Lives* in `SKILL.md` says, so the map never shows up in the diff. Look for an existing map in both folders before deciding there is none. One map per clone or worktree, shared by every plan made there.
 - **The session started in plan mode:** the harness lets you write only its plan file. Read an existing map if one is there and fresh. If a map is missing or stale, run the mappers anyway and keep their sections in the conversation; write no file, and say so in one line.
-- **Not a git repository:** write it beside the plan in the scratchpad. Without a commit to stamp, a map from an earlier session cannot be trusted; map again in each new session.
+- **Not a git repository:** write it beside the plan. Without a commit to stamp, a map from an earlier session cannot be trusted; map again in each new session.
 - **An empty or brand-new repository** (no source files yet): skip the map, say so in one line, and write in *Technical context* that there is no existing code to follow.
 
 The map is not a plan. It holds no task, no ticket, and nothing about the change being planned. Its first line under the stamp says so, so no other tool takes it for a plan.
