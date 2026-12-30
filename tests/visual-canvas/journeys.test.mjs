@@ -1952,6 +1952,110 @@ test('comments flag changed pages for both preview and document pins', { skip },
   assert.match(changed, /Umbrella/);
 });
 
+// Watch the activity shadows on screen and split the halo from the shadow the pill always has.
+async function watchHalo(pill, time = 2600) {
+  const { shadows, pop, accent } = await pill.evaluate(async (node, time) => {
+    const probe = document.createElement('div');
+    document.body.append(probe);
+    const compute = (property, value) => {
+      probe.style[property] = value;
+      return getComputedStyle(probe)[property];
+    };
+    const pop = compute('boxShadow', 'var(--shadow-pop)');
+    // Chrome reports a color in the space it was mixed in, so mix each one in sRGB to compare them.
+    const srgb = color => compute('color', `color-mix(in srgb, ${color}, ${color})`);
+    const accent = srgb('var(--accent)');
+    const seen = new Set();
+    const end = performance.now() + time;
+    while (performance.now() < end) {
+      seen.add(getComputedStyle(node).boxShadow);
+      await new Promise(requestAnimationFrame);
+    }
+    const shadows = [...seen].map(shadow => shadow.replace(/^.*?\)(?= 0px 0px )/, srgb));
+    probe.remove();
+    return { shadows, pop, accent };
+  }, time);
+  if (shadows.length === 1 && shadows[0] === pop) return null;
+  const channels = color => color.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const halos = shadows.map(shadow => {
+    const [, color, alpha, blur, spread, rest] =
+      shadow.match(/^(color\(srgb .*) \/ (\S+)\) 0px 0px (\S+)px (\S+)px, (.*)$/) || assert.fail(shadow);
+    assert.equal(rest, pop);
+    channels(color).forEach((channel, i) =>
+      assert.ok(Math.abs(channel - channels(accent)[i]) < .01, shadow + ' is not ' + accent));
+    return { alpha: Number(alpha), blur: Number(blur), spread: Number(spread) };
+  }).sort((a, b) => a.blur - b.blur);
+  return { faint: halos[0], bright: halos.at(-1), steps: halos.length };
+}
+
+function checkPulse(halo, faint, bright) {
+  assert.ok(halo, 'halo is visible');
+  assert.ok(halo.steps > 10, 'halo moves smoothly');
+  for (const [seen, alpha, blur, spread] of [[halo.faint, faint, 14, 2], [halo.bright, bright, 44, 10]]) {
+    assert.ok(Math.abs(seen.alpha - alpha) < .02 && Math.abs(seen.blur - blur) < 1.5 && Math.abs(seen.spread - spread) < .5,
+      JSON.stringify(seen) + ` should be near ${alpha}, ${blur}px, ${spread}px`);
+  }
+}
+
+test('agent activity pulsates a halo around the open pill only while the agent works', { skip }, async t => {
+  const { page, origin, root } = await demo(t);
+  const set = (...args) => promisify(execFile)(process.execPath,
+    [join(skill, 'canvas.mjs'), '--activity', root, ...args]);
+  await writeFile(join(root, 'lake-walk.html'), `
+    <a href="#" style="position:fixed;inset:0" onclick="this.append(' opened'); return false">Read more</a>`);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(origin + '/?page=lake-walk');
+  const pill = page.locator('#activity');
+  const light = [.22, .6];
+  const dark = [.18, .5];
+  await set('working');
+  await pill.getByText('Agent is working', { exact: true }).waitFor();
+  checkPulse(await watchHalo(pill), ...light);
+  assert.equal(await pill.evaluate(node => getComputedStyle(node).animationDuration), '2.5s');
+
+  await set('working', '--label', 'Adjusting highlights');
+  await pill.getByText('Adjusting highlights', { exact: true }).waitFor();
+  checkPulse(await watchHalo(pill), ...light);
+  await set('working', '--count', '7');
+  await pill.getByText('Agent is working on 7 items', { exact: true }).waitFor();
+  checkPulse(await watchHalo(pill), ...light);
+
+  const box = await pill.boundingBox();
+  const middle = [box.x + box.width / 2, box.y + box.height / 2];
+  const link = page.frameLocator('iframe').getByRole('link');
+  let text = 'Read more';
+  for (const [x, y] of [[middle[0], box.y - 6], [middle[0], box.y + box.height + 6],
+    [box.x - 6, middle[1]], [box.x + box.width + 6, middle[1]]]) {
+    await page.mouse.click(x, y);
+    text += ' opened';
+    await link.getByText(text, { exact: true }).waitFor();
+  }
+
+  await page.getByRole('button', { name: 'Hide agent activity' }).click();
+  assert.equal(await watchHalo(pill, 700), null, 'minimized activity has no halo');
+  await page.getByRole('button', { name: 'Show agent activity' }).click();
+  checkPulse(await watchHalo(pill), ...light);
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.locator('html[data-theme="dark"]').waitFor();
+  checkPulse(await watchHalo(pill), ...dark);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [colorScheme, [alpha]] of [['dark', dark], ['light', light]]) {
+    await page.emulateMedia({ colorScheme });
+    await page.locator(`html[data-theme="${colorScheme}"]`).waitFor();
+    const still = await watchHalo(pill, 700);
+    assert.equal(still?.steps, 1, 'halo is steady with reduced motion');
+    assert.deepEqual(still.faint, { alpha, blur: 14, spread: 2 });
+  }
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  checkPulse(await watchHalo(pill), ...light);
+  await set('done');
+  await pill.getByText('Agent finished', { exact: true }).waitFor();
+  assert.equal(await watchHalo(pill, 700), null, 'finished activity has no halo');
+});
+
 test('agent activity shows a work label or batch count and stays collapsed on refresh', { skip }, async t => {
   const { page, origin, root } = await demo(t, true);
   const set = (...args) => promisify(execFile)(process.execPath,
@@ -1961,7 +2065,7 @@ test('agent activity shows a work label or batch count and stays collapsed on re
   await page.evaluate(() => {
     window.toastEntries = [];
     document.addEventListener('animationstart', event => {
-      if (event.target.matches('#activity, #placementHint')) window.toastEntries.push(event.target.id);
+      if (event.target.matches('#activity, #placementHint') && event.animationName !== 'halo') window.toastEntries.push(event.target.id);
     });
   });
   await set('working', '--count', '7');
@@ -1985,6 +2089,8 @@ test('agent activity shows a work label or batch count and stays collapsed on re
   assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width);
   await set('working', '--count', '1');
   await pill.getByText('Agent is working', { exact: true }).waitFor();
+  checkPulse(await watchHalo(pill), .22, .6);
+  assert.deepEqual(await page.evaluate(() => window.toastEntries), ['activity', 'placementHint']);
   await set('idle');
   await pill.waitFor({ state: 'hidden' });
   assert.equal(await pill.locator('#activityText').textContent(), '');
@@ -2009,8 +2115,10 @@ test('agent activity stays clear of controls, counts only foreground time and ig
   const working = page.getByText('Agent is working', { exact: true });
   const done = page.getByText('Agent finished', { exact: true });
   const activity = page.locator('#activity');
-  const settle = () => activity.evaluate(node => Promise.all(node.getAnimations().map(a => a.finished)));
-  const moving = () => activity.evaluate(node => node.getAnimations().length > 0);
+  // The halo runs for as long as the agent works, so it never finishes and is not a move.
+  const settle = () => activity.evaluate(node => Promise.all(
+    node.getAnimations().filter(a => a.animationName !== 'halo').map(a => a.finished)));
+  const moving = () => activity.evaluate(node => node.getAnimations().some(a => a.animationName !== 'halo'));
   await emit('done', 'previous');
   await emit('done', 'previous');
   assert.ok(!await done.isVisible());
