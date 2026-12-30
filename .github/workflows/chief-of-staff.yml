@@ -1,0 +1,29 @@
+name: Chief of Staff
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugins/chief-of-staff/hooks/**"
+      - ".github/workflows/chief-of-staff.yml"
+  pull_request:
+    paths:
+      - "plugins/chief-of-staff/hooks/**"
+      - ".github/workflows/chief-of-staff.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test the record reminder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Test the record reminder
+        run: node --test plugins/chief-of-staff/hooks/record-reminder.test.mjs

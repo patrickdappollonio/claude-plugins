@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
-import { boxOf } from './box.mjs';
+import { boxOf, waitForOverlayPaint } from './box.mjs';
 
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
 const executablePath = process.env.VISUAL_CANVAS_CHROMIUM;
@@ -32,6 +32,7 @@ async function viewer(t, board = false, mobile = true) {
   page.setDefaultTimeout(4000);
   await page.goto('http://127.0.0.1:' + server.port);
   await page.getByRole('button', { name: 'Place a comment' }).click();
+  if (!board) await waitForOverlayPaint(page);
   return page;
 }
 
@@ -143,6 +144,7 @@ for (const mobile of [false, true]) {
     assert.ok(Math.abs(box.y + box.height / 2 - y) < 2);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Place a comment' }).click();
+    await waitForOverlayPaint(page);
     await scroll(bounds.y + 450, -80);
     await page.waitForFunction(y => Math.abs(document.querySelector('.pin').getBoundingClientRect().top - y) < 2, box.y + 80);
     await page.keyboard.press('Escape');

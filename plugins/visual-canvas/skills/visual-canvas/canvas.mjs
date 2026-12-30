@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setActivity } from './lib/activity.mjs';
 import { pageLink, serve, startWorker, stop, threadLinks } from './lib/lifecycle.mjs';
+import { localScratch } from './lib/scratch.mjs';
 import { formatThreads, guardedStatuses, statuses, updateThread } from './lib/threads.mjs';
 import { waitForComments, watchComments } from './lib/watch.mjs';
 import { describeWorkspace, workspaceRoot } from './lib/workspace.mjs';
@@ -11,7 +12,8 @@ import { linkTarget } from './web/link-target.js';
 
 const usage = `Visual Canvas
 
-  --docdir                             Create and print a temporary workspace path
+  --docdir [--local]                   Create and print a temporary workspace path
+                                      --local creates it in the project's .agent-scratch/
   --serve DIR [--restart] [--host=IP|INTERFACE|tailscale]
                                       Start a detached server and print its URL
   --stop DIR                           Stop this workspace's server
@@ -77,8 +79,10 @@ function serveOptions(args) {
 async function main([command, dir, ...args]) {
   if (!command || command === '--help' || command === '-h') return usage;
   if (command === '--docdir') {
-    checkArgs(dir === undefined, '--docdir');
-    return realpathSync(mkdtempSync(join(tmpdir(), 'visual-canvas-')));
+    const local = dir === '--local';
+    checkArgs(!args.length && (dir === undefined || local), '--docdir [--local]');
+    const parent = local ? localScratch('visual-canvas') : tmpdir();
+    return realpathSync(mkdtempSync(join(parent, 'visual-canvas-')));
   }
   checkArgs(Boolean(dir), `${command} DIR (see --help)`);
   if (command === '--import') {

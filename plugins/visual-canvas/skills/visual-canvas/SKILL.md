@@ -28,7 +28,7 @@ Preserve any source Markdown. Write the plan or recap as a separate self-contain
 
 ## Build the workspace
 
-Replace `<skill-dir>` with the installed directory containing this file and `canvas.mjs`. Never write there. Use the existing writable workspace as `DIR` in every command. For a new review, use the user’s chosen directory or run `node <skill-dir>/canvas.mjs --docdir` for a temporary path.
+Replace `<skill-dir>` with the installed directory containing this file and `canvas.mjs`. Never write there. Use the existing writable workspace as `DIR` in every command. For a new review, use the user’s chosen directory or run `node <skill-dir>/canvas.mjs --docdir` for a throwaway path. When your harness gives you no scratch directory of your own, add `--local`.
 
 Write self-contained HTML files and a `canvas.json` like this one. A directory of HTML files also works without a manifest. To try the examples, copy `examples/demo` into a writable workspace.
 
@@ -133,6 +133,8 @@ If a reviewer clearly chooses an option in their own words, use `--decide` with 
 | Mark **Ready for review** when the reviewer can verify the work | `node <skill-dir>/canvas.mjs --status DIR ID ready-for-review --revision N` |
 | Mark **Resolved** after reviewer acceptance or on request | `node <skill-dir>/canvas.mjs --status DIR ID completed --revision N` |
 | Stop before moving the workspace, when finished, or on request | `node <skill-dir>/canvas.mjs --stop DIR` |
+
+A `--local` folder stays in the project: once the user is done with the review and the server is stopped, give its path and offer to delete it, and delete it only on a yes.
 
 The server binds to loopback by default and has no authentication. Only on explicit request for a trusted network, add `--host=IP`, `--host=INTERFACE`, or `--host=tailscale` after `DIR` when serving. Add `--restart` if needed. Restarting without a host returns to loopback.
 

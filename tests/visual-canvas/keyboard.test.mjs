@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
+import { waitForOverlayPaint } from './box.mjs';
 
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
 const executablePath = process.env.VISUAL_CANVAS_CHROMIUM;
@@ -102,6 +103,7 @@ test('keyboard scrolls to a later target, cancels, and leaves pointer placement 
   assert.ok(!await page.locator('#keyboardCursor').isVisible());
   await comment.click();
   assert.ok(!await page.locator('#keyboardHint').isVisible());
+  await waitForOverlayPaint(page);
   await page.locator('.frame-overlay').click();
   await page.locator('#newText').waitFor();
 });

@@ -149,6 +149,8 @@ To end the review, tell the agent to stop listening or interrupt a foreground wa
 
 The server binds to loopback by default and has no authentication. Anyone who can open the viewer can edit or delete comments, including agent replies. An explicit `--host=IP`, `--host=INTERFACE`, or `--host=tailscale` option makes it reachable on an additional address and should only be used on a trusted network. Workspace threads and server state live in `.visual-canvas/` inside the workspace. Feedback can be read after the server stops. The skill documents the commands, content trust limits, and import limitations.
 
+For a throwaway review, `node <skill-dir>/canvas.mjs --docdir` creates a workspace in the system temp directory. When the agent has no scratch directory of its own, it adds `--local`, which creates the workspace under `.agent-scratch/visual-canvas/` at the root of your work tree (the current directory outside a repository) and hides it from git. The command refuses an `.agent-scratch` that is a symbolic link or holds files git tracks.
+
 ## Refresh the README screenshot
 
 When the viewer or the lake demo changes appearance, regenerate `assets/visual-canvas-viewer.png` for both READMEs. Set `VISUAL_CANVAS_PLAYWRIGHT` to the absolute path of `playwright-core/index.mjs` and `VISUAL_CANVAS_CHROMIUM` to the Chromium executable, as in the [browser test workflow](../../.github/workflows/visual-canvas.yml). From the repository root, run `node scripts/screenshot-visual-canvas.mjs`. The script opens a temporary copy of the demo on loopback and adds fictional comments. Check that all three pins, the conversation, and the sidebar are visible.

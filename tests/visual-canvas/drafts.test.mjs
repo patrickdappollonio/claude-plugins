@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
+import { waitForOverlayPaint } from './box.mjs';
 
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
 const executablePath = process.env.VISUAL_CANVAS_CHROMIUM;
@@ -39,6 +40,7 @@ for (const mobile of [true, false]) {
     const text = '  Keep `this`\n- line  ';
     const unloadBlocked = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
     await press(comment);
+    await waitForOverlayPaint(page);
     await page.locator('.frame-overlay').click({ position: { x: 110, y: 210 } });
     await page.locator('#newLocation').filter({ hasText: '#target' }).waitFor();
     const plain = 'Plain text and an unmatched ` marker';

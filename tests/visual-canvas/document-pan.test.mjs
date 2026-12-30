@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
+import { waitForOverlayPaint } from './box.mjs';
 
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
 const executablePath = process.env.VISUAL_CANVAS_CHROMIUM;
@@ -156,6 +157,7 @@ test('host Space and middle drags in comment mode leave the next click free to p
   const { page, drag } = await viewer(t);
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await page.locator('#commentBtn').click();
+  await waitForOverlayPaint(page);
   await page.locator('#canvas').focus();
   await drag('left', -120, -96, 100, 80);
   await drag('middle', -120, -96, 100, 80);

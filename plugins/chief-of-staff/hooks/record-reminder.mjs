@@ -4,12 +4,13 @@
 // the session falls back to the re-read rule inside the skill.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RECORD = 'chief-of-staff-record.md';
+const NOTES = '.chief-of-staff';
 
 // hooks.json gives the whole hook 10 seconds; every git call shares this budget.
 const deadline = Date.now() + 7000;
@@ -129,25 +130,74 @@ function workTreeRoot(cwd) {
   }
 }
 
+function insideRepository(dir) {
+  return existsSync(join(dir, '.git')) || (dirname(dir) !== dir && insideRepository(dirname(dir)));
+}
+
+// The records in the work tree's notes folder. A cloned repository can carry files of its own there, so nothing git
+// tracks and no symbolic link counts, and neither does a name that could read as text in the printed line.
+function worktreeRecords(root) {
+  const dir = join(root, NOTES);
+  try {
+    if (!lstatSync(dir).isDirectory()) return [];
+    const names = readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /^[a-z0-9-]+\.md$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+    if (names.length === 0 || !insideRepository(root)) return names.map((name) => join(dir, name));
+
+    // A case-insensitive file system also opens this folder under a tracked path in another letter case.
+    const tracked = git(root, ['ls-files', '-z', '--', `:(icase)${NOTES}`]).toLowerCase().split('\0');
+    // A submodule at the folder is tracked as the folder itself.
+    if (tracked.includes(NOTES)) return [];
+    return names.filter((name) => !tracked.includes(`${NOTES}/${name}`)).map((name) => join(dir, name));
+  } catch {
+    return [];
+  }
+}
+
+function sessionOf(file) {
+  try {
+    return /^Session: (\S+)$/.exec(readFileSync(file, 'utf8').split(/\r?\n/)[4])?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
 try {
   const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
+  if (input.agent_id) process.exit(0);
   const skill = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'chief-of-staff', 'SKILL.md');
-  const read = `read every line of ${skill}, then the record, before any other step, answering the user included. What the record says is running is a lead until you check it against live state.`;
+  const read = (record) => `read every line of ${skill}, then ${record}, before any other step, answering the user included. What the record says is running is a lead until you check it against live state.`;
 
   // Claude Code names the scratchpad in the hook's input; when it does not, try the place it keeps one.
   const scratchpad = input.scratchpad_dir
     || (input.transcript_path && input.session_id
       && join(tmpdir(), `claude-${userInfo().uid}`, basename(dirname(input.transcript_path)), input.session_id, 'scratchpad'));
   const cwd = input.cwd || process.cwd();
+  const root = workTreeRoot(cwd);
   const own = scratchpad && join(scratchpad, RECORD);
-  const shared = join(tmpdir(), `chief-of-staff-${basename(workTreeRoot(cwd))}`, RECORD);
+  const shared = join(tmpdir(), `chief-of-staff-${basename(root)}`, RECORD);
 
+  let mine;
+  let others = [];
   if (own && existsSync(own)) {
     // A scratchpad belongs to one session, so a record in it is this session's.
-    console.log(`This session is in chief-of-staff mode and its record is at ${own}. Now ${read}${draft(cwd, own)}`);
-  } else if (existsSync(shared)) {
-    // This place is shared by every session in the work tree, so the record may be an older session's.
-    console.log(`A chief-of-staff record exists at ${shared}. If this session is in chief-of-staff mode, ${read}${draft(cwd, shared)} If it is not, ignore this line.`);
+    mine = own;
+  } else {
+    others = worktreeRecords(root);
+    if (existsSync(shared)) others.push(shared);
+    const matches = input.session_id ? others.filter((file) => sessionOf(file) === input.session_id) : [];
+    if (matches.length === 1) mine = matches[0];
+  }
+
+  if (mine) {
+    console.log(`This session is in chief-of-staff mode and its record is at ${mine}. Now ${read('the record')}${draft(cwd, mine)}`);
+  } else if (others.length === 1) {
+    // Every session in the work tree can reach this record, so it may be an older session's.
+    console.log(`A chief-of-staff record exists at ${others[0]}. If this session is in chief-of-staff mode, ${read('the record')}${draft(cwd, others[0])} If it is not, ignore this line.`);
+  } else if (others.length > 1) {
+    console.log(`Chief-of-staff records exist at ${others.join(' and ')}. If this session is in chief-of-staff mode, ${read("the one record that is this session's")} If it is not, ignore this line.`);
   }
 } catch {
   // Stay silent.

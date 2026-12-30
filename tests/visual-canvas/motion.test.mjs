@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
+import { waitForOverlayPaint } from './box.mjs';
 
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
 const executablePath = process.env.VISUAL_CANVAS_CHROMIUM;
@@ -57,7 +58,7 @@ test('panels and menus fade both ways without blocking input and respect reduced
     await toggle('.frame-overlay', '#floating', true, reduced);
     await toggle('#cancelNew', '#floating', false, reduced);
     await page.locator('#commentBtn').click();
-    await page.locator('.frame-overlay').hover();
+    await waitForOverlayPaint(page);
     await page.mouse.click(reduced ? 500 : 300, 220);
     await page.locator('#newText').fill('Feedback');
     await page.locator('.send').click();

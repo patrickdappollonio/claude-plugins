@@ -62,7 +62,7 @@ Opening line: `I need one page that shows the options for a decision.`
 
 How to work:
 
-- Write the page to `<full path in the scratchpad>`, as `<one self-contained HTML file, with all styles and scripts inline and nothing loaded from the network | one markdown file for the visual-docs renderer>`. Change nothing in the repository.
+- Write the page to `<full path in the scratchpad, or with none in the folder beside the record>`, as `<one self-contained HTML file, with all styles and scripts inline and nothing loaded from the network | one markdown file for the visual-docs renderer>`. Change nothing in the repository.
 - The page shows these options, each under its own heading, with these exact names: `<names>`. Each one is drawn as `<wireframe of a screen | faithful mock of a screen | diagram | table>`, at the same size and with the same care.
 - `<For a wireframe: gray boxes and lines, the system font, no logo, brand colors, icons, or polish; color only for <what the options differ by>. Under each heading, the line "Wireframe: shows what goes where, not the final look.">`
 - `<For a faithful mock: use the product's own styles and markup from <paths>, copied into the file. Change only <what the option changes>. Report anything you had to guess. Under each heading, the line "Built from the product's own styles.">`
@@ -95,17 +95,17 @@ Follow the installed `visual-canvas` skill to lint and serve the self-contained 
 
 Use the renderer inside the installed skill's own directory. Do not run the `visual-recap` or `visual-plan` workflow: those build a recap of a change or a plan, and this page is neither. In the commands below, `<skill>` is the directory `visual-recap` or `visual-plan` was installed in.
 
-1. Get a directory: `node "<skill>/server/bin/visual-docs-server.js" --docdir`. It prints the path. When a visual-docs page is already being served this session, write into that directory and skip to step 3.
+1. Get a directory: `node "<skill>/server/bin/visual-docs-server.js" --docdir`, with `--local` added when your harness gives you no scratchpad. It prints the path. When a visual-docs page is already being served this session, write into that directory and skip to step 3.
 2. The page is a markdown file in that directory, named after the decision. Diagrams go in `mermaid` fences and comparisons in tables; `<skill>/shared/authoring-guide.md` has the syntax. **Never use a `question` or `ask` fence**: it puts an answer box on the page.
 3. Lint it and fix every finding: `node "<skill>/server/bin/visual-docs-lint.js" "<file>"`.
 4. Serve it: `node "<skill>/server/bin/visual-docs-server.js" --serve "<directory>"`. It starts in the background, prints the address, and listens on this machine only.
-5. When the session ends or the user says they are done with the page: `node "<skill>/server/bin/visual-docs-server.js" "<directory>" --stop`.
+5. When the session ends or the user says they are done with the page: `node "<skill>/server/bin/visual-docs-server.js" "<directory>" --stop`. A `--local` folder stays in the project: give its path then and offer to delete it, and delete it only on a yes.
 
 A harness with a sandbox may block the server from listening. Run steps 4 and 5 outside the sandbox when the harness allows it; when it does not, take the next renderer.
 
 ## Renderer 4: one HTML file, served on this machine
 
-The page is a single self-contained HTML file named `index.html`, alone in a new directory in the scratchpad. Serve that directory with the first of these that is installed. Each one binds to this machine only.
+The page is a single self-contained HTML file named `index.html`, alone in a new directory in the scratchpad (with none, here and below, the folder beside the record: *The record* in `SKILL.md`). Serve that directory with the first of these that is installed. Each one binds to this machine only.
 
 | Installed | Command |
 |---|---|

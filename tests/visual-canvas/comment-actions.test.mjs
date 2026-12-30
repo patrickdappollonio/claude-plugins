@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
-import { boxOf, clickAt } from './box.mjs';
+import { boxOf, clickAt, waitForOverlayPaint } from './box.mjs';
 import { readThreads, updateThread } from '../../plugins/visual-canvas/skills/visual-canvas/lib/threads.mjs';
 
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
@@ -396,6 +396,7 @@ test('adding a second document creates a board and preserves the original thread
   await pin.waitFor();
 
   await button(page, 'Place a comment').click();
+  await waitForOverlayPaint(page);
   await page.mouse.click(360, 215);
   await card.locator('#newText').fill('Unsent comment');
   await writeFile(join(root, 'details.html'), '<!doctype html><h1>Details</h1>');
@@ -660,6 +661,7 @@ test('a tap outside dismisses the conversation without discarding an unposted co
   await pin.tap();
   assert.equal(await card.locator('.reply').evaluate(node => node.value), 'Keep this');
   await button(page, 'Place a comment').tap();
+  await waitForOverlayPaint(page);
   await page.touchscreen.tap(150, 250);
   await checkShortcutHint(page, card.locator('#newText'), 'send');
   await card.locator('#newText').fill('New');

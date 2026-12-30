@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clickPlacement } from './box.mjs';
+import { clickPlacement, waitForOverlayPaint } from './box.mjs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +73,7 @@ test('scrolls and marks targets in scaled nested frames with separate sandbox ru
   const x = art.x + art.width * 0.85;
   const y = art.y + art.height / 2;
   await startPlacement.click();
+  await waitForOverlayPaint(page);
   await page.mouse.move(x, y);
   await page.mouse.wheel(0, 70);
   await innerDoc.waitForFunction(() => scrollY > 0);
@@ -103,6 +104,7 @@ test('scrolls and marks targets in scaled nested frames with separate sandbox ru
   innerDoc = await (await button.elementHandle()).ownerFrame();
   const session = await page.context().newCDPSession(page);
   await startPlacement.click();
+  await waitForOverlayPaint(page);
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
   await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 70 }] });
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -128,6 +130,7 @@ test('scrolls and marks targets in scaled nested frames with separate sandbox ru
   await startPlacement.click();
   assert.equal((await place(replacement, 'New point', null)).kind, 'point');
   await startPlacement.click();
+  await waitForOverlayPaint(page);
   const before = await shellDoc.evaluate(() => scrollY);
   await page.mouse.move(x, y);
   await page.mouse.wheel(0, 40);
