@@ -60,7 +60,7 @@ Select the **Visual Canvas** logo to return to the top of the workspace. On a bo
 
 When you open a page, its contents zoom in from the board preview. They shrink back into the same preview when you return. Pages slide left or right in board order when you switch between them. Selecting a thread on another page uses the same transitions. If its preview is offscreen, the page opens from the center. Navigation is immediate when reduced motion is on or the browser lacks view transition support.
 
-On desktop, **Threads** opens alongside the artifact, even before anyone leaves a comment. The list covers the board and its pages. Select a thread to open its page and jump to its pin. The conversation opens at the bottom so you can see the latest message or status change. Collapse the sidebar for a full-width view. On a phone, tap **Threads** to open the list. Drag the top of the drawer down or tap the page above it to close it.
+On desktop, **Threads** opens alongside the artifact, even before anyone leaves a comment. The list covers the board and its pages. Select a thread to open its page, jump to its pin, and start reading the latest message. Collapse the sidebar for a full-width view. On a phone, tap **Threads** to open the list. Drag the top of the drawer down or tap the page above it to close it.
 
 A dot by the page selector means another page has unseen changes. Open the selector to find new pages, updated content, or changes to conversations. Visiting a page clears its dot. The open thread count stays visible until those threads are resolved.
 

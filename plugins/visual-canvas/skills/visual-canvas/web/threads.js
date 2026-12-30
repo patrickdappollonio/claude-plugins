@@ -505,6 +505,21 @@ export class ThreadUI {
     this.questionStatus.textContent = announcements.join(' ');
   }
 
+  scrollToLatestMessage() {
+    const messages = this.timeline.querySelectorAll('.comment-text');
+    const latest = messages[messages.length - 1];
+    if (!latest) return this.scrollToBottom();
+
+    this.stopFollowingReplies();
+    const message = latest.closest('.message');
+    const headerHeight = message.querySelector('.message-head')?.offsetHeight ?? 0;
+    const fadeHeight = Number.parseFloat(getComputedStyle(this.timeline).getPropertyValue('--fade'));
+    const messageTop = message.getBoundingClientRect().top;
+    const textTop = latest.getBoundingClientRect().top;
+    const start = Math.max(messageTop, textTop - headerHeight - fadeHeight);
+    this.timeline.scrollTop += start - this.timeline.getBoundingClientRect().top;
+  }
+
   scrollToBottom() {
     this.replyLayout?.disconnect();
     this.replyLayout = new ResizeObserver(() => this.restoreTimeline(this.timeline.scrollTop));
