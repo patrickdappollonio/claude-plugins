@@ -115,8 +115,8 @@ for (const type of ['board', 'document', 'canvas']) {
     }
 
     await page.locator('#commentBtn').click();
-    if (type === 'document') await clickPlacement(page, enlarged, 0.7, 0.3);
-    else await page.mouse.click(enlarged.x + enlarged.width * 0.7, enlarged.y + enlarged.height * 0.3);
+    if (type === 'board') await page.mouse.click(enlarged.x + enlarged.width * 0.7, enlarged.y + enlarged.height * 0.3);
+    else await clickPlacement(page, enlarged, 0.7, 0.3);
     await page.locator('#newText').fill('Check Save');
     await page.locator('#newform .send').click();
     await page.locator('.pin-layer [data-thread]').waitFor();

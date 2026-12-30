@@ -1,4 +1,4 @@
-import { boxOf } from './box.mjs';
+import { boxOf, waitForOverlayPaint } from './box.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -36,6 +36,7 @@ async function moveTo(page, target) {
 }
 
 async function hoverPlacement(page, target) {
+  await waitForOverlayPaint(page);
   const overlay = page.locator('.frame-overlay');
   const origin = await boxOf(overlay);
   const box = await boxOf(target);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
-import { zoomedButtonBox } from './box.mjs';
+import { waitForOverlayPaint, zoomedButtonBox } from './box.mjs';
 
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
 const executablePath = process.env.VISUAL_CANVAS_CHROMIUM;
@@ -253,6 +253,7 @@ test('Canvas controls match Visual Docs in both themes', { skip }, async (t) => 
     await page.keyboard.press('Space');
     await page.mouse.move(0, 0);
     assert.deepEqual(await styles(comment, colors), active);
+    await waitForOverlayPaint(page);
     await page.mouse.click(theme === 'light' ? 450 : 650, 300);
     await page.locator('#newText').fill('Review this caption');
     await compare('#cancelNew', '.secondary', ...type);
@@ -336,6 +337,7 @@ test('Canvas controls match Visual Docs in both themes', { skip }, async (t) => 
   assert.deepEqual(await boxes(), mobile);
   await comment.hover();
   assert.equal((await styles(comment, ['borderTopColor'])).borderTopColor, 'rgba(0, 0, 0, 0)');
+  await waitForOverlayPaint(page);
   await page.mouse.click(180, 340);
   for (const selector of ['#theme-toggle', '#commentBtn', '#threadsBtn', '.send', '#cancelNew', '.fit']) {
     const { width, height } = await page.locator(selector).boundingBox();

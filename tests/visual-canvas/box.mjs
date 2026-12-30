@@ -35,13 +35,14 @@ export async function zoomedButtonBox(page, target) {
   return boxOf(target);
 }
 
-// Placement clicks go to the viewer overlay. Wait for it to accept pointer
-// input instead of sending coordinates into a frame still switching modes.
+// Chrome can still route input to the iframe after the overlay becomes visible.
+// A tiny screenshot waits for a paint, which layout and animation frames can't guarantee.
+export async function waitForOverlayPaint(page) {
+  await page.locator('.frame-overlay').waitFor();
+  await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } });
+}
+
 export async function clickPlacement(page, box, x = 0.5, y = 0.5) {
-  const overlay = page.locator('.frame-overlay');
-  const origin = await overlay.boundingBox();
-  await overlay.click({ position: {
-    x: box.x + box.width * x - origin.x,
-    y: box.y + box.height * y - origin.y,
-  } });
+  await waitForOverlayPaint(page);
+  await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
 }

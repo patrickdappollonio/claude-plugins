@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
 import { formatThreads, updateThread } from '../../plugins/visual-canvas/skills/visual-canvas/lib/threads.mjs';
 import { validateHit } from '../../plugins/visual-canvas/skills/visual-canvas/web/frame-policy.js';
+import { waitForOverlayPaint } from './box.mjs';
 
 async function yard(t) {
   const root = await mkdtemp(join(tmpdir(), 'yard-'));
@@ -54,6 +55,7 @@ test('mirrored, cropped images report the source pixel and follow it through a c
   const { x, y } = await map.evaluate(node => node.getBoundingClientRect().toJSON());
   async function place(dx, dy) {
     await page.getByRole('button', { name: 'Place a comment' }).click();
+    await waitForOverlayPaint(page);
     await page.locator('.frame-overlay').click({ position: { x: x + dx, y: y + dy } });
     await page.locator('#newText').fill('Check color');
     const saved = page.waitForResponse(r => r.url().endsWith('/api/threads') && r.request().method() === 'POST');
@@ -113,6 +115,7 @@ test('a clipped image retains the original marked detail and full overview after
   const map = page.frameLocator('iframe').locator('#map');
   await map.evaluate(image => image.decode());
   await page.getByRole('button', { name: 'Place a comment' }).click();
+  await waitForOverlayPaint(page);
   const box = await map.boundingBox();
   await page.mouse.click(box.x + 50, box.y + 100);
   await page.locator('#newText').fill('Recolor');

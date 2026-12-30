@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { startServer } from '../../plugins/visual-canvas/skills/visual-canvas/lib/server.mjs';
 import { updateThread } from '../../plugins/visual-canvas/skills/visual-canvas/lib/threads.mjs';
-import { boxOf, clickPlacement } from './box.mjs';
+import { boxOf, clickPlacement, waitForOverlayPaint } from './box.mjs';
 
 const skill = fileURLToPath(new URL('../../plugins/visual-canvas/skills/visual-canvas/', import.meta.url));
 const playwrightPath = process.env.VISUAL_CANVAS_PLAYWRIGHT;
@@ -83,9 +83,7 @@ async function checkPin(page, id, x, y) {
 async function place(page, x, y, location, text) {
   await page.getByRole('button', { name: 'Place a comment' }).click();
   await page.locator('.crosshair-icon').waitFor();
-  // Let Chrome route pointer events to the new overlay above the isolated iframe.
-  const overlay = page.locator('.frame-overlay');
-  if (await overlay.isVisible()) await overlay.hover();
+  if (await page.locator('.frame-overlay').isVisible()) await waitForOverlayPaint(page);
   await page.mouse.move(x, y);
   assert.equal(await page.evaluate(([x, y]) =>
     getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]), 'crosshair');
@@ -1153,6 +1151,7 @@ test('desktop canvas pans with Space and returns to fit', { skip }, async (t) =>
   const design = page.locator('.canvas-design');
   const before = await design.boundingBox();
   await page.locator('#commentBtn').click();
+  await waitForOverlayPaint(page);
   await page.mouse.click(440, 250);
   await page.locator('.pending-pin').waitFor();
   const markers = page.getByRole('button', { name: 'Comment markers on canvas' });
@@ -1280,6 +1279,7 @@ test('mobile reviewer can post by touch, pan and pinch', { skip }, async (t) => 
     try { return localStorage.length; } catch { return 'blocked'; }
   }), 'blocked');
   await phone.getByRole('button', { name: 'Place a comment' }).tap();
+  await waitForOverlayPaint(phone);
   const phoneFrameBox = await phoneFrame.boundingBox();
   await phone.touchscreen.tap(phoneFrameBox.x + 145, phoneFrameBox.y + 110);
   const editor = phone.getByRole('textbox', { name: 'New comment' });
@@ -2302,6 +2302,7 @@ test('placement hint follows board and frame targets and stays out of the way', 
 
   await page.goto(origin + '/?page=mixing-desk');
   await page.locator('#commentBtn').click();
+  await waitForOverlayPaint(page);
   await page.mouse.move(250, 240);
   const box = await hint.boundingBox();
   assert.ok(box.x > 250 && box.x < 290 && box.y > 240 && box.y < 280);
@@ -2311,6 +2312,7 @@ test('placement hint follows board and frame targets and stays out of the way', 
   await page.locator('#newText').press('Control+Enter');
   await checkPin(page, 1, 250, 240);
   await page.locator('#commentBtn').click();
+  await waitForOverlayPaint(page);
   await page.mouse.move(300, 300);
   assert.ok(await hint.isVisible());
   await page.mouse.move(250, 240);
@@ -2375,6 +2377,7 @@ test('touch placement hint keeps the first title and toolbar controls clear', { 
 
   await page.goto(origin + '/?page=mixing-desk');
   await comment.tap();
+  await waitForOverlayPaint(page);
   assert.ok(await hint.isVisible());
   await page.touchscreen.tap(160, 180);
   await page.locator('#newText').fill('Change this control');
