@@ -131,7 +131,7 @@ jobs:
 
 ## Pull request check and preview (`.github/workflows/check.yaml`)
 
-This workflow shares the `preview-${{ github.event.pull_request.number }}` concurrency group with `preview-cleanup.yaml`. `cancel-in-progress: true` cancels superseded uploads on new pushes. The `if:` guard checks `head.repo.full_name` to block forks and checks `user.login` because the PR opener identifies Dependabot even when someone else pushes to its branch. It also checks `PREVIEWS_LOCKED`, a repository variable that nobody sets until the previews are locked: until then the `preview` job shows as skipped, and nothing goes out.
+This workflow shares the `preview-${{ github.event.pull_request.number }}` concurrency group with `preview-cleanup.yaml`. `cancel-in-progress: true` cancels superseded uploads on new pushes. The `if:` guard checks `head.repo.full_name` to block forks and checks `user.login` because the PR opener identifies Dependabot even when someone else pushes to its branch.
 
 ```yaml
 name: Check
@@ -190,7 +190,7 @@ jobs:
     name: Preview
     needs: build
     # The opener identifies Dependabot; the actor can be anyone who pushes to its branch.
-    if: ${{ vars.PREVIEWS_LOCKED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -276,7 +276,7 @@ concurrency:
 jobs:
   delete:
     # The opener identifies Dependabot; on a close the actor is whoever closed or merged it.
-    if: ${{ vars.PREVIEWS_LOCKED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -329,8 +329,6 @@ jobs:
           # A branch name can hold shell syntax, so it reaches the script as a variable.
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
 ```
-
-While `PREVIEWS_LOCKED` is anything but `true`, this job is skipped too. If the variable is ever turned off with pull requests open, list their previews for the user and ask about deleting each one.
 
 ## What GitHub shows
 

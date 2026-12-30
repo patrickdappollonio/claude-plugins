@@ -1,12 +1,12 @@
-# Locking previews
+# Protecting previews
 
 Read this file on first use in a session, and again at step 9.
 
-A preview is a full copy of the site at its own address, made for one pull request. Cloudflare serves it to anyone who has the address, and the address is in a comment on the pull request. `noindex` only asks search engines to leave it out of results. The lock is Cloudflare Access: a login page in front of the preview, before any file is served.
+A preview is a full copy of the site at its own address, made for one pull request. Cloudflare serves it to anyone who has the address, and the address is in a comment on the pull request. `noindex` only asks search engines to leave it out of results. The protection is Cloudflare Access: a login page in front of the preview, before any file is served.
 
 It covers the `workers.dev` addresses and the custom preview subdomain. Documentation: `developers.cloudflare.com/workers/configuration/cloudflare-access/`.
 
-## Before the lock: Zero Trust
+## First: Zero Trust
 
 Access belongs to Cloudflare's Zero Trust product, which has to be set up once per account. It is free for fewer than 50 users. Tell the user before they start that the setup asks for payment details even on the free plan, and that the free plan is not charged.
 
@@ -24,7 +24,7 @@ Best for a new Worker, because it works before the Worker exists. It applies to 
 
 ## Way 2: this Worker only
 
-The Worker must exist, so the first production deploy comes first. Until the lock is on, `PREVIEWS_LOCKED` stays unset and no preview goes out.
+The Worker must exist. A preview that went out before this is covered as soon as the policy is on.
 
 1. Open **Compute** > **Workers & Pages** and select the Worker.
 2. Open the **Security** tab. Cloudflare's documentation calls it **Access**; the name on the page can be either.
@@ -41,7 +41,7 @@ The Worker must exist, so the first production deploy comes first. Until the loc
 
 ## Prove it
 
-Do this after the first preview, with `curl` and no cookies or tokens. The user's own browser proves nothing: it may be signed in already.
+Do this once the protection is on and there is a preview, with `curl` and no cookies or tokens. The user's own browser proves nothing: it may be signed in already.
 
 ```bash
 curl -sSI https://pr-12.previews.example.com
@@ -49,24 +49,22 @@ curl -sSI https://pr-12.previews.example.com
 
 | Answer | Meaning |
 | --- | --- |
-| `302` with a `location:` at `*.cloudflareaccess.com` | Locked |
-| `401` or `403` | Locked |
-| `200` | **Open. Stop.** |
+| `302` with a `location:` at `*.cloudflareaccess.com` | Protected |
+| `401` or `403` | Protected |
+| `200` | Open |
 | `404`, `5xx`, or an error with no status line | Not proven. The address or its certificate may not be ready; ask again in some minutes. |
 
 Request every address the preview job printed: the `workers.dev` one and the custom one are two doors to the same preview. Quote the status line and the `location:` line to the user.
 
-When one is open, say so at once. Then:
+When one is open and the user has not turned the protection on, remind them. When they have, tell them and look for the cause:
 
-1. The user deletes it, in their own terminal: `npx cf previews delete pr-<number> --worker <worker-name>`. The command asks its own question, and it stops when nobody is at a terminal to answer, so it is theirs to run. Do not add `--force`.
-2. Ask for a yes to `gh variable set PREVIEWS_LOCKED --body false`, so that no other preview follows.
-3. Look for the cause:
+- The policy is on another Worker or another account.
+- A more specific Access rule wins: one for a hostname comes before one for the Worker, which comes before the one for the account. A rule for this Worker that lets everyone through opens it again.
+- The scope covers production and not previews.
 
-   - The policy is on another Worker or another account.
-   - A more specific Access rule wins: one for a hostname comes before one for the Worker, which comes before the one for the account. A rule for this Worker that lets everyone through opens it again.
-   - The scope covers production and not previews.
+A user who wants an open preview gone at once can delete it in their own terminal: `npx cf previews delete pr-<number> --worker <worker-name>`. The command asks its own question, and it stops when nobody is at a terminal to answer, so it is theirs to run. Do not add `--force`.
 
-## A tool that must reach a locked preview
+## A tool that must reach a protected preview
 
 A browser test or a link checker cannot sign in. Give it a service token, which is a name and a password for a machine:
 

@@ -392,7 +392,7 @@ jobs:
     name: Preview
     needs: build
     # The opener identifies Dependabot; the actor can be anyone who pushes to its branch.
-    if: ${{ vars.PREVIEWS_LOCKED == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -452,7 +452,7 @@ Commit `cloudflare.config.ts` together with the workflows. Without it, `cf deplo
 
 ### A site that stays on Wrangler
 
-Keep the shape of the workflows, the `PREVIEWS_LOCKED` condition, and the environments. Its settings stay in `wrangler.jsonc`. Change the commands:
+Keep the shape of the workflows, the `if:` conditions, and the environments. Its settings stay in `wrangler.jsonc`. Change the commands:
 
 | `cf` | Wrangler |
 | --- | --- |

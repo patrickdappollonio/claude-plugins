@@ -35,7 +35,7 @@ Guide, with the steps for each registrar: `developers.cloudflare.com/dns/zone-se
 
    A Route or a redirect on that hostname wins over the new domain. If another site of the user's owns the hostname, stop and ask which one should have it.
 2. **Save the rows.** Run `npx cf dns records list --zone <domain> --name <hostname>`, or have the user open the domain > **DNS** > **Records**. Keep name, type, content, proxied (the orange cloud), and TTL of each row, for the domain and for `previews.<domain>`. Show them to the user and keep them out of the repository: they can hold the address of a server that Cloudflare hides.
-3. **See the new site work** before anybody depends on it: the local build, and a locked preview when previews are already on.
+3. **See the new site work** before anybody depends on it: the local build, and the pull request's preview when it has one.
 4. **Say what will happen**, in this order: the merge deploys; it will most likely fail on the domain; the site stays up on the old host; then the switch takes seconds. Say also that the deploy may replace the old row by itself, so the domain can move at the merge.
 
 Do not ask for a yes to the re-run here. Its command holds the number of a run that the merge has yet to create, and a yes counts only for a command the user has seen. *The switch* asks for it once, in step 3.
@@ -100,7 +100,7 @@ Visitors usually notice nothing, or a gap of seconds. A network that asked for t
 
 - `dig +short <domain>` answers with Cloudflare addresses, and `curl -sSI https://<domain>` returns the new site's headers.
 - Open the main pages, one image, one page that does not exist, and an old address that should redirect.
-- If previews are on, re-run the preview job of an open pull request. One that ran before this deploy failed with `cf previews deploy succeeded but returned no previews.<domain> address`, because production is what binds `previews.<domain>`.
+- Re-run the preview job of any pull request that is still open. One that ran before this deploy failed with `cf previews deploy succeeded but returned no previews.<domain> address`, because production is what binds `previews.<domain>`.
 - Then the second pull request of step 6, and the old host's domain setting. Keep the old host's project for a week or so: it is the way back.
 
 ## The way back

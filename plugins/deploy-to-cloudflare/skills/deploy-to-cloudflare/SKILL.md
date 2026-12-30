@@ -23,7 +23,7 @@ The rule follows the change, not the tool. The same change made with `wrangler`,
 | Anything that changes the Cloudflare account: `cf deploy`, `cf previews deploy`, `cf previews delete`, and every command that creates, changes, or deletes a domain, DNS record, secret, database, bucket, or Access policy | `--help`, `--version`, `cf cli search`, and `list` and `get` commands |
 | Commands that rewrite the project: `cf migrate`, `cf init`, `vinext init` | `cf migrate --dry-run` |
 | `cf build`, `cf dev`, and `cf deploy --dry-run` in a project with **no** `cloudflare.config.ts`: they install packages and edit files without asking | The same three once the project has its `cloudflare.config.ts` |
-| A push, opening or merging a pull request, running or re-running a workflow, or setting `PREVIEWS_LOCKED`, whenever it makes something deploy: through the workflows of step 7, a workflow the repository already had, or a builder connected to the repository (Cloudflare's own, a Pages project, Netlify, Vercel). That system then runs the write for you | Editing the project's files, and running its own checks and build |
+| A push, opening or merging a pull request, or running or re-running a workflow, whenever it makes something deploy: through the workflows of step 7, a workflow the repository already had, or a builder connected to the repository (Cloudflare's own, a Pages project, Netlify, Vercel). That system then runs the write for you | Editing the project's files, and running its own checks and build |
 
 Not sure whether a command writes? It writes. Ask.
 
@@ -63,7 +63,7 @@ For a push, a merge, or a workflow run, the "What it does" line says what GitHub
 | "They approved the plan" | A plan is not a command. Show the command when its turn comes. |
 | "They said 'ok whatever, sounds good' right after I asked, so that is a yes" | They may not have read it. A plain yes takes them one word. Ask again. |
 | "I'll tell them in the summary" | A report afterward takes the choice away. Ask before. |
-| "It's only a preview" / "only an empty test database" | It exists on their account, and a preview is public until it is locked. Ask. |
+| "It's only a preview" / "only an empty test database" | It exists on their account, and a preview is public until it is protected. Ask. |
 | "It only edits files here" (`cf migrate`, `cf init`) | It is in the left column. Ask. |
 | "`cf` failed, but `wrangler` or the API would do it" / "the re-run did not start, so I deployed from here" | Another route to the same write. Report the failure, and ask with the new command. |
 | "They said yes to the last deploy" | That yes was used up by that run. |
@@ -74,7 +74,7 @@ For a push, a merge, or a workflow run, the "What it does" line says what GitHub
 On first use in a session, before step 1, read these files in this skill's directory. The summaries here are reminders of them.
 
 - `github-actions.md`: the workflow files for production, previews, and cleanup
-- `previews.md`: locking previews, proving the lock, and what to do when one is open
+- `previews.md`: protecting previews, proving it, and what to do when one is still open
 - `domain-switch.md`: moving a live domain, the two errors to expect, and the way back
 - `cost.md`: prices, limits, and what they mean for each kind of site
 
@@ -138,7 +138,7 @@ Confirm these choices before editing files. Propose a value for each from what y
 | --- | --- | --- |
 | Production hostname | `<domain>` | Bound with `production: true, previews: false` and used for `SITE_ORIGIN`. |
 | Preview URL strategy | `pr-<number>.previews.<domain>` or built-in `workers.dev` | Custom preview subdomains set `workersDev: false` and `previewUrls: false`; built-in previews leave them enabled. |
-| Who may open previews | Members of the Cloudflare account, or everyone with an address at the company's email domain | Previews are locked before the first one (step 9). |
+| Who may open previews | Members of the Cloudflare account, or everyone with an address at the company's email domain | Sets the policy when the user protects the previews (step 9). |
 | Worker name | `<worker-name>` | Lowercase letters, digits, and hyphens only. Used in `cloudflare.config.ts` and `cf previews delete --worker`. |
 | Cache purge step | Enabled or skipped | Enabled requires a `CLOUDFLARE_ZONE` secret in addition to `CLOUDFLARE_TOKEN`. |
 | Schedule and skip flag | Weekly cron and `[deploy-skip]` | Match the repository's existing rebuild cadence or omit if unwanted. |
@@ -295,7 +295,7 @@ Create three workflows under `.github/workflows/`, from `github-actions.md` for 
 These hold for every version of them:
 
 - The `environment:` block on a job is what makes GitHub record a deployment. Keep it.
-- The preview jobs run only when the repository variable `PREVIEWS_LOCKED` is `true`, for pull requests from the repository itself, and never for Dependabot. That is what keeps a preview from going out before step 9.
+- The preview jobs run only for pull requests from the repository itself, and never for Dependabot.
 - Never print the raw output of `cf` or Wrangler: anyone can read the logs of a public repository, and the output names the account ID in every API error and can carry an email address. From the JSON of a preview, print the addresses only. Send everything else through the `redact` filter of the workflows, which hides both and leaves the error readable.
 - `preview-cleanup.yaml` runs on `pull_request_target`, because GitHub starts no `pull_request` workflow for a pull request that has a merge conflict, and its preview would stay behind. Its job holds the Cloudflare token and checks out the default branch. Never give that checkout a `ref:`, and never build or install the pull request's code in that job.
 - Do not fail a deploy because `curl` from the runner got a `403`. Cloudflare can answer GitHub's machines that way while visitors get the site.
@@ -317,30 +317,29 @@ Run these checks and fix any failures before opening a pull request:
    Inspect `.cloudflare/output/v1/workers/default/worker.config.json` (verify `name`, `compatibilityDate`, `workersDev`, `previewUrls`, `domains`, and `assets`) and confirm `.cloudflare/output/v1/workers/default/assets/_headers` is present. For a server-rendered site, leave `<build-dir>` out.
 4. Parse all three workflow YAML files with `python3` and `yaml.safe_load`. Extract every `run:` block, replace GitHub `${{ ... }}` expressions with dummy literals, and lint them with `shellcheck`.
 
-## 9. Lock the previews before the first one
+## 9. Remind the user to protect the previews
 
-A preview is public to anyone with its address. The first preview of a new Worker goes out on `workers.dev` even with `workersDev: false` and `previewUrls: false`. So lock first, then turn previews on. The user picks one way; `previews.md` has the clicks for each. For *This Worker only*, do step 10 up to the first production deploy, then come back here:
+A preview is public to anyone with its address until the user protects it. Previews work from the first pull request and wait for nothing: one that goes out before the protection is on is short-lived, and it is not a reason to hold a pull request, a merge, or a deploy. **Reminding the user is your job.** Do it when the workflows are ready, and again in every closing message while the protection is not on. The user picks one way; `previews.md` has the clicks for each:
 
 | | Whole account | This Worker only |
 | --- | --- | --- |
 | Covers | The previews of every Worker on the account, new ones included | The previews of this Worker |
-| When | Any time, even before the Worker exists | After the first production deploy, because the Worker must exist |
+| When | Any time, even before the Worker exists | Once the Worker exists, so after the first production deploy at the latest |
 | Where | Compute > Workers & Pages > the **Protect all Workers** card | Compute > Workers & Pages > the Worker > **Security** (or **Access**) |
 
 Then, in order:
 
 1. The user turns it on, with the scope **Previews only**.
 2. Check it: `npx cf zero-trust access applications list` shows an entry with the destination `all_preview_workers` or `preview_worker` (`all_workers` or `worker` when the whole site is private). Without a login, have the user read the card back to you.
-3. With a yes, set the repository variable: `gh variable set PREVIEWS_LOCKED --body true`. Previews start with the next push to a pull request.
-4. **Prove it from outside**, without signing in, for every address the preview job printed:
+3. **Prove it from outside**, without signing in, for every address the preview job printed:
 
    ```bash
    curl -sSI https://pr-<number>.previews.<domain>
    ```
 
-   Locked: a `302` to `*.cloudflareaccess.com`, a `401`, or a `403`. Open: a `200`. On a `200`, stop: tell the user the preview is public, have them delete it as `previews.md` says, and ask for a yes to set `PREVIEWS_LOCKED` to `false`. An error with no status line is not an answer: a new certificate can take some minutes, so ask again later.
+   Protected: a `302` to `*.cloudflareaccess.com`, a `401`, or a `403`. Open: a `200`; tell the user, and look for the cause in `previews.md`. An error with no status line is not an answer: a new certificate can take some minutes, so ask again later.
 
-Tell the user the previews are locked only after that answer, and quote it.
+Tell the user the previews are protected only after that answer, and quote it.
 
 ## 10. Roll out
 
@@ -370,13 +369,13 @@ The site's files are uploaded, and only the domain is missing; the message says 
 
 The deploy can also succeed and replace the old row without asking, so say before the merge that the domain may move at that moment.
 
-**The preview of the pull request that makes the switch**, with a custom preview subdomain and previews already on:
+**The preview of the pull request that makes the switch**, with a custom preview subdomain:
 
 ```text
 cf previews deploy succeeded but returned no previews.<domain> address
 ```
 
-This has a different cause. `previews.<domain>` is bound by the first production deploy, and there has not been one. Merge, let production deploy, then re-run the preview.
+This one is fine, and there is nothing to fix. `previews.<domain>` is bound by the first production deploy, and there has not been one, so deleting DNS rows does not help either. When the `Build` job passed, the red `Preview` job is no reason to hold the merge. Do not re-run it: merging closes this pull request, and its preview goes with it. Previews work from the next pull request on, once production has deployed.
 
 ## Convert a Wrangler project to `cf`
 
@@ -404,7 +403,7 @@ Answer these when the question comes up. Do not open with them.
 - Reaching for `wrangler`, `curl`, or a browser because `cf` refused
 - Pushing, merging, or re-running a job without having found out what it starts and said what will then deploy
 - `cf build` or a deploy dry run in a project with no `cloudflare.config.ts`
-- A preview about to go out with no lock proven, or "it's fine, it has `noindex`"
+- Closing the work without reminding the user that the previews are unprotected, or calling them protected because they have `noindex`
 - Asking the user something the repository, `dig`, or `curl` could answer
 - Telling the user to delete DNS rows before the old ones are saved and the run to re-run is checked, or an `MX` or `TXT` row at all
 - A `ref:` on the checkout of `preview-cleanup.yaml`, or raw `cf` output in a workflow log
@@ -418,6 +417,6 @@ Answer these when the question comes up. Do not open with them.
 - [ ] The token went from Cloudflare to GitHub without passing through the chat, and its permissions match the tables
 - [ ] The dry run passed, and the workflows were parsed and linted
 - [ ] Production answers on the domain, and the old DNS rows are saved
-- [ ] An address of a preview was requested without signing in, and the answer that proves the lock was quoted to the user
+- [ ] The user was reminded to protect the previews; once they did, an address was requested without signing in and the answer quoted to them
 - [ ] Closing a pull request deleted its preview, and GitHub shows its deployment as inactive
 - [ ] The old host's files, its domain setting, and its tokens are cleaned up, or listed for the user

@@ -24,7 +24,7 @@
   "interface": {
     "displayName": "Deploy to Cloudflare",
     "shortDescription": "Put a website on Cloudflare Workers from GitHub.",
-    "longDescription": "Point it at a repository with a website. It reads the repository first and reports the framework, whether the site is static or server-rendered, where it is hosted now, and what Cloudflare will cost, and asks only what it cannot find. It covers a new launch, a move from another host, and a conversion from Wrangler to cf. GitHub Actions builds and deploys, pull requests get previews locked behind a Cloudflare login, and no cf command that writes or modifies anything runs without your explicit yes.",
+    "longDescription": "Point it at a repository with a website. It reads the repository first and reports the framework, whether the site is static or server-rendered, where it is hosted now, and what Cloudflare will cost, and asks only what it cannot find. It covers a new launch, a move from another host, and a conversion from Wrangler to cf. GitHub Actions builds and deploys, pull requests get previews that it guides you to protect behind a Cloudflare login, and no cf command that writes or modifies anything runs without your explicit yes.",
     "developerName": "Patrick D'appollonio",
     "category": "Developer Tools",
     "capabilities": [
