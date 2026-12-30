@@ -27,7 +27,7 @@ A chief of staff runs the house so the principal can decide what only they can d
 
 ## The hook
 
-The plugin ships one hook. When a session is compacted or resumed, it looks for a chief-of-staff record, and when it finds one it adds one line to the agent's context: read the whole skill, then the record, before anything else. When the record names its branch and leading branch and git agrees, the same line also says how many commits the branch has that the leading branch does not, whether there are uncommitted changes, and that all of it is an unreleased draft that needs no compatibility. It never fetches from the network. With no record it prints nothing, so a session that never used the skill is not touched. It runs a short Node script and changes no files.
+The plugin ships one hook. When a session is compacted or resumed, it looks for a chief-of-staff record, and when it finds one it adds one line to the agent's context: read the whole skill, then the record, before anything else. When the record names its branch and leading branch and git agrees, the same line also says how many commits the branch has that the leading branch does not, whether there are uncommitted changes, and that all of it is an unreleased draft that needs no compatibility. It never fetches from the network. With no record it prints nothing, so a session that never used the skill is not touched. A subagent gets no reminder. It runs a short Node script and changes no files.
 
 The hook is a safety net, not a requirement. The same rule is written inside the skill, so a harness without hooks, an `npx skills` install, or a hook that did not run behaves as it did before.
 

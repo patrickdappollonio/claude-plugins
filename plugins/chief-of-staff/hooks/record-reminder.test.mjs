@@ -226,6 +226,25 @@ test('no record prints nothing', () => {
   assert.equal(run(w), '');
 });
 
+test('a subagent gets no line for a record in the scratchpad', () => {
+  const w = feature(1);
+  assert.equal(run(w, { agent_id: 'a1', agent_type: 'general-purpose' }), '');
+});
+
+test('a subagent gets no line for a record in the shared directory', () => {
+  const w = feature(1);
+  rmSync(join(w.scratchpad, 'chief-of-staff-record.md'));
+  const shared = join(w.root, 'chief-of-staff-repo');
+  mkdirSync(shared);
+  writeRecord(shared, recordLines('feat', 'main', w.base));
+  assert.equal(run(w, { agent_id: 'a1' }), '');
+});
+
+test('a main session started with --agent still gets the line', () => {
+  const w = feature(1);
+  assert.equal(run(w, { agent_type: 'reviewer' }), run(w));
+});
+
 function objectFiles(repo) {
   return readdirSync(join(repo, '.git', 'objects'), { recursive: true }).sort().join();
 }

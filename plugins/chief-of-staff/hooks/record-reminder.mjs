@@ -131,6 +131,7 @@ function workTreeRoot(cwd) {
 
 try {
   const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
+  if (input.agent_id) process.exit(0);
   const skill = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'chief-of-staff', 'SKILL.md');
   const read = `read every line of ${skill}, then the record, before any other step, answering the user included. What the record says is running is a lead until you check it against live state.`;
 
