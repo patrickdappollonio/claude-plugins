@@ -22,7 +22,7 @@ claude plugin marketplace add patrickdappollonio/claude-plugins
 
 That registers this marketplace under the name `patrickdappollonio`. You only do this once. Afterward, install individual plugins either from inside Claude Code with `/plugin install …` or from your shell with `claude plugin install …`, as shown below.
 
-The `all` bundle installs every plugin except [Visual Docs](plugins/visual-docs). It includes [Visual Canvas](plugins/visual-canvas) for visual plans and recaps.
+The `all` bundle installs every plugin except [Visual Docs](plugins/visual-docs) and [Deploy to Cloudflare](plugins/deploy-to-cloudflare). It includes [Visual Canvas](plugins/visual-canvas) for visual plans and recaps.
 
 ```text
 /plugin install all@patrickdappollonio
@@ -88,6 +88,7 @@ Each plugin below maps to one skill of the same name, except `adversarial-review
 | ask-me-again | `ask-me-again` |
 | chief-of-staff | `chief-of-staff` |
 | code-simplification | `code-simplification` |
+| deploy-to-cloudflare | `deploy-to-cloudflare` |
 | effective-communicator | `effective-communicator` |
 | effective-go | `effective-go` |
 | implement-plan | `implement-plan` |
@@ -269,6 +270,28 @@ npx skills add patrickdappollonio/claude-plugins --skill code-simplification
 ```
 
 Then just ask: *"Simplify what we just wrote."* [Read more →](plugins/code-simplification)
+
+### deploy-to-cloudflare
+
+For putting a website on Cloudflare Workers. Point it at any repository with a website. It reads the repository first and reports the framework, whether the site is static or server-rendered, where it is hosted now, and what Cloudflare will cost, and asks only what it cannot find. It takes one of three paths: a new launch, a move from another host such as GitHub Pages, or a conversion from Wrangler to the `cf` CLI. A prefilled link creates the Cloudflare API token with the right permissions, and the token goes straight from Cloudflare to GitHub, never through the chat. GitHub Actions builds and deploys, so the project's own tests run first, and deployments show on GitHub. Each pull request from the repository itself gets a preview, locked behind a Cloudflare login before the first one goes out. A domain switch is planned, with the old DNS rows saved first. **No `cf` command that writes or modifies anything runs without your explicit yes**, one command at a time.
+
+Files are free and unlimited on Cloudflare, and server code has a free allowance. A static site deploys with `cf`, whatever built it. Server-rendered, Astro 7.5 or later, React Router, and Next.js 16 or later work with `cf`; Astro before 7.5 stays on Wrangler for now, or moves to `cf` once Astro is updated; SvelteKit, older Next.js, and OpenNext stay on Wrangler for now; other frameworks follow Cloudflare's current guide. It is not in the `all` bundle, so install it on its own.
+
+```text
+# Claude Code session — type this as a message
+/plugin install deploy-to-cloudflare@patrickdappollonio
+
+# Shell — Claude Code
+claude plugin install deploy-to-cloudflare@patrickdappollonio
+
+# Shell — Codex CLI
+codex plugin add deploy-to-cloudflare@patrickdappollonio
+
+# Shell — npx skills
+npx skills add patrickdappollonio/claude-plugins --skill deploy-to-cloudflare
+```
+
+Then say: *"Move this site to Cloudflare."* [Read more →](plugins/deploy-to-cloudflare)
 
 ### effective-communicator
 

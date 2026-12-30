@@ -81,25 +81,30 @@ for (const platform of ['claude', 'codex']) {
   });
 }
 
-test('the all bundle includes every marketplace plugin except visual-docs', () => {
-  const plugins = [{ name: 'p' }, { name: 'visual-docs' }];
+test('the all bundle includes every marketplace plugin except the standalone ones', () => {
+  const standalone = ['visual-docs', 'deploy-to-cloudflare'];
+  const plugins = [{ name: 'p' }, ...standalone.map((name) => ({ name }))];
   const run = (dependencies) => check('check-marketplaces-', {
     extraFiles: {
       '.claude-plugin/marketplace.json': { plugins: [{ name: 'all' }, ...plugins] },
       '.agents/plugins/marketplace.json': { plugins },
-      'plugins/visual-docs/.claude-plugin/plugin.json': { name: 'visual-docs' },
-      'plugins/visual-docs/.codex-plugin/plugin.json': { name: 'visual-docs' },
+      ...Object.fromEntries(standalone.flatMap((name) => [
+        [`plugins/${name}/.claude-plugin/plugin.json`, { name }],
+        [`plugins/${name}/.codex-plugin/plugin.json`, { name }],
+      ])),
       'plugins/all/.claude-plugin/plugin.json': { dependencies },
     },
   });
   const valid = run(['p']);
   assert.equal(valid.status, 0, valid.out);
-  const included = run(['p', 'visual-docs']);
-  assert.equal(included.status, 1, included.out);
-  assert.match(included.out, /must not depend on: visual-docs/);
+  for (const name of standalone) {
+    const included = run(['p', name]);
+    assert.equal(included.status, 1, included.out);
+    assert.match(included.out, new RegExp(`must not depend on: ${name}$`, 'm'));
+  }
   const missing = run([]);
   assert.equal(missing.status, 1, missing.out);
-  assert.match(missing.out, /does not depend on: p/);
+  assert.match(missing.out, /does not depend on: p$/m);
   const absent = run(undefined);
   assert.equal(absent.status, 1, absent.out);
   assert.match(absent.out, /dependencies/);

@@ -1,7 +1,7 @@
 {
   "name": "all",
-  "description": "Installs every plugin except Visual Docs in one step. Includes Visual Canvas for visual plans and recaps. Available only in Claude Code.",
-  "version": "2.0.0",
+  "description": "Installs every plugin except Visual Docs and Deploy to Cloudflare in one step. Includes Visual Canvas for visual plans and recaps. Available only in Claude Code.",
+  "version": "2.0.1",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"

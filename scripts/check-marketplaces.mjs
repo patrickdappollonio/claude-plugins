@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Codex has no bundles. Both marketplaces offer visual-docs as a separate install.
+// Codex has no bundles. Both marketplaces offer the plugins left out of it as separate installs.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = "all";
-const STANDALONE = "visual-docs";
+const STANDALONE = ["visual-docs", "deploy-to-cloudflare"];
 const MAX_DESCRIPTION = 500;
 
 const errors = [];
@@ -58,10 +58,11 @@ if (plugins && codex && plugins.join("\n") !== codex.join("\n")) {
 if (!Array.isArray(deps)) {
   errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json must list dependencies as an array`);
 } else if (plugins) {
-  if (deps.includes(STANDALONE)) {
-    errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json must not depend on: ${STANDALONE}`);
+  const forbidden = deps.filter((n) => STANDALONE.includes(n));
+  if (forbidden.length) {
+    errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json must not depend on: ${forbidden.join(", ")}`);
   }
-  const missing = plugins.filter((n) => n !== STANDALONE && !deps.includes(n));
+  const missing = plugins.filter((n) => !STANDALONE.includes(n) && !deps.includes(n));
   const unknown = deps.filter((n) => !plugins.includes(n));
   if (missing.length) {
     errors.push(`plugins/${BUNDLE}/.claude-plugin/plugin.json does not depend on: ${missing.join(", ")}`);
