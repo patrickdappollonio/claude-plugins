@@ -23,7 +23,7 @@ Guide: `developers.cloudflare.com/workers/static-assets/migration-guides/migrate
 
 | Pages | Workers with `cf` |
 | --- | --- |
-| `pages_build_output_dir`, or the output directory in the dashboard | The directory given to `cf deploy <build-dir>`, or `assetsDirectory` in `wrangler.config.ts` when the project has a `functions/` folder. Delete the setting |
+| `pages_build_output_dir`, or the output directory in the dashboard | The directory given to `cf deploy <build-dir>`, or `assetsDirectory` in `wrangler.config.ts` when the project has a `functions/` folder. Leave the setting in the old file until the switch is done: without it, Pages stops reading its variables and storage from that file, and the old site can lose them at its next build |
 | A `404.html` or single-page app that Pages recognized by itself | `assets.notFoundHandling`: `"404-page"` or `"single-page-application"`. Workers does not guess |
 | `functions/` | One Worker file, compiled from the folder and used as the `entrypoint`. The site then has server code: follow *A project with a `functions/` folder* below, and read `server-rendered.md` |
 | `_worker.js` | The `entrypoint`, moved out of the output directory so it is not served as a file. Then the steps of *A project with a `functions/` folder* below, without the compile |
@@ -94,7 +94,7 @@ The folder becomes one Worker file, and the site becomes a Worker with code and 
 
 The switch of the domain has one more step than others. The user deletes the `CNAME` row that points at `pages.dev`, and removes the domain from the Pages project. `domain-switch.md` has the clicks.
 
-Turn off the project's own deploys, so that one push does not deploy twice: the Pages project > **Settings** > **Build** > **Branch control** > turn off **Enable automatic production branch deployments**, and set previews to **None**. Do it after the switch. Deleting the project comes last, and it is the user's to do.
+Turn off the project's own deploys, so that one push does not deploy twice: the Pages project > **Settings** > **Build** > **Branch control** > turn off **Enable automatic production branch deployments**, and set previews to **None**. Do it after the switch, and only then delete `pages_build_output_dir`, with the rest of the old Wrangler file. Deleting the project comes last, and it is the user's to do.
 
 ## Netlify
 
