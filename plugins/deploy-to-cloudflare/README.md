@@ -8,7 +8,7 @@ A skill for putting a website on Cloudflare Workers with the `cf` CLI and GitHub
 2. **Takes one of three paths.** A new launch, a move from another host such as GitHub Pages, or a conversion from Wrangler to `cf`.
 3. **Guides you through the API token.** A prefilled link creates the Cloudflare API token with the right permissions. The token goes straight from Cloudflare to GitHub and never through the chat.
 4. **Deploys from GitHub Actions.** GitHub Actions builds and deploys, so the project's own tests run first, and deployments show on GitHub.
-5. **Locks previews.** Every pull request gets a preview, locked behind a Cloudflare login before the first one goes out.
+5. **Locks previews.** Each pull request from the repository itself gets a preview, locked behind a Cloudflare login before the first one goes out. Pull requests from forks and from Dependabot are only built and checked.
 6. **Plans the domain switch.** The old DNS rows are saved first.
 
 One rule is absolute: **no `cf` command that writes or modifies anything runs without your explicit yes**, one command at a time.
