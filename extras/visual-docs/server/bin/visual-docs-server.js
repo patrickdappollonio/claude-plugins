@@ -3,8 +3,9 @@ import { startServer, readComments, renderCommentsMarkdown, setCommentStatus } f
 import { readPluginVersion } from '../lib/version.js';
 import { PREF_SCHEMA, prefsFile, readPrefs, sanitizePrefs, updatePrefs } from '../lib/prefs.js';
 import { buildExportHtml, docStem } from '../lib/export.js';
+import { localScratch } from '../lib/scratch.js';
 import { resolve, join, dirname, basename } from 'node:path';
-import { statSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, realpathSync, openSync, closeSync } from 'node:fs';
+import { statSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, mkdtempSync, realpathSync, openSync, closeSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { isIP } from 'node:net';
 
@@ -36,7 +37,10 @@ Options:
   --stop           Stop the instance serving this dir, then exit
   --no-watch       Disable live reload
   --docdir         Print a fresh, session-scoped docs directory and exit
-                   (cross-platform temp dir; write your .md there, then serve it)
+                   (cross-platform temp dir; write your .md there, then serve it).
+                   The same VISUAL_DOCS_SESSION_ID always gets the same one
+  --local          With --docdir: create the directory in the project's
+                   git-ignored .agent-scratch/ instead of the temp dir
   --serve          Start in the background and print the URL, then return
                    (cross-platform; no nohup/& needed)
   --comments <dir> [<path.md>]
@@ -236,17 +240,22 @@ const CANNOT_STOP = 'Cannot stop it from here: its PID is not visible and this p
 
 const args = process.argv.slice(2);
 
-// `--docdir`: print a fresh, session-scoped documents directory and exit. Cross-
-// platform (os.tmpdir() → %TEMP% on Windows, /tmp or $TMPDIR on Unix), scoped by
-// VISUAL_DOCS_SESSION_ID (agent-agnostic — any platform can export one) so it's
-// unique per session, else by pid (fresh each run, no overlap with other
-// projects). Skills call this instead of hand-building /tmp paths.
+// `--docdir`: print a documents directory and exit. It is under the OS temp dir, or the
+// project's .agent-scratch/ with --local. Without a session ID, every run gets a new one.
 if (args.includes('--docdir')) {
   const safe = (s) => String(s || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-  const sess = safe(process.env.VISUAL_DOCS_SESSION_ID) || String(process.pid);
-  const name = `${safe(basename(process.cwd())) || 'docs'}-${sess}`;
-  const dir = join(tmpdir(), 'visual-docs', name);
-  mkdirSync(dir, { recursive: true });
+  const sess = safe(process.env.VISUAL_DOCS_SESSION_ID);
+  const prefix = `${safe(basename(process.cwd())) || 'docs'}-`;
+  let parent;
+  try {
+    parent = args.includes('--local') ? localScratch('visual-docs') : join(tmpdir(), 'visual-docs');
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  let dir = join(parent, prefix + sess);
+  mkdirSync(sess ? dir : parent, { recursive: true });
+  if (!sess) dir = mkdtempSync(dir);
   process.stdout.write(dir + '\n');
   process.exit(0);
 }
@@ -436,9 +445,17 @@ if (args.includes('--serve')) {
   // The child's stderr goes to a file so a failure to bind (a sandbox that
   // forbids listening sockets, a taken --port) is reported by name instead of
   // as an opaque timeout.
-  const errFile = join(tmpdir(), `visual-docs-serve-${process.pid}.log`);
+  const errName = `visual-docs-serve-${process.pid}.log`;
+  let errFile = join(tmpdir(), errName);
   let errFd = null;
-  try { errFd = openSync(errFile, 'w'); } catch { /* fall back to discarding */ }
+  try { errFd = openSync(errFile, 'w'); } catch {
+    // A sandbox that blocks the temp dir usually still allows the served directory.
+    errFile = join(dirname(lockPath(opts.dir)), errName);
+    try {
+      mkdirSync(dirname(errFile), { recursive: true });
+      errFd = openSync(errFile, 'w');
+    } catch { /* fall back to discarding */ }
+  }
   const child = spawn(process.execPath, [process.argv[1], ...childArgs], {
     detached: true, stdio: ['ignore', 'ignore', errFd === null ? 'ignore' : errFd], windowsHide: true, env: process.env,
   });

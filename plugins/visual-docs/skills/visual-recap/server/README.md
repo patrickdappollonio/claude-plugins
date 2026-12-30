@@ -43,7 +43,8 @@ visual-docs-server [dir] [options]
 Agent-facing commands — each prints ready-to-read text (no JSON to parse, no shell glue), so an agent never has to write a script:
 
 ```bash
-visual-docs-server --docdir                        # print a fresh, session-scoped docs dir
+visual-docs-server --docdir                        # print a fresh, session-scoped docs dir (temp dir)
+visual-docs-server --docdir --local                # the same, in the project's git-ignored .agent-scratch/
 visual-docs-server --comments <dir> [<file>.md]    # open-comments digest (markdown)
 visual-docs-server --status <dir> <id[,id2,…]> <state>   # set new|acknowledged|resolved
 ```

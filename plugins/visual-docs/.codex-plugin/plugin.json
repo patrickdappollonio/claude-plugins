@@ -1,6 +1,6 @@
 {
   "name": "visual-docs",
-  "version": "1.12.12",
+  "version": "1.13.0",
   "description": "Fully local visual plans and recaps with diagrams, rich diffs, live reload, and a browser feedback loop. Visual Canvas takes precedence when both are installed.",
   "author": { "name": "Patrick D'appollonio", "email": "patrickdappollonio@gmail.com" },
   "homepage": "https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/visual-docs",

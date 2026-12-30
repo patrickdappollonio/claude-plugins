@@ -6,12 +6,14 @@ on:
     paths:
       - "plugins/visual-docs/**"
       - "extras/visual-docs/**"
+      - "tests/visual-docs/**"
       - "scripts/sync-visual-docs.mjs"
       - ".github/workflows/visual-docs.yml"
   pull_request:
     paths:
       - "plugins/visual-docs/**"
       - "extras/visual-docs/**"
+      - "tests/visual-docs/**"
       - "scripts/sync-visual-docs.mjs"
       - ".github/workflows/visual-docs.yml"
 
@@ -58,6 +60,10 @@ jobs:
           node --check lib/export.js
           node --check assets/app.js
           node --check scripts/update-vendor.mjs
+
+      - name: Run the visual-docs tests
+        working-directory: .
+        run: node --test tests/visual-docs/*.test.mjs
 
       - name: Smoke test the server
         run: |
