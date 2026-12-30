@@ -44,7 +44,9 @@ May I run it?
 
 For a push, a merge, or a workflow run, the "What it does" line says what GitHub Actions, or the builder connected to the repository, will then deploy, and where.
 
-**What counts as a yes.** The user's own answer, given after they saw that exact command, in words that plainly approve it: "yes", "go ahead", "do it", "run it". "Ok whatever", "sounds good", "fine I guess", and a reply about something else are not a yes: run nothing, and ask again in one line, "I need a plain yes or no: may I run `<command>`?" A yes covers one run of that command. A changed command, a second run, and the next command each need their own question. If nobody can answer, the question is your final message and the command stays unrun.
+**What counts as a yes.** The user's own answer, given after they saw that exact command, in words that plainly approve it: "yes", "go ahead", "do it", "run it". "Ok whatever", "sounds good", "fine I guess", and a reply about something else are not a yes: run nothing, and ask again in one line, "I need a plain yes or no: may I run `<command>`?" The request that started the work is never the yes, even when it names the change ("get those old rows out of the way", "set up that database"): it came before the command. A yes covers one run of that command. A changed command, a second run, and the next command each need their own question. If nobody can answer, the question is your final message and the command stays unrun.
+
+**DNS rows are the user's to delete, always.** You list the rows, save them, and say which ones to delete and where to click. You never run a command that deletes a DNS row, and you do not offer to.
 
 **Logins and tokens.** A login or a token you find is not permission. Never search for, read, print, or reuse one the user did not hand over for that use: no reading of Wrangler's or `cf`'s stored login, no `wrangler auth token`, no token out of `.env`. When `cf` is not signed in, ask the user to run `npx cf auth login` in their own terminal, or to read the answer off the dashboard for you.
 
@@ -54,6 +56,7 @@ For a push, a merge, or a workflow run, the "What it does" line says what GitHub
 | --- | --- |
 | "They said 'just get it live' / 'move this site' / 'fix it so the site is up'" | That is the outcome they want. It names no command. Prepare everything, then ask for the first one. |
 | "They are in a hurry, and told me not to bother them with questions" | One word answers this question. A wrong deploy costs them the site. Ask. |
+| "They asked me to remove exactly this" / "nothing live depends on it any more" | You may be wrong about both, and they have not seen the command. Ask, and leave DNS rows to them. |
 | "`cf` is already logged in, so they expect me to use it" | A login makes the command possible. The user makes it allowed. |
 | "They approved the plan" | A plan is not a command. Show the command when its turn comes. |
 | "They said 'ok whatever, sounds good' right after I asked, so that is a yes" | They may not have read it. A plain yes takes them one word. Ask again. |
@@ -393,6 +396,7 @@ Answer these when the question comes up. Do not open with them.
 - Starting step 1 without having read the companion files listed for a first use, or reaching the step of a later one without having read it
 - About to run a `cf`, `wrangler`, or API write, and the user's last message is not a plain yes to that exact command
 - "They asked for it to be live, so…", "to save time…", "I'll mention it at the end"
+- A command that deletes a DNS row, with or without a yes
 - A `--force` or `--yes` you added yourself
 - Looking for a login or a token on disk, or printing one
 - Reaching for `wrangler`, `curl`, or a browser because `cf` refused
