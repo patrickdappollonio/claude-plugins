@@ -107,8 +107,10 @@ test('links reveal items and relative positions without threads, including on a 
       throw error;
     });
     await content.locator('html[dir=rtl]').waitFor();
+    await page.waitForFunction(() => !document.activeViewTransition);
     await page.goBack();
     assert.equal(page.url(), guide);
+    await page.waitForFunction(() => !document.activeViewTransition);
 
     await content.getByRole('link', { name: 'Open depot' }).click();
     await page.waitForURL(link);
