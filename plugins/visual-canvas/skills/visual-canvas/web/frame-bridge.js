@@ -104,7 +104,25 @@ if (!document.currentScript.hasAttribute('data-depth')) {
   });
 }
 
-onPointerClick(() => send({ type: 'canvas:click' }, '*'), true);
+function clickedLink(event) {
+  if (!event.isTrusted || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest('a[href]:not([download])');
+  if (!link) return;
+  const target = link.getAttribute('target');
+  if (!target || target.toLowerCase() === '_self') return viewerLink(link.getAttribute('href'));
+}
+
+onPointerClick(event => {
+  if (!clickedLink(event)) send({ type: 'canvas:click' }, '*');
+}, true);
+
+addEventListener('click', event => {
+  if (event.defaultPrevented) return;
+  const url = clickedLink(event);
+  if (!url) return;
+  event.preventDefault();
+  send({ type: 'canvas:navigate', href: url.href }, '*');
+});
 
 const imageVersions = new WeakMap();
 const semanticSelector = [
@@ -743,6 +761,9 @@ function receiveChild({ source, origin, data }) {
   if (origin !== 'null') return;
   if (data.type === 'canvas:click' && document.activeElement?.contentWindow === source) {
     return send({ type: 'canvas:click' }, '*');
+  }
+  if (data.type === 'canvas:navigate' && document.activeElement?.contentWindow === source) {
+    return send({ type: 'canvas:navigate', href: data.href }, '*');
   }
   if (data.type === 'canvas:outline' && hover && hover.child === source && hover.message.request === data.request) {
     if (data.stopped) return clearOutline();
