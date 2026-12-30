@@ -211,11 +211,12 @@ function documentGestures(viewport, shield, post) {
 }
 
 export class Surface {
-  constructor(main, { onNavigate, onPin, onFrameClick, onPosition, onLayout, onReveal }) {
+  constructor(main, { onNavigate, onPin, onFrameClick, onFrameLink, onPosition, onLayout, onReveal }) {
     this.main = main;
     this.onNavigate = onNavigate;
     this.onPin = onPin;
     this.onFrameClick = onFrameClick;
+    this.onFrameLink = onFrameLink;
     this.onPosition = onPosition;
     this.onLayout = onLayout;
     this.onReveal = onReveal;
@@ -446,6 +447,7 @@ export class Surface {
     if (this.canvas && event.data?.type === 'canvas:pan') return this.canvas.pan(event.data);
     if (document.activeElement === this.frame) {
       if (event.data?.type === 'canvas:click') return this.onFrameClick();
+      if (event.data?.type === 'canvas:navigate' && navigator.userActivation.isActive) return this.onFrameLink(event.data.href);
       const controls = this.canvas ?? this.gestures;
       if (event.data === 'canvas:space-down' && document.hasFocus()) controls.setSpace(true);
       if (event.data === 'canvas:space-up') controls.setSpace(false, 1);

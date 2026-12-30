@@ -314,7 +314,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
   await checkDocument(page, 'A walk by the lake');
   await card.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Open thread 2' }).click();
-  assert.equal(await reply.inputValue(), 'My reply');
+  assert.equal(await reply.evaluate(node => node.value), 'My reply');
   assert.equal(await page.locator('.thread.selected').count(), 1);
   assert.equal(await page.locator('.threadhead').count(), 2);
   assert.equal(await page.locator('.pin').count(), 1);
@@ -330,7 +330,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
   await markers.click();
   await page.locator('#floating').getByText('Agent live update').waitFor();
   assert.equal(await selected.locator('.preview').innerText(), 'Agent: Agent live update');
-  assert.equal(await reply.inputValue(), 'My reply');
+  assert.equal(await reply.evaluate(node => node.value), 'My reply');
   await reply.press('Meta+Enter');
   await page.locator('#floating').getByText('My reply').waitFor();
   await selected.getByText('2 replies').waitFor();
@@ -390,13 +390,13 @@ test('preview and image pins, live agent review, reopening and source changes', 
   await details.click();
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
   await openResolvedThread(page, 2);
-  await card.getByPlaceholder('Reply to reopen…').waitFor();
+  await reply.and(card.locator('[aria-placeholder="Reply to reopen…"]')).waitFor();
   await reply.fill('Try a wider crop');
   await reply.press('Control+Enter');
   await selected.getByText('You: Try a wider crop').waitFor();
   assert.equal(await page.locator('#openTab').getAttribute('aria-pressed'), 'true');
   assert.equal(await selected.locator('.status').innerText(), 'Submitted');
-  assert.equal(await reply.getAttribute('placeholder'), 'Write a reply…');
+  assert.equal(await reply.getAttribute('aria-placeholder'), 'Write a reply…');
   const latest = (await card.locator('.timeline > *').allTextContents()).slice(-3);
   assert.match(latest[0], /You resolved this thread/);
   assert.match(latest[1], /You reopened this thread/);
@@ -405,7 +405,7 @@ test('preview and image pins, live agent review, reopening and source changes', 
     node.scrollHeight - node.scrollTop - node.clientHeight < 2));
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
   await openResolvedThread(page, 2);
-  await card.getByPlaceholder('Reply to reopen…').waitFor();
+  await reply.and(card.locator('[aria-placeholder="Reply to reopen…"]')).waitFor();
   await cli('--reply', '2', 'One more question');
   await card.getByText('Agent reopened this thread').waitFor();
   assert.equal(await selected.locator('.preview').innerText(), 'Agent: One more question');
@@ -446,11 +446,12 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   const sidebarOrder = () => rows.locator('.number').allTextContents();
   const row = id => rows.and(page.locator(`[data-thread="${id}"]`));
   const card = page.locator('#floating');
+  const timeline = card.locator('.timeline');
   const preview = page.locator('[data-preview="lake-walk"]');
   await preview.waitFor();
   const { x, y } = await preview.boundingBox();
   await place(page, x + 76, y + 94, /Preview.*A walk by the lake/, 'Newest note');
-  await card.getByText('Newest note', { exact: true }).waitFor();
+  await timeline.getByText('Newest note', { exact: true }).waitFor();
   assert.deepEqual(await sidebarOrder(), ['#3', '#1', '#2']);
   await checkPin(page, 3, x + 76, y + 94);
   await card.getByRole('button', { name: 'Resolve', exact: true }).click();
@@ -460,16 +461,16 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   assert.deepEqual(await sidebarOrder(), ['#3']);
 
   await page.getByRole('button', { name: 'Open thread 2', exact: true }).click();
-  await card.getByText('Older note', { exact: true }).waitFor();
+  await timeline.getByText('Older note', { exact: true }).waitFor();
   assert.deepEqual(await sidebarOrder(), ['#1', '#2']);
   const reply = page.getByRole('textbox', { name: 'Reply to thread 2' });
   for (const text of ['First reply', 'Second reply']) {
     await reply.fill(text);
     await reply.press('Control+Enter');
-    await card.getByText(text, { exact: true }).waitFor();
+    await timeline.getByText(text, { exact: true }).waitFor();
     assert.deepEqual(await sidebarOrder(), ['#1', '#2']);
   }
-  assert.deepEqual(await card.locator('.timeline .comment-text').allTextContents(),
+  assert.deepEqual(await timeline.locator('.comment-text').allTextContents(),
     ['Older note', 'First reply', 'Second reply']);
   assert.equal(await row(2).getAttribute('aria-current'), 'true');
 
@@ -479,6 +480,65 @@ test('the sidebar shows newest-created threads first in each tab', { skip }, asy
   await page.locator('#resolvedTab').click();
   assert.deepEqual(await sidebarOrder(), ['#3', '#2']);
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).threads.map(thread => thread.id), ['1', '2', '3']);
+});
+
+test('the sidebar renders Markdown in summaries and reply previews', { skip }, async t => {
+  const { page, origin, root } = await demo(t);
+  const at = '2026-01-01T10:00:00Z';
+  const editedAt = '2026-01-01T10:02:00Z';
+  const opening = [
+    'Use `Idempotency-Key` with <em>literal</em> and `unmatched.',
+    '- First `item`',
+    '- Next',
+    '3. Confirm',
+    '4. Retry',
+    '```js',
+    'return key;',
+    'send(key);',
+    '```',
+  ].join('\n');
+  const longCode = 'Idempotency-Key-'.repeat(15);
+  const longMessage = '`' + longCode + '` followed by more text';
+  const threads = [
+    [
+      { author: 'user', text: opening, at, editedAt },
+      { author: 'user', text: 'Keep `Idempotency-Key`.\n1. Confirm\n2. Retry', at: editedAt, editedAt },
+    ],
+    [
+      { author: 'user', text: longMessage, at },
+      { author: 'agent', text: longMessage, at: editedAt },
+    ],
+  ].map((messages, index) => ({
+    id: String(index + 1), pageId: 'board', status: 'submitted', history: [], messages,
+    anchor: { kind: 'board', x: 0.2 + index * 0.4, y: 0.4, label: 'Board' },
+  }));
+  const state = join(root, '.visual-canvas');
+  await mkdir(state, { recursive: true });
+  await writeFile(join(state, 'threads.json'), JSON.stringify({ threads }));
+  await page.goto(origin);
+
+  const row = page.locator('#threadscroll [data-thread="1"]');
+  const summary = row.locator('.summary');
+  const preview = row.locator('.preview');
+  assert.equal(await summary.textContent(),
+    'Edited by You · Use Idempotency-Key with <em>literal</em> and `unmatched. • First item • Next 3. Confirm 4. Retry return key; send(key);');
+  assert.deepEqual(await summary.locator('code').allTextContents(), ['Idempotency-Key', 'item', 'return key; send(key);']);
+  assert.equal(await summary.locator('em').count(), 0);
+  assert.equal(await preview.textContent(), 'You (edited by You): Keep Idempotency-Key. 1. Confirm 2. Retry');
+  assert.deepEqual(await preview.locator('code').allTextContents(), ['Idempotency-Key']);
+
+  const longRow = page.locator('#threadscroll [data-thread="2"]');
+  for (const [selector, prefix, limit, lines] of [['.summary', '', 180, 3], ['.preview', 'Agent: ', 122, 1]]) {
+    const snippet = longRow.locator(selector);
+    const clipped = longCode.slice(0, limit);
+    assert.equal(await snippet.textContent(), prefix + clipped + '…');
+    assert.deepEqual(await snippet.locator('code').allTextContents(), [clipped]);
+    assert.equal(await snippet.evaluate(text =>
+      Math.round(text.clientHeight / parseFloat(getComputedStyle(text).lineHeight))), lines);
+  }
+  await row.click();
+  assert.equal(await row.getAttribute('aria-current'), 'true');
+  await page.locator('#floating .message code').getByText('Idempotency-Key', { exact: true }).first().waitFor();
 });
 
 async function longThreadList(t, openCount) {
@@ -619,7 +679,7 @@ test('resolving a thread animates it out of Open and preserves the review positi
 
   await resolved.click();
   await row(12).click();
-  assert.equal(await reply.inputValue(), 'Unsaved follow-up');
+  assert.equal(await reply.evaluate(node => node.value), 'Unsaved follow-up');
   await page.evaluate(() => window.resolveExits.clear());
   await reopen.click();
   await resolve.waitFor();
@@ -1029,7 +1089,7 @@ test('thread navigation keeps the author visible and returns to the board after 
   await page.getByRole('heading', { name: 'Field notes' }).waitFor();
   assert.equal(page.url(), origin + '/');
   await page.goBack();
-  assert.equal(await replyDraft.inputValue(), 'Keep this reply');
+  assert.equal(await replyDraft.evaluate(node => node.value), 'Keep this reply');
   await page.goto(origin + '/?page=studio-settings&thread=99');
   await page.locator('.canvas-view .pin').first().waitFor();
   assert.equal(await page.locator('#floating').isVisible(), false);
@@ -1051,7 +1111,7 @@ test('thread navigation keeps the author visible and returns to the board after 
     await page.goBack();
     await card.waitFor({ state: 'hidden' });
     await page.goForward();
-    assert.equal(await page.getByRole('textbox', { name: 'Reply to thread ' + id }).inputValue(), 'Draft ' + id);
+    assert.equal(await page.getByRole('textbox', { name: 'Reply to thread ' + id }).evaluate(node => node.value), 'Draft ' + id);
     await checkTimelineBottom(timeline);
     const controls = card.locator('.thread-controls');
     await waitForThreadAnimation(card);
@@ -1080,14 +1140,15 @@ test('thread navigation keeps the author visible and returns to the board after 
     await page.waitForURL(origin + '/?page=studio-settings');
   }
   await page.locator('.threadhead').first().click();
-  await checkTimelineBottom(card.locator('.timeline'));
+  await waitForThreadAnimation(card);
+  await checkFirstLineVisible(card.locator('.timeline .comment-text').last(), { fade: 24, long: true });
   await page.evaluate(() => {
     document.querySelector('#commentBtn').click();
     document.querySelector('.canvas-view').click();
     document.querySelector('#newText').value = 'Keep this draft';
   });
   await page.waitForURL(origin + '/?page=studio-settings');
-  assert.equal(await page.getByRole('textbox', { name: 'New comment' }).inputValue(), 'Keep this draft');
+  assert.equal(await page.getByRole('textbox', { name: 'New comment' }).evaluate(node => node.value), 'Keep this draft');
   await page.keyboard.press('Escape');
   await page.goBack();
   assert.equal(page.url(), origin + '/');
@@ -1238,7 +1299,7 @@ test('mobile Threads switches pages without covering the conversation or losing 
   });
   await page.locator('#close').tap();
   assert.deepEqual(await page.evaluate(() => window.visibleSheets), ['floating']);
-  assert.equal(await reply.inputValue(), 'Keep this draft');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep this draft');
   await toggle.tap();
   const frame = page.frameLocator('.document-view iframe').locator('body');
   await frame.evaluate(() => window.addEventListener('click', () => window.tapped = true, true));
@@ -1247,7 +1308,7 @@ test('mobile Threads switches pages without covering the conversation or losing 
   assert.equal(await frame.evaluate(() => !!window.tapped), false);
   assert.equal(page.url(), firstThread);
   await reply.waitFor();
-  assert.equal(await reply.inputValue(), 'Keep this draft');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep this draft');
   await toggle.tap();
   await page.locator('.threadhead[data-thread="2"]').tap();
   await page.getByRole('textbox', { name: 'Reply to thread 2' }).waitFor();
@@ -1255,7 +1316,7 @@ test('mobile Threads switches pages without covering the conversation or losing 
   await checkSettledConversation(page);
   await page.goBack();
   assert.equal(page.url(), firstThread);
-  assert.equal(await reply.inputValue(), 'Keep this draft');
+  assert.equal(await reply.evaluate(node => node.value), 'Keep this draft');
   assert.equal(await page.evaluate(() => window.moves.at(-1).conversationHidden), true);
   await checkSettledConversation(page);
   await page.touchscreen.tap(4, 300);
@@ -1467,6 +1528,65 @@ test('edited headings retain a flagged pin only while the ID is unique', { skip 
   await page.getByText('Target changed', { exact: true }).waitFor();
 });
 
+test('new comments format matching backticks while typing and keep Markdown when posted', { skip }, async t => {
+  const { page, origin } = await demo(t);
+  await page.goto(origin + '/?page=lake-walk');
+  const heading = page.frameLocator('iframe').getByRole('heading').first();
+  await page.getByRole('button', { name: 'Place a comment' }).click();
+  await clickPlacement(page, await boxOf(heading));
+  const editor = page.getByRole('textbox', { name: 'New comment' });
+  assert.ok(await editor.evaluate(node => node.matches(':focus')));
+  await editor.pressSequentially('Keep `x`');
+  await editor.press('ArrowLeft');
+  await editor.press('Delete');
+  assert.equal(await editor.evaluate(node => node.value), 'Keep ');
+  await editor.fill('');
+  await editor.pressSequentially('Keep ``a`b');
+  assert.equal(await editor.locator('code').count(), 0);
+  await editor.pressSequentially('``');
+  assert.equal(await editor.locator('code').textContent({ timeout: 1000 }), 'a`b');
+  assert.equal(await editor.innerText(), 'Keep a`b');
+  await editor.pressSequentially('.');
+  assert.equal(await editor.evaluate(node => node.value), 'Keep ``a`b``.');
+  await editor.press('Backspace');
+  await editor.press('Escape');
+  await page.getByRole('button', { name: 'Resume comment draft' }).click();
+  await page.keyboard.type(' in the title.');
+  assert.equal(await editor.evaluate(node => node.value), 'Keep ``a`b`` in the title.');
+  await editor.press('Control+z');
+  assert.equal(await editor.innerText(), 'Keep a`b in the title');
+  await editor.press('Control+Shift+z');
+  assert.equal(await editor.innerText(), 'Keep a`b in the title.');
+  for (const key of ['ArrowLeft', 'Backspace']) await editor.press(key);
+  assert.equal(await editor.innerText(), 'Keep a`b in the titl.');
+  await editor.pressSequentially('e');
+  await editor.press('End');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('- Keep <strong>literal HTML</strong>');
+  await editor.pressSequentially(' ');
+  const input = await page.context().newCDPSession(page);
+  await input.send('Input.imeSetComposition', { text: 'nihon', selectionStart: 5, selectionEnd: 5 });
+  await input.send('Input.insertText', { text: '日本' });
+  await input.detach();
+  assert.equal(await editor.locator('li').innerText(), 'Keep <strong>literal HTML</strong> 日本');
+  assert.equal(await editor.locator('strong').count(), 0);
+  await editor.press('Shift+Enter');
+  assert.ok(await editor.locator('li').nth(1).isVisible());
+  await editor.pressSequentially('Another item');
+  await editor.press('Shift+Enter');
+  await editor.press('Shift+Enter');
+  await editor.pressSequentially('After the list');
+  await editor.press('Escape');
+  await page.getByRole('button', { name: 'Resume comment draft' }).click();
+  assert.equal(await editor.locator('code').textContent(), 'a`b');
+  await editor.press('Control+Enter');
+  const reply = page.getByRole('textbox', { name: /Reply to thread/ });
+  await reply.waitFor();
+  assert.ok(await reply.evaluate(node => node.matches(':focus')));
+  const { threads } = await (await page.request.get(origin + '/api/threads')).json();
+  assert.equal(threads[0].messages[0].text, 'Keep ``a`b`` in the title.\n- Keep <strong>literal HTML</strong> 日本\n- Another item\nAfter the list');
+});
+
 test('docking preserves a draft and workspace rows reveal offscreen targets', { skip }, async (t) => {
   const { page, origin, root } = await demo(t);
   await writeFile(join(root, 'search-comparison.html'), `
@@ -1493,7 +1613,7 @@ test('docking preserves a draft and workspace rows reveal offscreen targets', { 
   await page.locator('#panel').evaluate(panel => Promise.all(panel.getAnimations().map(a => a.finished)));
   await markers.click();
   await page.locator('.pending-pin').waitFor();
-  assert.equal(await draft.inputValue(), 'Update the button');
+  assert.equal(await draft.evaluate(node => node.value), 'Update the button');
   const box = await page.locator('#floating').boundingBox();
   assert.ok(box.x + box.width <= (await page.locator('#panel').boundingBox()).x);
   await draft.press('Control+Enter');
@@ -1542,13 +1662,48 @@ test('docking preserves a draft and workspace rows reveal offscreen targets', { 
   assert.equal(page.url(), boardURL);
 });
 
+async function checkFirstLineVisible(message, { fade, long, grouped = false }) {
+  const position = await message.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node.firstElementChild);
+    const line = range.getClientRects()[0];
+    const timeline = node.closest('.timeline');
+    const viewport = timeline.getBoundingClientRect();
+    const head = node.closest('.message').querySelector('.message-head');
+    const header = head.getBoundingClientRect();
+    const topFade = getComputedStyle(timeline, '::before');
+    const headerFade = getComputedStyle(head, '::after');
+    return {
+      topFade: topFade.content !== 'none' ? parseFloat(topFade.height) : 0,
+      headerFade: headerFade.content !== 'none' ? parseFloat(headerFade.height) : 0,
+      headerTop: header.top - viewport.top,
+      headerBottom: header.bottom - viewport.top,
+      lineTop: line.top - viewport.top,
+      lineBottom: line.bottom - viewport.top,
+      height: viewport.height,
+    };
+  });
+  const geometry = JSON.stringify(position);
+  assert.equal(position.topFade, fade, geometry);
+  assert.equal(position.headerFade, grouped ? fade : 0, geometry);
+  const lineGap = position.lineTop - Math.max(position.topFade, position.headerBottom + position.headerFade);
+  assert.ok(lineGap >= 2 && position.lineBottom <= position.height, 'first line clears both fades ' + geometry);
+  if (grouped) {
+    assert.ok(lineGap <= 16, 'first line stays close to the sticky header fade ' + geometry);
+  } else {
+    const headerGap = position.headerTop - position.topFade;
+    assert.ok(headerGap >= 2, 'author clears the timeline fade ' + geometry);
+    if (long) assert.ok(headerGap <= 8, 'author stays close to the timeline fade ' + geometry);
+  }
+}
+
 async function checkTimelineBottom(timeline) {
   assert.ok(await timeline.evaluate(node =>
     node.scrollHeight > node.clientHeight && node.scrollHeight - node.clientHeight - node.scrollTop < 2),
     'the timeline is scrolled to the end of the conversation');
 }
 
-test('mobile grouped replies open at the bottom from a link and a pin', { skip }, async t => {
+test('mobile grouped replies open at the bottom from a link or pin and at the latest message from the sidebar', { skip }, async t => {
   const { page, origin, root } = await demo(t, true);
   const thread = {
     id: '1', pageId: 'lake-walk', status: 'submitted',
@@ -1591,6 +1746,54 @@ test('mobile grouped replies open at the bottom from a link and a pin', { skip }
   await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
   await timeline.getByText('Updated reply').waitFor();
   assert.equal(await timeline.evaluate(node => node.scrollTop), 50);
+
+  const openFromSidebar = async firstLine => {
+    await page.goto(origin);
+    await page.locator('#threadsBtn').tap();
+    await page.locator('#threadscroll [data-thread="1"]').tap();
+    const message = timeline.locator('.comment-text').filter({ hasText: firstLine });
+    await message.waitFor();
+    await page.waitForFunction(() => !document.activeViewTransition);
+    await page.locator('#floating').evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)));
+    return message;
+  };
+  const checkSidebarOpen = async (firstLine, grouped, long = false) => {
+    const message = await openFromSidebar(firstLine);
+    assert.equal(await message.evaluate(node => !!node.closest('.grouped-comment')), grouped);
+    await checkFirstLineVisible(message, { fade: 12, long, grouped });
+  };
+
+  await checkSidebarOpen('Updated reply', false);
+  thread.history.push({ author: 'agent', status: 'responded', at: '2026-01-01T10:10:00Z' });
+  for (const [index, firstLine] of ['Start of the agent response', 'Start of the follow-up'].entries()) {
+    thread.messages.push({
+      author: 'agent',
+      text: firstLine + '\n' + 'More details.\n'.repeat(40),
+      at: '2026-01-01T10:0' + (index + 5) + ':00Z',
+    });
+    await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
+    await checkSidebarOpen(firstLine, index > 0, true);
+  }
+
+  await timeline.hover();
+  await page.mouse.wheel(0, 5000);
+  await page.waitForFunction(() => {
+    const node = document.querySelector('.timeline');
+    return node.scrollHeight - node.clientHeight - node.scrollTop < 2;
+  });
+  await checkTimelineBottom(timeline);
+
+  thread.messages = [{ ...thread.messages[0], text: 'First message\n' + 'More details.\n'.repeat(40) }];
+  thread.history = [];
+  await writeFile(join(root, '.visual-canvas', 'threads.json'), JSON.stringify({ threads: [thread] }));
+  await openFromSidebar('First message');
+  assert.deepEqual(await timeline.evaluate(node => ({
+    scrollable: node.scrollHeight > node.clientHeight,
+    scrollTop: node.scrollTop,
+    topFade: getComputedStyle(node, '::before').content,
+  })), { scrollable: true, scrollTop: 0, topFade: 'none' });
+  await timeline.evaluate(node => { node.scrollTop = 20; });
+  await page.locator('.timeline.fade-top').waitFor();
 });
 
 test('mobile deep links show the end of long conversations and let readers scroll back through live updates', { skip }, async t => {
@@ -1676,7 +1879,9 @@ test('mobile replies stay visible when a nested target changes and when replying
   await page.setViewportSize({ width: 390, height: 844 });
   await details.tap();
   assert.equal(await timeline.evaluate(node => node.scrollTop), 0);
-  await page.getByPlaceholder('Reply to reopen').fill('Another question');
+  const reply = page.getByRole('textbox', { name: 'Reply to thread 1' });
+  assert.equal(await reply.getAttribute('aria-placeholder'), 'Reply to reopen…');
+  await reply.fill('Another question');
   await page.getByRole('button', { name: 'Reply', exact: true }).tap();
   await timeline.getByText('Another question').waitFor();
   await checkTimelineBottom(timeline);

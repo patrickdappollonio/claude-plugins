@@ -1,5 +1,6 @@
 import { actionMenu, positionCommentMenu } from './comment-actions.js';
-import { commentPreview, commentText } from './comment-text.js';
+import { commentEditor } from './comment-editor.js';
+import { commentSnippet, commentText } from './comment-text.js';
 import { byId, button, element, icon, shortcutHint } from './dom.js';
 
 const statuses = {
@@ -385,8 +386,8 @@ export class ThreadUI {
 
     const first = thread.messages[0];
     const body = element('span', 'thread-body');
-    const summary = clip(first?.text || 'Thread ' + thread.id, 180);
-    body.append(element('span', 'summary', first?.editedAt && !first.correction ? 'Edited by You · ' + summary : summary));
+    const summaryPrefix = first?.editedAt && !first.correction ? 'Edited by You · ' : '';
+    body.append(commentSnippet(first?.text || 'Thread ' + thread.id, 'summary', summaryPrefix, 180));
     const header = first && messageHeader(first);
     const replies = thread.messages.length - 1;
     if (replies > 0) {
@@ -394,7 +395,7 @@ export class ThreadUI {
       const latest = thread.messages.at(-1);
       const edit = latest.correction ? ' (Edited)' : latest.editedAt ? ' (edited by You)' : '';
       const author = authorName(latest) + edit;
-      body.append(element('span', 'preview', author + ': ' + clip(latest.text, 122)));
+      body.append(commentSnippet(latest.text, 'preview', author + ': ', 122));
     }
 
     const footer = element('span', 'thread-meta');
@@ -421,19 +422,19 @@ export class ThreadUI {
     this.thread = null;
     const content = byId('composerTemplate').content.cloneNode(true);
     const form = content.querySelector('form');
+    const editor = commentEditor({ id: 'newText', label: 'New comment', value: text, placeholder: 'Leave a comment…' });
     const discard = form.querySelector('#cancelNew');
     discard.addEventListener('click', this.actions.discard);
     discard.textContent = text ? 'Discard' : 'Cancel';
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      this.actions.create(form.querySelector('textarea').value.trim(), form);
+      this.actions.create(editor.value.trim(), form);
     });
     const head = element('div', 'float-head');
     head.append(element('strong', '', 'New comment'), this.closeControl('Close comment'));
+    form.querySelector('.actions').before(editor, shortcutHint(editor, 'newCommentShortcuts', 'send'));
     this.floating.replaceChildren(head, content);
-    this.editor = form.querySelector('textarea');
-    this.editor.value = text;
-    this.editor.after(shortcutHint(this.editor, 'newCommentShortcuts', 'send'), commentPreview(this.editor).node);
+    this.editor = editor;
     this.editor.addEventListener('input', event => {
       const value = event.target.value;
       discard.textContent = value ? 'Discard' : 'Cancel';
@@ -504,6 +505,28 @@ export class ThreadUI {
     this.questionStatus.textContent = announcements.join(' ');
   }
 
+  scrollToLatestMessage() {
+    const messages = this.timeline.querySelectorAll('.comment-text');
+    const latest = messages[messages.length - 1];
+    if (!latest) return this.scrollToBottom();
+
+    this.stopFollowingReplies();
+    const message = latest.closest('.message');
+    const fadeHeight = Number.parseFloat(getComputedStyle(this.timeline).getPropertyValue('--fade'));
+    const clearance = fadeHeight + 4;
+    const viewportTop = this.timeline.getBoundingClientRect().top;
+    const messageTop = this.timeline.scrollTop + message.getBoundingClientRect().top - viewportTop;
+    let target = messageTop - clearance;
+    if (latest.closest('.grouped-comment')) {
+      const headerHeight = message.querySelector('.message-head').getBoundingClientRect().height;
+      const textTop = this.timeline.scrollTop + latest.getBoundingClientRect().top - viewportTop;
+      const maxScroll = this.timeline.scrollHeight - this.timeline.clientHeight;
+      const stickyTarget = Math.min(textTop - headerHeight - clearance, maxScroll);
+      if (Math.floor(stickyTarget) > messageTop) target = stickyTarget;
+    }
+    this.timeline.scrollTop = target;
+  }
+
   scrollToBottom() {
     this.replyLayout?.disconnect();
     this.replyLayout = new ResizeObserver(() => this.restoreTimeline(this.timeline.scrollTop));
@@ -531,7 +554,6 @@ export class ThreadUI {
     if (this.replyDrafts.get(id) === sent) this.replyDrafts.delete(id);
     if (this.thread?.id === id && this.editor.value === sent) {
       this.editor.value = '';
-      this.replyPreview.refresh();
     }
   }
 
@@ -579,19 +601,15 @@ export class ThreadUI {
     this.timeline.setAttribute('aria-label', 'Conversation');
 
     const row = element('div', 'reply-row');
-    this.editor = element('textarea', 'reply');
-    this.editor.value = this.replyDrafts.get(thread.id) ?? '';
+    this.editor = commentEditor({ className: 'reply', label: 'Reply to thread ' + thread.id,
+      value: this.replyDrafts.get(thread.id) });
     this.editor.addEventListener('input', event => {
       if (event.target.value) this.replyDrafts.set(thread.id, event.target.value);
       else this.replyDrafts.delete(thread.id);
     });
-    this.editor.rows = 1;
-    this.editor.required = true;
-    this.editor.setAttribute('aria-label', 'Reply to thread ' + thread.id);
     const submit = byId('composerTemplate').content.querySelector('.send').cloneNode(true);
     submit.setAttribute('aria-label', 'Reply');
-    this.replyPreview = commentPreview(this.editor);
-    row.append(this.editor, shortcutHint(this.editor, 'replyShortcuts', 'send'), submit, this.replyPreview.node);
+    row.append(this.editor, shortcutHint(this.editor, 'replyShortcuts', 'send'), submit);
     const error = element('p', 'form-error');
     error.hidden = true;
     error.setAttribute('role', 'alert');
@@ -612,7 +630,6 @@ export class ThreadUI {
     this.floating.inert = true;
     this.thread = null;
     this.editor = null;
-    this.replyPreview = null;
     await Promise.allSettled(this.floating.getAnimations().map(animation => animation.finished));
     if (this.floating.hidden) this.floating.replaceChildren();
   }
