@@ -264,7 +264,7 @@ In the pull request that adds the workflows:
 ```
 
 - Update any parity or verification scripts so they require `_headers` to exist and be non-empty in `<build-dir>/`.
-- Update `README.md` to document the Worker name, `cloudflare.config.ts`, `SITE_ORIGIN`, the optional `PRODUCTION_URL` repository variable, the `Production` and `Preview` GitHub environments, the preview URL format, and the three workflow files.
+- Update `README.md` to document the Worker name, `cloudflare.config.ts`, `SITE_ORIGIN`, the optional `PRODUCTION_URL` repository variable, the `Production` GitHub environment, the pull request comment and its preview URL format, and the three workflow files.
 
 In a second, small pull request, once the domain answers from Cloudflare (step 10):
 
@@ -280,15 +280,15 @@ Create three workflows under `.github/workflows/`, from `github-actions.md` for 
 | File | Runs on | Does |
 | --- | --- | --- |
 | `publish.yaml` | A push to `<default-branch>`, and a weekly schedule if wanted | Checks, builds, then `cf deploy`. Shows on GitHub as a `Production` deployment. |
-| `check.yaml` | Every pull request | Checks and builds; then `cf previews deploy` and a comment with the address. Shows as a `Preview` deployment. |
-| `preview-cleanup.yaml` | A pull request being merged, or closed without a merge | Deletes that pull request's preview and marks its deployment inactive. |
+| `check.yaml` | Every pull request | Checks and builds. For eligible pull requests, runs `cf previews deploy` and posts or updates a comment with the preview link and checkout SHA. |
+| `preview-cleanup.yaml` | A pull request being merged, or closed without a merge | Deletes that pull request's named Cloudflare preview. |
 
 These hold for every version of them:
 
-- The `environment:` block on a job is what makes GitHub record a deployment. Keep it.
+- Set `environment:` on the production deploy job only. GitHub records it as `Production`. Reviewers find previews in the pull request comment.
 - The preview jobs run only for pull requests from the repository itself, and never for Dependabot.
 - Never print the raw output of `cf` or Wrangler: anyone can read the logs of a public repository, and the output names the account ID in every API error and can carry an email address. From the JSON of a preview, print the addresses only. Send everything else through the `redact` filter of the workflows, which hides both and leaves the error readable.
-- `preview-cleanup.yaml` is part of every setup, for a static and a server-rendered site alike. Add it without asking. Leave it out only when the user says, without being offered the choice, that they want to keep previews after a pull request closes. Then tell them once that old previews stay online, still show as active on GitHub, and count toward the limit in `previews.md` until someone deletes them.
+- `preview-cleanup.yaml` is part of every setup, for a static and a server-rendered site alike. Add it without asking. Leave it out only when the user says, without being offered the choice, that they want to keep previews after a pull request closes. Then tell them once that old previews stay online and count toward the limit in `previews.md` until someone deletes them.
 - `preview-cleanup.yaml` runs on `pull_request_target`, because GitHub starts no `pull_request` workflow for a pull request that has a merge conflict, and its preview would stay behind. Its job holds the Cloudflare token and checks out the default branch. Never give that checkout a `ref:`, and never build or install the pull request's code in that job.
 - Do not fail a deploy because `curl` from the runner got a `403`. Cloudflare can answer GitHub's machines that way while visitors get the site.
 
@@ -311,7 +311,7 @@ Run these checks and fix any failures before opening a pull request:
 
 ## 9. Remind the user to protect the previews
 
-A preview is public to anyone with its address until the user protects it. Previews work from the first pull request and wait for nothing: one that goes out before the protection is on is short-lived, and it is not a reason to hold a pull request, a merge, or a deploy. **Reminding the user is your job.** Do it when the workflows are ready, and again in every closing message while the protection is not on. The user picks one way; `previews.md` has the clicks for each:
+A preview is public to anyone with its address until the user protects it. Previews work from the first pull request. Access setup can proceed alongside the rollout. **Reminding the user is your job.** Do it when the workflows are ready, and again in every closing message while the protection is not on. The user picks one way; `previews.md` has the clicks for each:
 
 | | Whole account | This Worker only |
 | --- | --- | --- |
@@ -338,7 +338,7 @@ Tell the user the previews are protected only after that answer, and quote it.
 For a launch or move to a new Worker, use the sequence below. For a Wrangler conversion, use `wrangler-to-cf.md`. Each push, merge, and workflow run or re-run that deploys needs its own yes.
 
 1. Confirm the repository has `CLOUDFLARE_TOKEN`. Set the `SITE_ORIGIN` repository variable only if the build needs a canonical origin. It can use the planned canonical hostname even before traffic moves. It controls build metadata.
-2. Push the branch and open a pull request. For an eligible PR, find the actual named URL in the PR comment and the preview job log. Share it and check key pages and assets, including `X-Robots-Tag: noindex`, with authorized access if Access is enabled. Diagnose a failed job or missing named URL and fix it before moving on. See `previews.md` for privacy checks.
+2. Push the branch and open a pull request. For an eligible PR, find the actual named URL in the PR comment and the preview job log. Confirm the comment shows the checkout SHA. If another preview runs successfully during rollout, verify it updates the same comment. Share the URL and check key pages and assets, including `X-Robots-Tag: noindex`, with authorized access if Access is enabled. Diagnose a failed job or missing named URL and fix it before moving on. See `previews.md` for privacy checks.
 3. Merge into `<default-branch>` so `publish.yaml` deploys production to `workers.dev`. Confirm the deployment succeeded. Copy and share the live production URL from `gh run view <run-id> --log` or the Worker's **Domains** tab. Verify expected pages, headers, hashed assets, redirects, and a missing page. Fix failures and verify the corrected deployment before moving traffic.
 4. After at least one successful and verified production deployment, follow `domain-switch.md` if the user wants to attach a custom domain. Have the user attach it in the Worker dashboard, verify and share the new URL, and check any hostname settings before the next deploy.
 5. For a move, once the custom domain serves the Worker and the rollback window has passed, open the cleanup pull request from step 6. Have the user disable the old host (for GitHub Pages, repository **Settings** > **Pages**) and revoke obsolete deploy credentials.
@@ -387,5 +387,6 @@ Answer these when the question comes up. Do not open with them.
 - [ ] The dry run passed, and the workflows were parsed and linted
 - [ ] For a new Worker, production was verified on its actual `workers.dev` URL before attaching any domain. If attached, the custom domain was verified and the old DNS rows are saved
 - [ ] The user was reminded to protect the previews; once they did, an address was requested without signing in and the answer quoted to them
-- [ ] Merging or closing a pull request deleted its preview, and GitHub shows its deployment as inactive (skip only if the user asked to keep old previews)
+- [ ] GitHub records `Production` deployments, and the preview link and checkout SHA are in a pull request comment that updates in place
+- [ ] Merging or closing a pull request deleted its named Cloudflare preview (skip only if the user asked to keep old previews)
 - [ ] The old host's files, its domain setting, and its tokens are cleaned up, or listed for the user

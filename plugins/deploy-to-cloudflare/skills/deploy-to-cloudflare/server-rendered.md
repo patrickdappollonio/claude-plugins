@@ -397,9 +397,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    environment:
-      name: Preview
-      url: ${{ steps.preview.outputs.url }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -444,9 +441,24 @@ jobs:
 
       - name: Comment preview address
         run: |
-          gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none --body "Preview: $PREVIEW_URL"
+          set -o pipefail
+          marker='<!-- deploy-to-cloudflare:preview -->'
+          commit="$(git rev-parse --short HEAD)"
+          body="$(printf "%s\n🚀 **Preview is ready!**\n\n[Open the Cloudflare preview](<%s>) · Built from \`%s\`\n" "$marker" "$PREVIEW_URL" "$commit")"
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id="$(gh api --method GET --paginate "$comments" |
+            jq -sr --arg marker "$marker" '
+              [.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker + "\n"))) | .id]
+              | last // empty
+            ')"
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body" --silent
+          else
+            gh api --method POST "$comments" -f body="$body" --silent
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
 ```
 
@@ -456,13 +468,13 @@ Commit `cloudflare.config.ts` together with the workflows. Without it, `cf deplo
 
 ### A site that stays on Wrangler
 
-Keep the shape of the workflows, the `if:` conditions, and the environments. Its settings stay in `wrangler.jsonc`. For a launch or move to a new Worker, set `workers_dev` and `preview_urls` to `true` and leave out Custom Domain routes until step 10. Preserve an established Worker's existing routes and URL settings. Change the commands:
+Keep the shape of the workflows, the `if:` conditions, the `Production` environment and its link, and the preview comment step. Its settings stay in `wrangler.jsonc`. For a launch or move to a new Worker, set `workers_dev` and `preview_urls` to `true` and leave out Custom Domain routes until step 10. Preserve an established Worker's existing routes and URL settings. Change the commands:
 
 | `cf` | Wrangler |
 | --- | --- |
 | `npx cf deploy --dry-run` | `npm run build && npx wrangler deploy --dry-run` |
 | `npx cf build`, then `npx cf deploy --prebuilt` in the deploy job | `npm run build && npx wrangler deploy`, both in the deploy job, without the upload and download steps |
-| `npx cf previews deploy --preview-name "pr-…"` | `npm run build`, then `npx wrangler preview --name "pr-…" --json`. Read and log `.preview.urls[]?` for the named preview links. |
+| `npx cf previews deploy --preview-name "pr-…"` | `npm run build`, then `npx wrangler preview --name "pr-…" --json`. Read and log `.preview.urls[]?` for the named preview links. Select the first usable named URL in the order Wrangler returns and pass it to the same comment step. |
 | `npx cf previews delete "$name" --worker <worker-name> --force` | `npx wrangler preview delete --name "$name" --skip-confirmation` |
 
 - Put `npm run build` in a step of its own before the preview step, so its messages do not end up in the JSON that `jq` reads.
