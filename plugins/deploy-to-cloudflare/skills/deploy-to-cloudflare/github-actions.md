@@ -2,7 +2,7 @@
 
 Read this file on first use in a session, and again at step 7. It holds the three workflows of a static site. A server-rendered site takes `publish.yaml` and `check.yaml` from `server-rendered.md`, and `preview-cleanup.yaml` from here.
 
-Replace `<default-branch>`, `<build-dir>`, `<domain>`, `<escaped-domain>` (dots escaped for regex, such as `example\\.com`), and `<worker-name>`. Adjust the check and build commands to match `package.json`, and the install command and `cache:` value to the package manager (`pnpm install --frozen-lockfile`, `yarn install --immutable`).
+Replace `<default-branch>`, `<build-dir>`, and `<worker-name>`. Adjust the check and build commands to match `package.json`, and the install command and `cache:` value to the package manager (`pnpm install --frozen-lockfile`, `yarn install --immutable`).
 
 **Node.js version.** `cf` 1.4.0 needs 22.19.0, and Astro 7.5 needs 22.23.4. `22.x` accepts any version 22 already on GitHub's machine, which can be older than the site needs. When the framework asks for more than `cf` does, write its minimum as a range, such as `node-version: ">=22.23.4 <23"`.
 
@@ -12,7 +12,7 @@ Replace `<default-branch>`, `<build-dir>`, `<domain>`, `<escaped-domain>` (dots 
 
 ## Production deploy (`.github/workflows/publish.yaml`)
 
-Keep the `environment:` block on the `deploy` job so GitHub records a deployment only when that job runs (skipping records on `[deploy-skip]` commits). Keep `workflow_dispatch:`, which the domain switch needs to deploy the newest commit when the last run is too old to re-run (`domain-switch.md`). Remove the `schedule:` block if weekly rebuilds are unnecessary, remove the `Cache Astro image assets` step for non-Astro sites, and remove the `Clear Cloudflare cache` step if cache purging was skipped.
+Keep the `environment:` block on the `deploy` job so GitHub records a deployment only when that job runs (skipping records on `[deploy-skip]` commits). Keep `workflow_dispatch:` for a manual deployment of the newest commit. Remove the `schedule:` block if weekly rebuilds are unnecessary and the `Cache Astro image assets` step for non-Astro sites. Use the `Clear Cloudflare cache` step only when cache purging is enabled for a zone already serving the Worker.
 
 ```yaml
 name: Publish to Cloudflare
@@ -68,7 +68,7 @@ jobs:
         run: npm run build
         env:
           # Canonical, Open Graph, JSON-LD, and sitemap URLs for the published site.
-          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://<domain>' }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
 
       - name: Upload site
         uses: actions/upload-artifact@v7
@@ -87,7 +87,6 @@ jobs:
       contents: read
     environment:
       name: Production
-      url: https://<domain>
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -232,9 +231,9 @@ jobs:
           fi
           # Addresses only: anyone can read the logs of a public repository.
           printf '%s' "$output" | jq -r '.preview_urls[]?, .deployment_urls[]?'
-          url="$(printf '%s' "$output" | jq -r '[.preview_urls[]? | select(test("^https://[^/]+\\.previews\\.<escaped-domain>(/|$)"))][0] // empty')"
+          url="$(printf '%s' "$output" | jq -r 'first(.preview_urls[]? | strings | select(startswith("https://") and length > 8)) // empty')"
           if [ -z "$url" ]; then
-            echo "::error::cf previews deploy succeeded but returned no previews.<domain> address"
+            echo "::error::cf previews deploy succeeded but returned no usable named preview URL"
             exit 1
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -250,7 +249,7 @@ jobs:
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
 ```
 
-If the site uses built-in `workers.dev` previews instead of a custom preview subdomain, change the `jq` filter regex to match `^https://[^/]+\\.workers\\.dev(/|$)` and update the `::error::` message to match.
+The GitHub deployment and PR comment use the first usable URL from `preview_urls`, in Cloudflare's order, for either `workers.dev` or a custom domain. The `deployment_urls` entries identify individual deploys and are logged for verification only. See [Cloudflare's Preview URL formats](https://developers.cloudflare.com/workers/previews/#urls).
 
 ## Preview cleanup (`.github/workflows/preview-cleanup.yaml`)
 
@@ -332,7 +331,7 @@ jobs:
 
 ## What GitHub shows
 
-- The repository's front page lists **Deployments** in the right column: `Production` with the domain, and `Preview` with the addresses. A pull request shows its own preview deployment in its timeline.
+- The repository's front page lists **Deployments** in the right column, including `Production` and `Preview`. A pull request shows its preview deployment and a comment with the named URL. Find the live production URL in the deploy log or under **Domains** on the Worker, including any custom domain the user attaches there.
 - A closed pull request's preview shows as inactive once the cleanup job ran.
 - To check from a terminal: `gh api "repos/<owner>/<repo>/deployments?environment=Preview&ref=<branch>" --jq '.[].id'`, then `gh api repos/<owner>/<repo>/deployments/<id>/statuses --jq '.[0].state'`.
 

@@ -1,7 +1,7 @@
 {
   "name": "deploy-to-cloudflare",
   "description": "Puts any website on Cloudflare Workers with the cf CLI and GitHub Actions: a new launch, a move from GitHub Pages or another host, or a conversion from Wrangler. The agent reads the repository, works out what the site needs and what it costs, guides you through the API token, locked previews, and the domain switch, and never changes your Cloudflare account without your explicit yes. Static and server-rendered sites.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "Patrick D'appollonio",
     "email": "patrickdappollonio@gmail.com"
