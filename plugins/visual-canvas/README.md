@@ -149,6 +149,8 @@ To end the review, tell the agent to stop listening or interrupt a foreground wa
 
 The server binds to loopback by default and has no authentication. Anyone who can open the viewer can edit or delete comments, including agent replies. An explicit `--host=IP`, `--host=INTERFACE`, or `--host=tailscale` option makes it reachable on an additional address and should only be used on a trusted network. Workspace threads and server state live in `.visual-canvas/` inside the workspace. Feedback can be read after the server stops. The skill documents the commands, content trust limits, and import limitations.
 
+Pages in the viewer cannot make network requests. Blocking WebRTC, which a content security policy does not cover, relies on the `Connection-Allowlist` header in Chrome 152 or later. In a browser without that header, a hostile page could use WebRTC to send out its own content. Pages opened from a download have neither the viewer's sandbox nor this header.
+
 For a throwaway review, `node <skill-dir>/canvas.mjs --docdir` creates a workspace in the system temp directory. When the agent has no scratch directory of its own, it adds `--local`, which creates the workspace under `.agent-scratch/visual-canvas/` at the root of your work tree (the current directory outside a repository) and hides it from git. The command refuses an `.agent-scratch` that is a symbolic link or holds files git tracks.
 
 ## Refresh the README screenshot
