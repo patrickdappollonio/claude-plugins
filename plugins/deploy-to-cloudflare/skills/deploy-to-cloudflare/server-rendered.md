@@ -317,6 +317,7 @@ jobs:
       contents: read
     environment:
       name: Production
+      url: ${{ vars.PRODUCTION_URL }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -427,7 +428,11 @@ jobs:
           fi
           # Addresses only: anyone can read the logs of a public repository.
           printf '%s' "$output" | jq -r '.preview_urls[]?, .deployment_urls[]?'
-          url="$(printf '%s' "$output" | jq -r 'first(.preview_urls[]? | strings | select(startswith("https://") and length > 8)) // empty')"
+          url="$(printf '%s' "$output" | jq -r '
+            "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?" as $label |
+            first(.preview_urls[]? | strings |
+              select(test("\\Ahttps://\($label)(?:[.]\($label))+(?:[/?#][^[:space:][:cntrl:]]*)?\\z"))
+            ) // empty')"
           if [ -z "$url" ]; then
             echo "::error::cf previews deploy succeeded but returned no usable named preview URL"
             exit 1

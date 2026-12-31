@@ -264,7 +264,7 @@ In the pull request that adds the workflows:
 ```
 
 - Update any parity or verification scripts so they require `_headers` to exist and be non-empty in `<build-dir>/`.
-- Update `README.md` to document the Worker name, `cloudflare.config.ts`, `SITE_ORIGIN`, the `Production` and `Preview` GitHub environments, the preview URL format, and the three workflow files.
+- Update `README.md` to document the Worker name, `cloudflare.config.ts`, `SITE_ORIGIN`, the optional `PRODUCTION_URL` repository variable, the `Production` and `Preview` GitHub environments, the preview URL format, and the three workflow files.
 
 In a second, small pull request, once the domain answers from Cloudflare (step 10):
 
@@ -342,6 +342,8 @@ For a launch or move to a new Worker, use the sequence below. For a Wrangler con
 3. Merge into `<default-branch>` so `publish.yaml` deploys production to `workers.dev`. Confirm the deployment succeeded. Copy and share the live production URL from `gh run view <run-id> --log` or the Worker's **Domains** tab. Verify expected pages, headers, hashed assets, redirects, and a missing page. Fix failures and verify the corrected deployment before moving traffic.
 4. After at least one successful and verified production deployment, follow `domain-switch.md` if the user wants to attach a custom domain. Have the user attach it in the Worker dashboard, verify and share the new URL, and check any hostname settings before the next deploy.
 5. For a move, once the custom domain serves the Worker and the rollback window has passed, open the cleanup pull request from step 6. Have the user disable the old host (for GitHub Pages, repository **Settings** > **Pages**) and revoke obsolete deploy credentials.
+
+For a clickable GitHub `Production` link on future deployments, the user can set the `PRODUCTION_URL` repository variable to the verified live URL from the deploy log or Worker dashboard. Leave it unset until verification. Have the user update it after verifying a domain change or rollback, or clear it if the URL stops working. This requires no workflow edit.
 
 ## Convert a Wrangler project to `cf`
 
