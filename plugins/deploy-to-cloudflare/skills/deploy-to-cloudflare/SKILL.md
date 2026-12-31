@@ -307,7 +307,7 @@ Run these checks and fix any failures before opening a pull request:
    ```
 
    Inspect `.cloudflare/output/v1/workers/default/worker.config.json` (verify `name`, `compatibilityDate`, `workersDev`, `previewUrls`, `domains`, and `assets`) and confirm `.cloudflare/output/v1/workers/default/assets/_headers` is present. For a server-rendered site, leave `<build-dir>` out.
-4. Parse all three workflow YAML files with `python3` and `yaml.safe_load`. Extract every `run:` block, replace GitHub `${{ ... }}` expressions with dummy literals, and lint them with `shellcheck`.
+4. Review all three workflows directly against step 7. Never write tests for CI/CD workflows, including GitHub Actions. Do not parse, match, snapshot, or simulate their manifests or extract steps to lint them. Report what you checked and what only a real run can show. Keep the site checks and tests of standalone scripts the workflows call.
 
 ## 9. Remind the user to protect the previews
 
@@ -384,7 +384,7 @@ Answer these when the question comes up. Do not open with them.
 - [ ] The companion files for this site were read, and the report of step 1 had every line filled in
 - [ ] Every write had its own question and its own yes, before it ran
 - [ ] The token went from Cloudflare to GitHub without passing through the chat, and its permissions match the tables
-- [ ] The dry run passed, and the workflows were parsed and linted
+- [ ] The dry run passed, and you reviewed all three workflows directly and reported what still needs a real run
 - [ ] For a new Worker, production was verified on its actual `workers.dev` URL before attaching any domain. If attached, the custom domain was verified and the old DNS rows are saved
 - [ ] The user was reminded to protect the previews; once they did, an address was requested without signing in and the answer quoted to them
 - [ ] GitHub records `Production` deployments, and the preview link and checkout SHA are in a pull request comment that updates in place
