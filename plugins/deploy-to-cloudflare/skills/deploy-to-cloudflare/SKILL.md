@@ -38,7 +38,7 @@ I need your yes for one command:
 npx cf deploy dist
 ```
 
-What it does: publishes the files in dist/ as the Worker "bakery-site" on your Cloudflare account, and connects bakery.example to it.
+What it does: publishes the files in dist/ as the Worker "bakery-site" at its workers.dev address on your Cloudflare account.
 Undo: yes. The previous version can be put back from the dashboard, under Deployments.
 
 May I run it?
@@ -75,7 +75,7 @@ On first use in a session, before step 1, read these files in this skill's direc
 
 - `github-actions.md`: the workflow files for production, previews, and cleanup
 - `previews.md`: protecting previews, proving it, and what to do when one is still open
-- `domain-switch.md`: moving a live domain, the two errors to expect, and the way back
+- `domain-switch.md`: attaching a custom domain after the first verified production deploy, protecting DNS, and rolling back
 - `cost.md`: prices, limits, and what they mean for each kind of site
 
 Do not read these three now. Each is for one kind of site, and step 1 tells you whether this is one:
@@ -136,8 +136,8 @@ Confirm these choices before editing files. Propose a value for each from what y
 
 | Choice | Example | Why it matters |
 | --- | --- | --- |
-| Production hostname | `<domain>` | Bound with `production: true, previews: false` and used for `SITE_ORIGIN`. |
-| Preview URL strategy | `pr-<number>.previews.<domain>` or built-in `workers.dev` | Custom preview subdomains set `workersDev: false` and `previewUrls: false`; built-in previews leave them enabled. |
+| Eventual production hostname | `example.com` | The user attaches it after verifying the first production deployment on `workers.dev`. |
+| Eventual preview hostname | Keep `workers.dev` or add `previews.example.com` | The workflow uses the named URL Cloudflare returns. Start on `workers.dev`. |
 | Who may open previews | Members of the Cloudflare account, or everyone with an address at the company's email domain | Sets the policy when the user protects the previews (step 9). |
 | Worker name | `<worker-name>` | Lowercase letters, digits, and hyphens only. Used in `cloudflare.config.ts` and `cf previews delete --worker`. |
 | Cache purge step | Enabled or skipped | Enabled requires a `CLOUDFLARE_ZONE` secret in addition to `CLOUDFLARE_TOKEN`. |
@@ -145,7 +145,7 @@ Confirm these choices before editing files. Propose a value for each from what y
 
 If the site has redirect hosts (such as `www.<domain>`), confirm whether Cloudflare Redirect Rules or the Worker will handle them.
 
-The domain must be active in the user's Cloudflare account, with Cloudflare's nameservers, before the token can name it and before a deploy can use it. If it is not, follow *Bring the domain to Cloudflare* in `domain-switch.md` first.
+For a launch or move to a new Worker, recommend a first production deployment on `workers.dev` even when the final hostname is known. Verify it before the user attaches the domain. Preserve the hostname and preview settings of an established Worker, including a Wrangler conversion, unless the user asks to change them.
 
 ## 3. Create the scoped Cloudflare API token
 
@@ -187,7 +187,7 @@ Tell the user what to select in the dashboard before creating the token:
 - Name the token in the UI, or append `&name=<url-encoded-name>` to the link to pre-fill the name.
 - Compare the permissions in the form with the table, row by row. Cloudflare drops a key it does not know without a message, so a missing row is the only sign. Add it by hand.
 - Select the specific zone under Zone Resources. The `&mode=zone&zoneId=` parameters start the policy on `Include -> Specific zone` with an empty selector, because omitting them defaults to all zones.
-- With no domain yet, there is no zone to select: the user removes the two Zone rows from the form, and edits the token later, when the domain arrives.
+- For a first deploy on `workers.dev` with no zone-level work, the user removes the two Zone rows from the form. Add only the zone permissions needed if the workflows will manage a custom domain or purge its cache later. The domain must be active in the user's account before selecting its zone.
 - Keep `"page"` (singular) and `"cache"` with `"type": "purge"` if you ever rebuild the link. Using `"pages"` or `"cache_purge"` fails to match Cloudflare's permission groups.
 - If the user belongs to multiple accounts, replace `accountId=*` with the target account ID or narrow Account Resources to that single account in the UI. When a token covers one account, `cf` selects it automatically without `CLOUDFLARE_ACCOUNT_ID`.
 - Copy the token once and store it in GitHub under repository Settings -> Secrets and variables -> Actions as `CLOUDFLARE_TOKEN`. Store it at the repository level, because `preview-cleanup.yaml` declares no GitHub `environment:` block and cannot read environment-only secrets. If cache purging is enabled, also store the zone ID as the repository secret `CLOUDFLARE_ZONE`.
@@ -206,7 +206,7 @@ Install `cf` pinned to an exact version:
 npm install --save-dev --save-exact cf
 ```
 
-Create `cloudflare.config.ts` at the repository root. Replace `<worker-name>`, `<YYYY-MM-DD>` (use today's date), and `<domain>`:
+For a launch or move to a new Worker, create `cloudflare.config.ts` at the repository root. Replace `<worker-name>` and `<YYYY-MM-DD>` (use today's date):
 
 ```ts
 import { defineConfig } from "cf/config";
@@ -215,13 +215,8 @@ export default defineConfig({
   worker: {
     name: "<worker-name>",
     compatibilityDate: "<YYYY-MM-DD>",
-    workersDev: false,
-    previewUrls: false,
-    domains: [
-      // A plain hostname string sends no previews setting and leaves it to Cloudflare.
-      { hostname: "<domain>", production: true, previews: false },
-      { hostname: "previews.<domain>", production: false, previews: true },
-    ],
+    workersDev: true,
+    previewUrls: true,
     assets: {
       htmlHandling: "auto-trailing-slash",
       notFoundHandling: "404-page",
@@ -232,28 +227,24 @@ export default defineConfig({
 
 Configuration details:
 
-- Use domain objects with explicit `production` and `previews` booleans whenever the Worker uses a custom preview subdomain.
-- If the user chose built-in `workers.dev` previews, set `previewUrls: true` (and `workersDev: true` if desired) and omit the `previews.<domain>` domain entry.
-- For a launch with no domain yet, set `workersDev: true` and `previewUrls: true`, and omit `domains`. The site is then at `https://<worker-name>.<account-subdomain>.workers.dev`: use that address wherever a workflow says `https://<domain>`.
+- Omit `domains` for the first rollout, even if the user knows the final domain. Read the addresses Cloudflare gives the Worker in step 10.
+- Use explicit `production` and `previews` booleans for custom domains managed in this file. Production deploys apply these settings. Preview uploads use the Worker's existing domains.
 - Adjust `assets.htmlHandling` and `assets.notFoundHandling` to match the framework's trailing-slash and 404 output (`single-page-application` for client-routed SPAs).
-- Domain bindings apply on production deploys (`npx cf deploy`). Previews created by `npx cf previews deploy` reuse the Worker's existing domains.
 - Add `"skipLibCheck": true` under `compilerOptions` in `tsconfig.json` if typechecking reports errors inside `@cloudflare/config` declarations.
 - `cf init` loosens the pinned version of `cf` and adds unpinned packages. After it, or after `cf migrate`, pin the versions in `package.json` again.
 
 ## 5. Add `public/_headers`
 
-Workers Static Assets serves files with `Cache-Control: public, max-age=0, must-revalidate` and an ETag by default. Add `public/_headers` (or the framework's static-copy directory) to prevent indexing of preview URLs and enable long-term caching on content-hashed build assets:
+Workers Static Assets serves files with `Cache-Control: public, max-age=0, must-revalidate` and an ETag by default. Add `public/_headers` (or the framework's static-copy directory) to enable long-term caching on content-hashed build assets and set `noindex` on any custom preview host:
 
 ```text
-https://:version.:subdomain.workers.dev/*
-  X-Robots-Tag: noindex
 https://:preview.previews.<domain>/*
   X-Robots-Tag: noindex
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 ```
 
-Replace `/_astro/*` with the site's content-hashed asset path (for example `/assets/*` in Vite, `/_next/static/*` in Next.js). Omit the `https://:preview.previews.<domain>/*` block if the site uses built-in `workers.dev` previews with no custom preview subdomain.
+Replace `/_astro/*` with the site's content-hashed asset path (for example `/assets/*` in Vite, `/_next/static/*` in Next.js). Add the first block only for a custom preview hostname and adapt it to that hostname. Cloudflare sends `noindex` for its `workers.dev` Preview URLs. [Preview domain documentation](https://developers.cloudflare.com/workers/previews/custom-domains/#protect-preview-content).
 
 `_headers` applies to files only. A server-rendered page needs these headers set in the site's code: see `server-rendered.md`. And `noindex` keeps a page out of search results; it does not keep a visitor out. Step 9 does that.
 
@@ -273,7 +264,7 @@ In the pull request that adds the workflows:
 ```
 
 - Update any parity or verification scripts so they require `_headers` to exist and be non-empty in `<build-dir>/`.
-- Update `README.md` to document the Worker name, `cloudflare.config.ts`, `SITE_ORIGIN`, the `Production` and `Preview` GitHub environments, the preview URL format, and the three workflow files.
+- Update `README.md` to document the Worker name, `cloudflare.config.ts`, `SITE_ORIGIN`, the optional `PRODUCTION_URL` repository variable, the `Production` GitHub environment, the pull request comment and its preview URL format, and the three workflow files.
 
 In a second, small pull request, once the domain answers from Cloudflare (step 10):
 
@@ -289,15 +280,15 @@ Create three workflows under `.github/workflows/`, from `github-actions.md` for 
 | File | Runs on | Does |
 | --- | --- | --- |
 | `publish.yaml` | A push to `<default-branch>`, and a weekly schedule if wanted | Checks, builds, then `cf deploy`. Shows on GitHub as a `Production` deployment. |
-| `check.yaml` | Every pull request | Checks and builds; then `cf previews deploy` and a comment with the address. Shows as a `Preview` deployment. |
-| `preview-cleanup.yaml` | A pull request being merged, or closed without a merge | Deletes that pull request's preview and marks its deployment inactive. |
+| `check.yaml` | Every pull request | Checks and builds. For eligible pull requests, runs `cf previews deploy` and posts or updates a comment with the preview link and checkout SHA. |
+| `preview-cleanup.yaml` | A pull request being merged, or closed without a merge | Deletes that pull request's named Cloudflare preview. |
 
 These hold for every version of them:
 
-- The `environment:` block on a job is what makes GitHub record a deployment. Keep it.
+- Set `environment:` on the production deploy job only. GitHub records it as `Production`. Reviewers find previews in the pull request comment.
 - The preview jobs run only for pull requests from the repository itself, and never for Dependabot.
 - Never print the raw output of `cf` or Wrangler: anyone can read the logs of a public repository, and the output names the account ID in every API error and can carry an email address. From the JSON of a preview, print the addresses only. Send everything else through the `redact` filter of the workflows, which hides both and leaves the error readable.
-- `preview-cleanup.yaml` is part of every setup, for a static and a server-rendered site alike. Add it without asking. Leave it out only when the user says, without being offered the choice, that they want to keep previews after a pull request closes. Then tell them once that old previews stay online, still show as active on GitHub, and count toward the limit in `previews.md` until someone deletes them.
+- `preview-cleanup.yaml` is part of every setup, for a static and a server-rendered site alike. Add it without asking. Leave it out only when the user says, without being offered the choice, that they want to keep previews after a pull request closes. Then tell them once that old previews stay online and count toward the limit in `previews.md` until someone deletes them.
 - `preview-cleanup.yaml` runs on `pull_request_target`, because GitHub starts no `pull_request` workflow for a pull request that has a merge conflict, and its preview would stay behind. Its job holds the Cloudflare token and checks out the default branch. Never give that checkout a `ref:`, and never build or install the pull request's code in that job.
 - Do not fail a deploy because `curl` from the runner got a `403`. Cloudflare can answer GitHub's machines that way while visitors get the site.
 
@@ -320,7 +311,7 @@ Run these checks and fix any failures before opening a pull request:
 
 ## 9. Remind the user to protect the previews
 
-A preview is public to anyone with its address until the user protects it. Previews work from the first pull request and wait for nothing: one that goes out before the protection is on is short-lived, and it is not a reason to hold a pull request, a merge, or a deploy. **Reminding the user is your job.** Do it when the workflows are ready, and again in every closing message while the protection is not on. The user picks one way; `previews.md` has the clicks for each:
+A preview is public to anyone with its address until the user protects it. Previews work from the first pull request. Access setup can proceed alongside the rollout. **Reminding the user is your job.** Do it when the workflows are ready, and again in every closing message while the protection is not on. The user picks one way; `previews.md` has the clicks for each:
 
 | | Whole account | This Worker only |
 | --- | --- | --- |
@@ -332,10 +323,10 @@ Then, in order:
 
 1. The user turns it on, with the scope **Previews only**.
 2. Check it: `npx cf zero-trust access applications list` shows an entry with the destination `all_preview_workers` or `preview_worker` (`all_workers` or `worker` when the whole site is private). Without a login, have the user read the card back to you.
-3. **Prove it from outside**, without signing in, for every address the preview job printed:
+3. **Prove it from outside**, without signing in, for every preview and deployment address Cloudflare printed for that PR:
 
    ```bash
-   curl -sSI https://pr-<number>.previews.<domain>
+   curl -sSI '<returned-preview-url>'
    ```
 
    Protected: a `302` to `*.cloudflareaccess.com`, a `401`, or a `403`. Open: a `200`; tell the user, and look for the cause in `previews.md`. An error with no status line is not an answer: a new certificate can take some minutes, so ask again later.
@@ -344,39 +335,15 @@ Tell the user the previews are protected only after that answer, and quote it.
 
 ## 10. Roll out
 
-Each push, merge, and re-run below needs its own yes.
+For a launch or move to a new Worker, use the sequence below. For a Wrangler conversion, use `wrangler-to-cf.md`. Each push, merge, and workflow run or re-run that deploys needs its own yes.
 
-1. Have the user add `CLOUDFLARE_TOKEN` (and `CLOUDFLARE_ZONE` if cache purge is enabled) as repository secrets in GitHub, and set `SITE_ORIGIN` as a repository variable if it differs from the default.
-2. **Find out who owns the domain now.** Without a terminal, and so in GitHub Actions, `cf deploy` takes a hostname over from another Worker without asking. Look for it on another Worker (`npx cf workers list`, under `references.domains`), on a Pages project (`npx cf pages list`, then `npx cf pages domains list --project-name <project>` for each project), and in Worker Routes (dashboard, the domain > **Workers Routes**). Both list commands return one page of 10: run each again with `--page 2`, `--page 3`, and so on, until a page comes back empty. Routes take precedence over Custom Domains, so a conflicting Route will capture traffic ahead of the new Worker's domain binding. Tell the user what you found.
-3. **Save the DNS rows** of the domain: name, type, content, proxied, and TTL. `domain-switch.md` says how.
-4. Push the branch and open a pull request to verify the build and check jobs.
-5. Merge into `<default-branch>` so `publish.yaml` runs the first production deploy and binds the Custom Domains configured in `cloudflare.config.ts`. A domain that already points somewhere else fails here, as explained below: follow `domain-switch.md`.
-6. Confirm the production site returns expected pages and headers, hashed assets return `Cache-Control: public, max-age=31536000, immutable`, and a pull request preview returns `X-Robots-Tag: noindex` to someone who is signed in.
-7. After confirming the Worker serves production traffic, open the second pull request of step 6, disable the old host (for GitHub Pages: repository Settings -> Pages), clean up any replaced DNS records or conflicting Worker Routes, and revoke legacy deploy tokens or keys.
+1. Confirm the repository has `CLOUDFLARE_TOKEN`. Set the `SITE_ORIGIN` repository variable only if the build needs a canonical origin. It can use the planned canonical hostname even before traffic moves. It controls build metadata.
+2. Push the branch and open a pull request. For an eligible PR, find the actual named URL in the PR comment and the preview job log. Confirm the comment shows the checkout SHA. If another preview runs successfully during rollout, verify it updates the same comment. Share the URL and check key pages and assets, including `X-Robots-Tag: noindex`, with authorized access if Access is enabled. Diagnose a failed job or missing named URL and fix it before moving on. See `previews.md` for privacy checks.
+3. Merge into `<default-branch>` so `publish.yaml` deploys production to `workers.dev`. Confirm the deployment succeeded. Copy and share the live production URL from `gh run view <run-id> --log` or the Worker's **Domains** tab. Verify expected pages, headers, hashed assets, redirects, and a missing page. Fix failures and verify the corrected deployment before moving traffic.
+4. After at least one successful and verified production deployment, follow `domain-switch.md` if the user wants to attach a custom domain. Have the user attach it in the Worker dashboard, verify and share the new URL, and check any hostname settings before the next deploy.
+5. For a move, once the custom domain serves the Worker and the rollback window has passed, open the cleanup pull request from step 6. Have the user disable the old host (for GitHub Pages, repository **Settings** > **Pages**) and revoke obsolete deploy credentials.
 
-**Two failures to expect.** Tell the user about each before it happens.
-
-**The first production deploy**, when the domain already points at the old host:
-
-```text
-Hostname '<domain>' already has externally managed DNS records (A, CNAME, etc). Delete them first or try a different hostname. [code: 100117]
-```
-
-The site's files are uploaded, and only the domain is missing; the message says "only partially updated" and that nothing was rolled back. The old site keeps running. `cf` has no option that overrides it. What follows is a re-run of the failed job, once the user has deleted the old `A`, `AAAA`, and `CNAME` rows at that exact hostname, never `MX` or `TXT`. Three rules, with the commands in `domain-switch.md`:
-
-- **Check the run before any row is deleted.** A re-run does not build again: it publishes the build its own run made, which GitHub keeps for one day, and it stays on that run's commit. So the run must be of the newest commit on `<default-branch>`, its build must not have expired, and its only error must be 100117. An older commit or a build that is gone: start a new run first, with a yes to `gh workflow run publish.yaml --ref <default-branch>`, and check that one. Another error: fix it first, with the rows still in place. Look for old rows at every hostname in `cloudflare.config.ts`, not only the one in the error.
-- **Ask once, when the run exists.** One question shows `gh run rerun <run-id> --failed` with the real number, names the rows to delete, says until when the build can be used, and asks the user to reply "yes" once the rows are deleted. Do not ask for it before the merge: there is no run and no command to show yet.
-- **Run it the moment they answer.** From the deletion until the job ends, the domain answers nothing. If the re-run fails, the user puts the saved rows back at once.
-
-The deploy can also succeed and replace the old row without asking, so say before the merge that the domain may move at that moment.
-
-**The preview of the pull request that makes the switch**, with a custom preview subdomain:
-
-```text
-cf previews deploy succeeded but returned no previews.<domain> address
-```
-
-This one is fine, and there is nothing to fix. `previews.<domain>` is bound by the first production deploy, and there has not been one, so deleting DNS rows does not help either. When the `Build` job passed, the red `Preview` job is no reason to hold the merge. Do not re-run it: merging closes this pull request, and its preview goes with it. Previews work from the next pull request on, once production has deployed.
+For a clickable GitHub `Production` link on future deployments, the user can set the `PRODUCTION_URL` repository variable to the verified live URL from the deploy log or Worker dashboard. Leave it unset until verification. Have the user update it after verifying a domain change or rollback, or clear it if the URL stops working. This requires no workflow edit.
 
 ## Convert a Wrangler project to `cf`
 
@@ -406,7 +373,8 @@ Answer these when the question comes up. Do not open with them.
 - `cf build` or a deploy dry run in a project with no `cloudflare.config.ts`
 - Closing the work without reminding the user that the previews are unprotected, or calling them protected because they have `noindex`
 - Asking the user something the repository, `dig`, or `curl` could answer
-- Telling the user to delete DNS rows before the old ones are saved and the run to re-run is checked, or an `MX` or `TXT` row at all
+- Attaching a custom domain before verifying the first production deployment on `workers.dev`, or telling the user to delete DNS rows before saving them and confirming which exact rows conflict
+- Telling the user to delete an `MX` or `TXT` row
 - A `ref:` on the checkout of `preview-cleanup.yaml`, or raw `cf` output in a workflow log
 - Deleting `CNAME` or `wrangler.*` in the same pull request as the switch
 - Quoting a price or a limit without having checked its page
@@ -417,7 +385,8 @@ Answer these when the question comes up. Do not open with them.
 - [ ] Every write had its own question and its own yes, before it ran
 - [ ] The token went from Cloudflare to GitHub without passing through the chat, and its permissions match the tables
 - [ ] The dry run passed, and the workflows were parsed and linted
-- [ ] Production answers on the domain, and the old DNS rows are saved
+- [ ] For a new Worker, production was verified on its actual `workers.dev` URL before attaching any domain. If attached, the custom domain was verified and the old DNS rows are saved
 - [ ] The user was reminded to protect the previews; once they did, an address was requested without signing in and the answer quoted to them
-- [ ] Merging or closing a pull request deleted its preview, and GitHub shows its deployment as inactive (skip only if the user asked to keep old previews)
+- [ ] GitHub records `Production` deployments, and the preview link and checkout SHA are in a pull request comment that updates in place
+- [ ] Merging or closing a pull request deleted its named Cloudflare preview (skip only if the user asked to keep old previews)
 - [ ] The old host's files, its domain setting, and its tokens are cleaned up, or listed for the user

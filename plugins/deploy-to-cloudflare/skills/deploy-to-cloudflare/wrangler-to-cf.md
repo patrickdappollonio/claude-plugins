@@ -118,6 +118,6 @@ Keep the Worker's name. The deploy is then a new version of the same Worker: the
 
 1. Change the workflows to `cf`: step 7 of `SKILL.md`, in the server-rendered form when the Worker has an `entrypoint`. A `cloudflare.config.ts` that is not committed makes `cf deploy` stop in GitHub Actions.
 2. If the project deploys through Cloudflare's own builder, its deploy command still says `wrangler deploy`. The user disconnects it, or both will deploy.
-3. Look at the change on a preview, and remind the user to protect the previews (step 9).
+3. Open the preview link in the pull request comment, and remind the user to protect the previews (step 9).
 4. Merge, with a yes to what the merge does: production is deployed by `cf` for the first time. The way back is the older version in the dashboard, except after a change to Durable Object classes: Cloudflare refuses a rollback across one. Say so before the merge.
 5. Once production runs from `cf`, delete `wrangler.jsonc` (or `.json`, `.toml`) and the `wrangler` scripts in a pull request of its own. Keep the `wrangler` package, and `wrangler.config.ts`, if `cf` still builds with it.

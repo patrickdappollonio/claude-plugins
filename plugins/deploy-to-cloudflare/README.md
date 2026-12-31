@@ -7,9 +7,9 @@ A skill for putting a website on Cloudflare Workers with the `cf` CLI and GitHub
 1. **Reads the repository first.** It reports the framework, whether the site is static or server-rendered, where it is hosted now, and what Cloudflare will cost, and asks only what it cannot find.
 2. **Takes one of three paths.** A new launch, a move from another host such as GitHub Pages, or a conversion from Wrangler to `cf`.
 3. **Guides you through the API token.** A prefilled link creates the Cloudflare API token with the right permissions. The token goes straight from Cloudflare to GitHub and never through the chat.
-4. **Deploys from GitHub Actions.** GitHub Actions builds and deploys, so the project's own tests run first, and deployments show on GitHub.
-5. **Sets up previews.** Each pull request from the repository itself gets a preview, and the agent reminds you to protect previews behind a Cloudflare login and shows you where. When the pull request is merged or closed, its preview is deleted, unless you ask to keep old previews. Pull requests from forks and from Dependabot are only built and checked.
-6. **Plans the domain switch.** The old DNS rows are saved first.
+4. **Verifies production on `workers.dev` first.** GitHub Actions runs the project's checks before deploying and records `Production` in GitHub's deployment history. For a new launch or a move, the agent shares and tests the actual `workers.dev` address even when you already know the final domain.
+5. **Sets up previews.** Eligible pull requests get a comment with a Cloudflare preview link and short commit SHA. Every successful preview run updates the same comment. The agent shows you how to protect the preview behind a Cloudflare login. When the pull request is merged or closed, its preview is deleted unless you ask to keep it. Pull requests from forks and Dependabot are only built and checked.
+6. **Guides you through attaching the domain.** Once the first production deployment works, you can attach the domain in the Worker dashboard. For a move, the agent helps you save the old DNS records and plan how to restore them.
 
 One rule is absolute: **no `cf` command that writes or modifies anything runs without your explicit yes**, one command at a time.
 

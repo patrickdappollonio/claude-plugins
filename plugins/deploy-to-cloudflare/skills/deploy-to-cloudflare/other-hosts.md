@@ -77,7 +77,7 @@ The folder becomes one Worker file, and the site becomes a Worker with code and 
    });
    ```
 
-   Add the `domains`, `workersDev`, and `previewUrls` lines of step 4, the project's variables and storage under `env`, and `assets.runWorkerFirst` as the table says.
+   Apply the hostname settings from step 4, add the project's variables and storage under `env`, and set `assets.runWorkerFirst` as the table says.
 4. **Check it** before any workflow exists. Run the site's build, then the compile, then `CF_SEND_TELEMETRY=false npx cf deploy --dry-run`. Afterward `.cloudflare/output/v1/workers/default/` must hold `worker.config.json` and an `assets` folder with the site's files.
 5. **Workflows.** Take `publish.yaml` and `check.yaml` from `server-rendered.md`. Here `cf` runs neither the site's build nor the compile, so add this step in three places: before the step that runs `npx cf build`, before the one that runs `npx cf deploy --dry-run`, and before the one that runs `npx cf previews deploy`. Leave out its first line when the site has no build. The site is built in this step, so the variables its build reads go here: `SITE_ORIGIN` in `publish.yaml`, copied from the `npx cf build` step, and every build variable of the old Pages project in all three places.
 
@@ -92,7 +92,7 @@ The folder becomes one Worker file, and the site becomes a Worker with code and 
 
 ### The domain and the old project
 
-The switch of the domain has one more step than others. The user deletes the `CNAME` row that points at `pages.dev`, and removes the domain from the Pages project. `domain-switch.md` has the clicks.
+Verify the first production deploy on `workers.dev` before moving the domain. When ready to attach it to the Worker, the user removes the old Pages domain association and the conflicting `CNAME` record for that hostname, if present. See `domain-switch.md` for the DNS checks and rollback steps.
 
 Turn off the project's own deploys, so that one push does not deploy twice: the Pages project > **Settings** > **Build** > **Branch control** > turn off **Enable automatic production branch deployments**, and set previews to **None**. Do it after the switch, and only then delete `pages_build_output_dir`, with the rest of the old Wrangler file. Deleting the project comes last, and it is the user's to do.
 

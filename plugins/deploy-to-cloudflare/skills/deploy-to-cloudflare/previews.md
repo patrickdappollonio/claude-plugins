@@ -44,7 +44,7 @@ The Worker must exist. A preview that went out before this is covered as soon as
 Do this once the protection is on and there is a preview, with `curl` and no cookies or tokens. The user's own browser proves nothing: it may be signed in already.
 
 ```bash
-curl -sSI https://pr-12.previews.example.com
+curl -sSI '<returned-preview-url>'
 ```
 
 | Answer | Meaning |
@@ -54,7 +54,7 @@ curl -sSI https://pr-12.previews.example.com
 | `200` | Open |
 | `404`, `5xx`, or an error with no status line | Not proven. The address or its certificate may not be ready; ask again in some minutes. |
 
-Request every address the preview job printed: the `workers.dev` one and the custom one are two doors to the same preview. Quote the status line and the `location:` line to the user.
+Request every preview and deployment address the job printed, whether on `workers.dev` or a custom domain. Use the named preview URL for the PR and share the status line and the `location:` line from each privacy check with the user.
 
 When one is open and the user has not turned the protection on, remind them. When they have, tell them and look for the cause:
 

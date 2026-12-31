@@ -36,7 +36,7 @@ Two ways to set a project up. Write the files below by hand, which needs no yes.
 
 ## Configurations
 
-Add the `domains`, `workersDev`, and `previewUrls` lines of step 4 to each. Use today's date for `<YYYY-MM-DD>`.
+Apply the hostname settings from step 4 to each configuration. Use today's date for `<YYYY-MM-DD>`.
 
 ### Astro
 
@@ -183,7 +183,7 @@ export default defineConfig({
 
 ## Headers, set in the code
 
-`noindex` on previews, and any header the site used to set in its host's configuration, belong in the framework's middleware. In Astro:
+Cloudflare sets `noindex` on its `workers.dev` Preview URLs. If the user chooses a custom preview hostname, set `noindex` on dynamic preview pages in the framework's middleware. For example, for previews under `previews.example.com` in Astro:
 
 ```ts
 // src/middleware.ts
@@ -191,14 +191,14 @@ import { defineMiddleware } from "astro:middleware";
 
 export const onRequest = defineMiddleware(async ({ url }, next) => {
   const response = await next();
-  if (url.hostname === "<domain>") return response;
+  if (!url.hostname.endsWith(".previews.example.com")) return response;
   const marked = new Response(response.body, response);
   marked.headers.set("X-Robots-Tag", "noindex");
   return marked;
 });
 ```
 
-Keep `public/_headers` for the files. Astro and SvelteKit add the caching rule for their own hashed files.
+Use the same middleware for any other headers the old host set on dynamic pages. Keep `public/_headers` for files, including any custom preview host rule. Astro and SvelteKit add the caching rule for their own hashed files.
 
 ## Previews and data
 
@@ -297,7 +297,7 @@ jobs:
         run: npx cf build
         env:
           CF_SEND_TELEMETRY: "false"
-          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://<domain>' }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
 
       - name: Upload build
         uses: actions/upload-artifact@v7
@@ -317,7 +317,7 @@ jobs:
       contents: read
     environment:
       name: Production
-      url: https://<domain>
+      url: ${{ vars.PRODUCTION_URL }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -397,9 +397,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    environment:
-      name: Preview
-      url: ${{ steps.preview.outputs.url }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -428,9 +425,13 @@ jobs:
           fi
           # Addresses only: anyone can read the logs of a public repository.
           printf '%s' "$output" | jq -r '.preview_urls[]?, .deployment_urls[]?'
-          url="$(printf '%s' "$output" | jq -r '[.preview_urls[]? | select(test("^https://[^/]+\\.previews\\.<escaped-domain>(/|$)"))][0] // empty')"
+          url="$(printf '%s' "$output" | jq -r '
+            "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?" as $label |
+            first(.preview_urls[]? | strings |
+              select(test("\\Ahttps://\($label)(?:[.]\($label))+(?:[/?#][^[:space:][:cntrl:]]*)?\\z"))
+            ) // empty')"
           if [ -z "$url" ]; then
-            echo "::error::cf previews deploy succeeded but returned no previews.<domain> address"
+            echo "::error::cf previews deploy succeeded but returned no usable named preview URL"
             exit 1
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -440,25 +441,40 @@ jobs:
 
       - name: Comment preview address
         run: |
-          gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none --body "Preview: $PREVIEW_URL"
+          set -o pipefail
+          marker='<!-- deploy-to-cloudflare:preview -->'
+          commit="$(git rev-parse --short HEAD)"
+          body="$(printf "%s\n🚀 **Preview is ready!**\n\n[Open the Cloudflare preview](<%s>) · Built from \`%s\`\n" "$marker" "$PREVIEW_URL" "$commit")"
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id="$(gh api --method GET --paginate "$comments" |
+            jq -sr --arg marker "$marker" '
+              [.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker + "\n"))) | .id]
+              | last // empty
+            ')"
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body" --silent
+          else
+            gh api --method POST "$comments" -f body="$body" --silent
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
 ```
 
-For built-in `workers.dev` previews, change the regex and the error message as described in `github-actions.md`.
+Both hostname options use the same URL selection as `github-actions.md`.
 
 Commit `cloudflare.config.ts` together with the workflows. Without it, `cf deploy --dry-run` succeeds without having built anything, and `cf build` edits the files on GitHub's machine.
 
 ### A site that stays on Wrangler
 
-Keep the shape of the workflows, the `if:` conditions, and the environments. Its settings stay in `wrangler.jsonc`. Change the commands:
+Keep the shape of the workflows, the `if:` conditions, the `Production` environment and its link, and the preview comment step. Its settings stay in `wrangler.jsonc`. For a launch or move to a new Worker, set `workers_dev` and `preview_urls` to `true` and leave out Custom Domain routes until step 10. Preserve an established Worker's existing routes and URL settings. Change the commands:
 
 | `cf` | Wrangler |
 | --- | --- |
 | `npx cf deploy --dry-run` | `npm run build && npx wrangler deploy --dry-run` |
 | `npx cf build`, then `npx cf deploy --prebuilt` in the deploy job | `npm run build && npx wrangler deploy`, both in the deploy job, without the upload and download steps |
-| `npx cf previews deploy --preview-name "pr-…"` | `npm run build`, then `npx wrangler preview --name "pr-…" --json`, with `.preview.urls[]?` in place of `.preview_urls[]?` |
+| `npx cf previews deploy --preview-name "pr-…"` | `npm run build`, then `npx wrangler preview --name "pr-…" --json`. Read and log `.preview.urls[]?` for the named preview links. Select the first usable named URL in the order Wrangler returns and pass it to the same comment step. |
 | `npx cf previews delete "$name" --worker <worker-name> --force` | `npx wrangler preview delete --name "$name" --skip-confirmation` |
 
 - Put `npm run build` in a step of its own before the preview step, so its messages do not end up in the JSON that `jq` reads.

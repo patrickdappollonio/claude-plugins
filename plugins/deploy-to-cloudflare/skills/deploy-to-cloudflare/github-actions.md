@@ -2,7 +2,7 @@
 
 Read this file on first use in a session, and again at step 7. It holds the three workflows of a static site. A server-rendered site takes `publish.yaml` and `check.yaml` from `server-rendered.md`, and `preview-cleanup.yaml` from here.
 
-Replace `<default-branch>`, `<build-dir>`, `<domain>`, `<escaped-domain>` (dots escaped for regex, such as `example\\.com`), and `<worker-name>`. Adjust the check and build commands to match `package.json`, and the install command and `cache:` value to the package manager (`pnpm install --frozen-lockfile`, `yarn install --immutable`).
+Replace `<default-branch>`, `<build-dir>`, and `<worker-name>`. Adjust the check and build commands to match `package.json`, and the install command and `cache:` value to the package manager (`pnpm install --frozen-lockfile`, `yarn install --immutable`).
 
 **Node.js version.** `cf` 1.4.0 needs 22.19.0, and Astro 7.5 needs 22.23.4. `22.x` accepts any version 22 already on GitHub's machine, which can be older than the site needs. When the framework asks for more than `cf` does, write its minimum as a range, such as `node-version: ">=22.23.4 <23"`.
 
@@ -12,7 +12,7 @@ Replace `<default-branch>`, `<build-dir>`, `<domain>`, `<escaped-domain>` (dots 
 
 ## Production deploy (`.github/workflows/publish.yaml`)
 
-Keep the `environment:` block on the `deploy` job so GitHub records a deployment only when that job runs (skipping records on `[deploy-skip]` commits). Keep `workflow_dispatch:`, which the domain switch needs to deploy the newest commit when the last run is too old to re-run (`domain-switch.md`). Remove the `schedule:` block if weekly rebuilds are unnecessary, remove the `Cache Astro image assets` step for non-Astro sites, and remove the `Clear Cloudflare cache` step if cache purging was skipped.
+Keep the `environment:` block on the `deploy` job so GitHub records a deployment only when that job runs (skipping records on `[deploy-skip]` commits). Keep `workflow_dispatch:` for a manual deployment of the newest commit. Remove the `schedule:` block if weekly rebuilds are unnecessary and the `Cache Astro image assets` step for non-Astro sites. Use the `Clear Cloudflare cache` step only when cache purging is enabled for a zone already serving the Worker.
 
 ```yaml
 name: Publish to Cloudflare
@@ -68,7 +68,7 @@ jobs:
         run: npm run build
         env:
           # Canonical, Open Graph, JSON-LD, and sitemap URLs for the published site.
-          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://<domain>' }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
 
       - name: Upload site
         uses: actions/upload-artifact@v7
@@ -87,7 +87,7 @@ jobs:
       contents: read
     environment:
       name: Production
-      url: https://<domain>
+      url: ${{ vars.PRODUCTION_URL }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -195,9 +195,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    environment:
-      name: Preview
-      url: ${{ steps.preview.outputs.url }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -232,9 +229,13 @@ jobs:
           fi
           # Addresses only: anyone can read the logs of a public repository.
           printf '%s' "$output" | jq -r '.preview_urls[]?, .deployment_urls[]?'
-          url="$(printf '%s' "$output" | jq -r '[.preview_urls[]? | select(test("^https://[^/]+\\.previews\\.<escaped-domain>(/|$)"))][0] // empty')"
+          url="$(printf '%s' "$output" | jq -r '
+            "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?" as $label |
+            first(.preview_urls[]? | strings |
+              select(test("\\Ahttps://\($label)(?:[.]\($label))+(?:[/?#][^[:space:][:cntrl:]]*)?\\z"))
+            ) // empty')"
           if [ -z "$url" ]; then
-            echo "::error::cf previews deploy succeeded but returned no previews.<domain> address"
+            echo "::error::cf previews deploy succeeded but returned no usable named preview URL"
             exit 1
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -244,21 +245,36 @@ jobs:
 
       - name: Comment preview address
         run: |
-          gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none --body "Preview: $PREVIEW_URL"
+          set -o pipefail
+          marker='<!-- deploy-to-cloudflare:preview -->'
+          commit="$(git rev-parse --short HEAD)"
+          body="$(printf "%s\n🚀 **Preview is ready!**\n\n[Open the Cloudflare preview](<%s>) · Built from \`%s\`\n" "$marker" "$PREVIEW_URL" "$commit")"
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id="$(gh api --method GET --paginate "$comments" |
+            jq -sr --arg marker "$marker" '
+              [.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker + "\n"))) | .id]
+              | last // empty
+            ')"
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body" --silent
+          else
+            gh api --method POST "$comments" -f body="$body" --silent
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
 ```
 
-If the site uses built-in `workers.dev` previews instead of a custom preview subdomain, change the `jq` filter regex to match `^https://[^/]+\\.workers\\.dev(/|$)` and update the `::error::` message to match.
+The PR comment links to the first usable URL from `preview_urls`, in Cloudflare's order, for either `workers.dev` or a custom domain. The `deployment_urls` entries identify individual deploys and are logged for verification only. See [Cloudflare's Preview URL formats](https://developers.cloudflare.com/workers/previews/#urls).
+
+Each successful preview run posts or updates the Actions comment that starts with the preview marker. The short SHA is from the checkout used for that preview.
 
 ## Preview cleanup (`.github/workflows/preview-cleanup.yaml`)
 
 `cancel-in-progress: false` queues deletion behind any in-progress upload in the shared concurrency group. `--worker <worker-name>` is required on `cf previews delete`. The error handler treats a delete as already clean when output contains both `[10025]` (missing preview) and the `404 Not Found` line for this exact DELETE endpoint, and exits `1` on every other failure. `--force` belongs here: nobody can answer a question inside a job, and the command names the one preview of the pull request that closed.
 
-GitHub does not know that the preview is gone, so the last step tells it: every `Preview` deployment of the pull request's branch is set to `inactive`. The previews of other pull requests keep their state.
-
-The trigger is `pull_request_target`, not `pull_request`. GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so on that event a pull request closed with a conflict would keep its preview and its active deployment, and nothing would say so. `pull_request_target` runs in that case too (`docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows`). It runs the workflow file and the code of the default branch, with the repository's secrets, also for a pull request from a fork. That is safe here for two reasons, and both stay: the `if:` skips forks, and the checkout has no `ref:`, so `npm ci` and `cf` come from the default branch. **Never check out, install, or build the pull request's code in this job.** Because the file that runs is the one on the default branch, the cleanup starts to work once the workflows are merged, and a change to it takes effect after its own merge.
+The trigger is `pull_request_target`, not `pull_request`. GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so on that event a pull request closed with a conflict would keep its Cloudflare preview. `pull_request_target` runs in that case too (`docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows`). It runs the workflow file and the code of the default branch, with the repository's secrets, also for a pull request from a fork. That is safe here for two reasons, and both stay: the `if:` skips forks, and the checkout has no `ref:`, so `npm ci` and `cf` come from the default branch. **Never check out, install, or build the pull request's code in this job.** Because the file that runs is the one on the default branch, the cleanup starts to work once the workflows are merged, and a change to it takes effect after its own merge.
 
 ```yaml
 name: Delete preview
@@ -280,7 +296,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      deployments: write
     steps:
       # Deliberately no ref: this checks out the default branch, so no pull request code runs in the job that holds the token.
       - name: Check out
@@ -315,25 +330,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN }}
           CF_SEND_TELEMETRY: "false"
-
-      - name: Mark the preview deployments inactive
-        run: |
-          set -o pipefail
-          gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/deployments" \
-            -f environment=Preview -f ref="$HEAD_REF" --jq '.[].id' |
-            while read -r id; do
-              gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=inactive --silent
-            done
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A branch name can hold shell syntax, so it reaches the script as a variable.
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
 ```
 
 ## What GitHub shows
 
-- The repository's front page lists **Deployments** in the right column: `Production` with the domain, and `Preview` with the addresses. A pull request shows its own preview deployment in its timeline.
-- A closed pull request's preview shows as inactive once the cleanup job ran.
-- To check from a terminal: `gh api "repos/<owner>/<repo>/deployments?environment=Preview&ref=<branch>" --jq '.[].id'`, then `gh api repos/<owner>/<repo>/deployments/<id>/statuses --jq '.[0].state'`.
-
-The API is documented at `docs.github.com/en/rest/deployments/statuses`.
+- The repository's **Deployments** sidebar and history show `Production` for these workflows. Set `PRODUCTION_URL` after verifying the live URL in the deploy log or the Worker's **Domains** tab.
+- Eligible pull requests show a comment with the named Cloudflare preview link and checkout SHA. A successful preview run updates the same comment.
+- After a pull request closes, confirm the cleanup run succeeded and the named preview is gone from Cloudflare.
