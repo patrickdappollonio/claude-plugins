@@ -275,6 +275,8 @@ In a second, small pull request, once the domain answers from Cloudflare (step 1
 
 GitHub Actions builds and deploys. The reason to give the user: the project's own tests run before a release, it uses the minutes GitHub already includes, and the builds are short.
 
+Make project checks reproducible with the same command locally and in CI. Reuse a suitable project command, such as a Taskfile or Makefile target, a package script, or a native test command. If none fits, check what's available on the user's system and the CI runner before recommending an option that works on both. For example, `cargo test` can run a Rust integration test that starts a disposable Postgres instance with Testcontainers. No wrapper is needed. Speed up CI by caching dependencies or build outputs keyed on the inputs that affect them. The same checks must run and give the same results with a cold or warm cache.
+
 Create three workflows under `.github/workflows/`, from `github-actions.md` for a static site and `server-rendered.md` for a server-rendered one:
 
 | File | Runs on | Does |
