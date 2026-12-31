@@ -274,14 +274,15 @@ Each successful preview run posts or updates the Actions comment that starts wit
 
 `cancel-in-progress: false` queues deletion behind any in-progress upload in the shared concurrency group. `--worker <worker-name>` is required on `cf previews delete`. The error handler treats a delete as already clean when output contains both `[10025]` (missing preview) and the `404 Not Found` line for this exact DELETE endpoint, and exits `1` on every other failure. `--force` belongs here: nobody can answer a question inside a job, and the command names the one preview of the pull request that closed.
 
-The trigger is `pull_request_target`, not `pull_request`. GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so on that event a pull request closed with a conflict would keep its Cloudflare preview. `pull_request_target` runs in that case too (`docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows`). It runs the workflow file and the code of the default branch, with the repository's secrets, also for a pull request from a fork. That is safe here for two reasons, and both stay: the `if:` skips forks, and the checkout has no `ref:`, so `npm ci` and `cf` come from the default branch. **Never check out, install, or build the pull request's code in this job.** Because the file that runs is the one on the default branch, the cleanup starts to work once the workflows are merged, and a change to it takes effect after its own merge.
+The trigger is `pull_request`. **Never use `pull_request_target` here:** GitHub blocks it by default in public repositories, so the run fails at startup and no preview is ever deleted (`docs.github.com/en/actions/reference/security/securely-using-pull_request_target`). The job installs the pull request's own code beside the Cloudflare token, as the preview job in `check.yaml` does, so keep the `if:` that skips forks and Dependabot.
+
+GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so one closed without a merge in that state keeps its preview. Tell the user this when you add the workflow. They delete that preview in their own terminal with `npx cf previews delete pr-<number> --worker <worker-name>`.
 
 ```yaml
 name: Delete preview
 
 on:
-  # pull_request_target also runs for a pull request with a merge conflict; pull_request does not.
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 # Same group as check.yaml: this run waits for an upload in progress instead of overlapping it.
@@ -297,7 +298,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Deliberately no ref: this checks out the default branch, so no pull request code runs in the job that holds the token.
       - name: Check out
         uses: actions/checkout@v7
 

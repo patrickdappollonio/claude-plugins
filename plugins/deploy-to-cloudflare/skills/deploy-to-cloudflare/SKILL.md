@@ -289,7 +289,7 @@ These hold for every version of them:
 - The preview jobs run only for pull requests from the repository itself, and never for Dependabot.
 - Never print the raw output of `cf` or Wrangler: anyone can read the logs of a public repository, and the output names the account ID in every API error and can carry an email address. From the JSON of a preview, print the addresses only. Send everything else through the `redact` filter of the workflows, which hides both and leaves the error readable.
 - `preview-cleanup.yaml` is part of every setup, for a static and a server-rendered site alike. Add it without asking. Leave it out only when the user says, without being offered the choice, that they want to keep previews after a pull request closes. Then tell them once that old previews stay online and count toward the limit in `previews.md` until someone deletes them.
-- `preview-cleanup.yaml` runs on `pull_request_target`, because GitHub starts no `pull_request` workflow for a pull request that has a merge conflict, and its preview would stay behind. Its job holds the Cloudflare token and checks out the default branch. Never give that checkout a `ref:`, and never build or install the pull request's code in that job.
+- `preview-cleanup.yaml` runs on `pull_request`, never on `pull_request_target`: GitHub blocks that one by default in public repositories, and the cleanup would never start. GitHub starts no `pull_request` workflow while a pull request has a merge conflict, so tell the user that one closed in that state keeps its preview until they delete it with the command in `github-actions.md`.
 - Do not fail a deploy because `curl` from the runner got a `403`. Cloudflare can answer GitHub's machines that way while visitors get the site.
 
 If Cloudflare's own builder deploys this repository to a Worker, have the user disconnect it before the first push to `<default-branch>`. Otherwise one push deploys twice.
@@ -375,7 +375,7 @@ Answer these when the question comes up. Do not open with them.
 - Asking the user something the repository, `dig`, or `curl` could answer
 - Attaching a custom domain before verifying the first production deployment on `workers.dev`, or telling the user to delete DNS rows before saving them and confirming which exact rows conflict
 - Telling the user to delete an `MX` or `TXT` row
-- A `ref:` on the checkout of `preview-cleanup.yaml`, or raw `cf` output in a workflow log
+- `pull_request_target` in any workflow, or raw `cf` output in a workflow log
 - Deleting `CNAME` or `wrangler.*` in the same pull request as the switch
 - Quoting a price or a limit without having checked its page
 
