@@ -64,7 +64,12 @@ function serveAsset(path, res) {
     if (error.code === 'ENOENT') return false;
     throw error;
   }
-  res.writeHead(200, { 'content-type': `${mime}; charset=utf-8`, 'content-security-policy': csp });
+  res.writeHead(200, {
+    'content-type': `${mime}; charset=utf-8`,
+    'content-security-policy': csp,
+    // CSP does not cover WebRTC. This does by default, and srcdoc frames inherit it.
+    'connection-allowlist': '(response-origin)',
+  });
   res.end(content);
   return true;
 }
