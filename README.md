@@ -1,10 +1,10 @@
 # patrickdappollonio's AI agent plugins
 
-My collection of Claude, Codex, and other AI skills, plugins, MCP servers, and more. It is packaged as native marketplaces for Claude Code and the Codex CLI, with each entry installable on its own. The same skills also install into 75+ other agents with [`npx skills`](https://github.com/vercel-labs/skills) — see [Installing](#installing).
+My collection of AI skills, plugins, MCP servers, and more, with native marketplaces for Claude Code and the Codex CLI and direct plugin installs for Google Antigravity. The same skills also install into 75+ agents with [`npx skills`](https://github.com/vercel-labs/skills). See [Installing](#installing).
 
 ## Installing
 
-Pick the native marketplace for your agent, or use the cross-agent skills installer. All three routes install from this repository.
+Install through the Claude Code or Codex marketplace, [directly from GitHub with Antigravity](#google-antigravity), or with the cross-agent skills installer.
 
 ### Claude Code
 
@@ -53,7 +53,18 @@ codex plugin add appropriate-comments-code@patrickdappollonio
 
 Replace `appropriate-comments-code` with any plugin name in the table below. Codex installs that plugin's own `skills/` directory, not the rest of this collection. Start a new Codex session before using an installed or updated plugin. Run `codex plugin marketplace upgrade patrickdappollonio` from your shell to fetch updates, then reinstall the plugin to refresh it.
 
-Codex has no plugin dependencies and installs one plugin per command, so there is no `all` bundle for it. To install every plugin, run `codex plugin add` once for each name in the table below, or install every skill with `npx skills add patrickdappollonio/claude-plugins --all -a codex` as shown in the next section.
+Codex has no plugin dependencies and installs one plugin per command, so there is no `all` bundle for it. To install every plugin, run `codex plugin add` once for each name in the table below, or install every skill with `npx skills add patrickdappollonio/claude-plugins --all -a codex`.
+
+### Google Antigravity
+
+Antigravity CLI (`agy`) automatically converts Claude Code plugins when you install them from GitHub. Run these commands to install Recap and check that it appears in your plugin list.
+
+```bash
+agy plugin install https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/recap
+agy plugin list
+```
+
+Replace `recap` at the end of the URL with a plugin name from the table below. `agy plugin install` installs all the skills in that plugin. The `all` bundle is specific to Claude Code.
 
 ### Any other AI agent — Cursor, Copilot, opencode, Gemini, Windsurf…
 
@@ -243,11 +254,16 @@ claude plugin install chief-of-staff@patrickdappollonio
 # Shell — Codex CLI
 codex plugin add chief-of-staff@patrickdappollonio
 
+# Shell — Antigravity CLI
+agy plugin install https://github.com/patrickdappollonio/claude-plugins/tree/main/plugins/chief-of-staff
+
 # Shell — npx skills
 npx skills add patrickdappollonio/claude-plugins --skill chief-of-staff
 ```
 
 Then say: *"Be my chief of staff for this session."* [Read more →](plugins/chief-of-staff)
+
+Antigravity skips the optional [reminder hook](plugins/chief-of-staff#the-hook) for compaction and resume. The skill itself tells the agent to reread the session record after compaction.
 
 ### code-simplification
 
@@ -549,6 +565,8 @@ Codex CLI — run this from your shell, then reinstall the plugins you want to r
 ```bash
 codex plugin marketplace upgrade patrickdappollonio
 ```
+
+Antigravity CLI — rerun the [install command](#google-antigravity) with the same GitHub URL to refresh the plugin.
 
 `npx skills` — run this from your shell:
 
