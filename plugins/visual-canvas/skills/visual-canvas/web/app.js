@@ -15,6 +15,8 @@ const commentButton = byId('commentBtn');
 const markersButton = byId('markersBtn');
 const switchMenu = byId('board');
 const switchButton = byId('boardBtn');
+const pageSearch = byId('pageSearch');
+const pageOptions = byId('pageOptions');
 const updateDot = element('span', 'update-dot');
 updateDot.id = 'switchUpdates';
 updateDot.title = 'Other pages have unseen updates';
@@ -403,6 +405,24 @@ function toggleSwitcher(open) {
   switchMenu.hidden = !open;
   switchMenu.inert = !open;
   switchButton.setAttribute('aria-expanded', String(open));
+  if (open) {
+    pageSearch.value = '';
+    filterPages();
+    pageSearch.focus();
+    pageOptions.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function searchText(value) {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function filterPages() {
+  const query = searchText(pageSearch.value);
+  for (const option of pageOptions.children) {
+    option.hidden = !searchText(option.querySelector('b').textContent).includes(query);
+  }
+  byId('noPages').hidden = !!pageOptions.querySelector('button:not([hidden])');
 }
 
 function renderNavigation(page) {
@@ -415,6 +435,7 @@ function renderNavigation(page) {
   byId('backBtn').textContent = workspace.title;
   byId('crumbSlash').hidden = !canReturn;
   switchButton.hidden = !canSwitch;
+  if (!canSwitch) toggleSwitcher(false);
   setDownload(download, page);
   main.setAttribute('aria-label', page?.title ?? workspace.title);
   byId('crumbTitle').textContent = page?.title ?? '';
@@ -428,7 +449,7 @@ function renderSwitcher() {
   if (switchButton.hidden) return;
   updateDot.hidden = !unseen.size;
   switchButton.setAttribute('aria-describedby', unseen.size ? 'crumbTitle switchUpdates' : 'crumbTitle');
-  const currentButtons = new Map([...switchMenu.querySelectorAll('button')].map((entry) => [entry.dataset.page, entry]));
+  const currentButtons = new Map([...pageOptions.children].map((entry) => [entry.dataset.page, entry]));
   const options = workspace.pages.map((page) => {
     let option = currentButtons.get(page.id);
     if (!option) {
@@ -448,9 +469,10 @@ function renderSwitcher() {
     else option.removeAttribute('aria-current');
     return option;
   });
-  if (options.length !== switchMenu.children.length || options.some((entry, i) => entry !== switchMenu.children[i])) {
-    switchMenu.replaceChildren(...options);
+  if (options.length !== pageOptions.children.length || options.some((entry, i) => entry !== pageOptions.children[i])) {
+    pageOptions.replaceChildren(...options);
   }
+  if (!switchMenu.hidden) filterPages();
 }
 
 function renderScene() {
@@ -929,9 +951,15 @@ function goHome(event) {
 
 byId('home').addEventListener('click', goHome);
 byId('backBtn').addEventListener('click', goHome);
-switchButton.addEventListener('click', () => {
-  toggleSwitcher(switchMenu.hidden);
-  if (!switchMenu.hidden) (switchMenu.querySelector('[aria-current="page"]') ?? switchMenu.querySelector('button'))?.focus();
+switchButton.addEventListener('click', () => toggleSwitcher(switchMenu.hidden));
+pageSearch.addEventListener('input', () => {
+  filterPages();
+  switchMenu.scrollTop = 0;
+});
+pageSearch.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing && pageSearch.value.trim()) {
+    pageOptions.querySelector('button:not([hidden])')?.click();
+  }
 });
 
 function toggleThreads(open) {
@@ -1034,12 +1062,12 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || document.querySelector('.comment-dialog[open], .comment-menu:popover-open')) return;
-  if (placing) {
-    setPlacing(false);
-    commentButton.focus({ preventScroll: true });
-  } else if (!switchMenu.hidden) {
+  if (!switchMenu.hidden) {
     toggleSwitcher(false);
     switchButton.focus({ preventScroll: true });
+  } else if (placing) {
+    setPlacing(false);
+    commentButton.focus({ preventScroll: true });
   } else if (mobile.matches && !threadUI.drawer.hidden) {
     dismissDrawer();
   } else if (markersButton.ariaPressed === 'true' && !threadUI.floating.hidden) {

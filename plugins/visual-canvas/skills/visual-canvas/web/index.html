@@ -48,7 +48,16 @@
         </svg><span class="mobile-label">Threads</span> <span id="total"></span>
       </button>
     </div>
-    <nav class="switch-menu" id="board" aria-label="Workspace pages" hidden></nav>
+    <nav class="switch-menu" id="board" aria-label="Workspace pages" hidden>
+      <div class="switch-header">
+        <label class="switch-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="pageSearch" type="search" aria-label="Search pages" placeholder="Search pages" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <div id="pageOptions"></div>
+      <div class="empty" id="noPages" role="status" hidden>No matching pages</div>
+    </nav>
   </header>
 
   <p class="notice" id="notice" role="status" hidden></p>

@@ -73,6 +73,30 @@ function manifest(root) {
   }
 }
 
+function describeHotspots(hotspots, page, pageTypes) {
+  if (page.type !== 'canvas') throw new Error(`Page ${page.id} can define hotspots only on a canvas.`);
+  if (!Array.isArray(hotspots)) throw new Error(`Page ${page.id} hotspots must be an array.`);
+  return hotspots.map((hotspot, index) => {
+    const name = `Page ${page.id} hotspot ${index + 1}`;
+    if (!isRecord(hotspot)) throw new Error(`${name} must be an object.`);
+    const { x, y, width, height, to } = hotspot;
+    if (!Number.isFinite(x) || x < 0) throw new Error(`${name} x must be a finite nonnegative number.`);
+    if (!Number.isFinite(y) || y < 0) throw new Error(`${name} y must be a finite nonnegative number.`);
+    if (!Number.isFinite(width) || width <= 0) throw new Error(`${name} width must be a finite positive number.`);
+    if (!Number.isFinite(height) || height <= 0) throw new Error(`${name} height must be a finite positive number.`);
+    if (x + width > page.width || y + height > page.height) {
+      throw new Error(`${name} must fit within the canvas bounds (${page.width} × ${page.height}).`);
+    }
+    if (typeof to !== 'string' || to === page.id) {
+      throw new Error(`${name} to must be the ID of a different canvas page in this workspace.`);
+    }
+    if (pageTypes.get(to) !== 'canvas') {
+      throw new Error(`${name} to ${JSON.stringify(to)} must refer to a canvas page in this workspace.`);
+    }
+    return { x, y, width, height, to, label: label(hotspot.label, `${name} label`) };
+  });
+}
+
 export function describeWorkspace(root) {
   const input = manifest(root);
   if (!isRecord(input) || !Array.isArray(input.pages) || !input.pages.length) {
@@ -82,19 +106,19 @@ export function describeWorkspace(root) {
     throw new Error('The workspace board option must be true or false.');
   }
   const title = label(input.title, 'Workspace title');
-  const ids = new Set();
-  const pages = input.pages.map((page, index) => {
+  const pageTypes = new Map();
+  const descriptors = input.pages.map((page, index) => {
     if (!isRecord(page)) throw new Error(`Page ${index + 1} must be an object.`);
     const { id, type, file } = page;
     if (typeof id !== 'string' || !pageId.test(id) || id === 'board') {
       throw new Error(`Page ${index + 1} must have a lowercase slug ID other than board.`);
     }
-    if (ids.has(id)) throw new Error(`Duplicate page ID: ${id}`);
-    ids.add(id);
+    if (pageTypes.has(id)) throw new Error(`Duplicate page ID: ${id}`);
     if (type === 'board' || page.pages !== undefined || page.children !== undefined) {
       throw new Error(`Page ${id} cannot contain another board or child pages. Put each document or canvas in the top-level pages array.`);
     }
     if (!kinds.has(type)) throw new Error(`Page ${id} type must be document or canvas.`);
+    pageTypes.set(id, type);
     const version = htmlFile(root, file);
     const defaultWidth = type === 'canvas' ? 1200 : null;
     const defaultHeight = type === 'canvas' ? 800 : null;
@@ -106,6 +130,10 @@ export function describeWorkspace(root) {
       height: dimension(page.height, defaultHeight, `Height of page ${id}`),
       file,
     };
+    return { descriptor, version, hotspots: page.hotspots };
+  });
+  const pages = descriptors.map(({ descriptor, version, hotspots }) => {
+    if (hotspots !== undefined) descriptor.hotspots = describeHotspots(hotspots, descriptor, pageTypes);
     return { ...descriptor, revision: fingerprint(JSON.stringify([descriptor, version])) };
   });
   return { title, board: input.board ?? pages.length > 1, pages };

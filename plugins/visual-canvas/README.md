@@ -1,6 +1,6 @@
 # visual-canvas
 
-Review local HTML documents, fixed canvases, and side-by-side design comparisons in a browser. The agent creates a workspace, starts a local server, and reads and replies to pinned feedback on pages or the board. Changes reload in the viewer.
+Review local HTML documents, fixed canvases, side-by-side design comparisons, and click-through walkthroughs in a browser. The agent creates a workspace, starts a local server, and reads and replies to pinned feedback on pages or the board. Changes reload in the viewer.
 
 Ask for a visual plan before implementation or a visual recap of a change. **Visual Canvas takes precedence when both plugins are installed**, even for requests that name `visual-plan` or `visual-recap`. Either plugin works on its own.
 
@@ -24,6 +24,43 @@ npx skills add patrickdappollonio/claude-plugins --skill visual-canvas
 ```
 
 The skill includes its runtime and requires Node.js 22 or newer, with no dependency installation. Ask your agent to show a visual comparison or review a design. Copy the bundled `examples/demo` into a writable workspace to explore it.
+
+## Build a click-through walkthrough
+
+For the most realistic walkthrough, start with **one canvas**. The viewer adds no animation between steps. In the workshop example, the header stays put while the HTML animates just the workshop details. The whole walkthrough takes one entry in the page selector, keeping other documents easy to find.
+
+Choose **separate canvases** for screen-by-screen review. The viewer slides the whole page, header included, and each discussion links back to its screen. Each canvas adds a menu entry, so keep small variations like an open dropdown on the same canvas.
+
+### Separate canvas pages
+
+Use a fixed `canvas` for each screen. Draw the visible controls in HTML and give each page a `hotspots` array in `canvas.json` for its navigation. The viewer uses these entries to make controls clickable and keyboard accessible.
+
+```json
+"hotspots": [
+  { "x": 81, "y": 507, "width": 224, "height": 48, "to": "screen-printing", "label": "Explore screen printing" }
+]
+```
+
+Measure the rectangle in CSS pixels from the top left of the original canvas. All four numbers must be finite. The origin must be nonnegative, the width and height must be positive, and the rectangle must fit inside the canvas. Set `to` to a different canvas page ID in the same workspace. Use a nonblank `label` that names the action for screen readers.
+
+Put the first screen at the start of `pages` and set `"board": false` to open it directly. With the board enabled, open a preview to try its controls. Select a control or focus it with Tab and press Enter. Following a hotspot updates the page selector and browser history. Reduced motion makes navigation immediate. Use **Comment** to pin feedback on a screen or preview.
+
+### One fixed canvas
+
+Put native controls, styles, and step state inside one self-contained HTML file. Switching steps inside the canvas keeps the viewer title and URL steady. With one page and the board disabled, the viewer hides the page selector. Visual Canvas captures the visible context of a pin automatically, without step IDs or tracking code.
+
+Offer the reviewer a click-through and tell them to choose **Interact** if the canvas is in Pan mode. Touch-first devices start in Pan. Mouse-first devices with touch open ready for clicks. On either type of touch device, select **Pan** to return to panning and pinching.
+
+### Run either example
+
+Copy either the [separate-page example](skills/visual-canvas/examples/walkthrough) or the [single-canvas example](skills/visual-canvas/examples/walkthrough-single) from the skill directory into a writable workspace. In the directory containing `canvas.mjs`, run these commands with the path to your copy.
+
+```sh
+node canvas.mjs --lint "/path/to/workshop-review"
+node canvas.mjs --serve "/path/to/workshop-review"
+```
+
+Open the printed URL to choose a workshop, then select **Back to workshops** and try the other choice. When you finish, run `node canvas.mjs --stop "/path/to/workshop-review"`. For both authoring recipes, see the [walkthrough guide](skills/visual-canvas/walkthroughs.md).
 
 ## Add a local image
 
@@ -56,7 +93,7 @@ The first link follows the unique HTML ID `follow-the-water` in the page itself,
 
 ![Visual Canvas showing three pins, the Threads sidebar, and an agent replying to a request for sunlight on the lake](../../assets/visual-canvas-viewer.png)
 
-Select the **Visual Canvas** logo to return to the top of the workspace. On a board with several pages, use the current page title to switch pages.
+Select the **Visual Canvas** logo to return to the top of the workspace. To switch pages, select the current page title and start typing. The list filters documents and canvases by title as you type. Select a result or press Enter to open the first match. Press Escape to close the list.
 
 When you open a page, its contents zoom in from the board preview. They shrink back into the same preview when you return. Pages slide left or right in board order when you switch between them. Selecting a thread on another page uses the same transitions. If its preview is offscreen, the page opens from the center. Navigation is immediate when reduced motion is on or the browser lacks view transition support.
 
@@ -93,13 +130,15 @@ Use **−** and **+** to zoom, or select the percentage and type a value like `1
 
 Hold Space and drag with the left mouse button, or hold the middle mouse button and drag. In a document, drag up or down to scroll. Drag sideways whenever the content extends beyond the visible width, even at 100% zoom. If both directions overflow, drag diagonally. Documents stop at their edges. On a board or fixed canvas, pan freely in any direction.
 
-Use **Reset** on the board or **Fit** on a fixed canvas to get back to the starting view. On a touchscreen, swipe to scroll the board. On a fixed canvas, pan and pinch to explore, then choose **Interact** to operate the embedded app.
+Use **Reset** on the board or **Fit** on a fixed canvas to get back to the starting view. On a touchscreen, swipe to scroll the board. On a fixed canvas in Pan mode, pan and pinch to explore, then choose **Interact** to operate the embedded app. Select **Pan** when you want to pan and pinch again.
 
 Open a pin to read the conversation and reply. The info icon opens **Thread details**, where you can check the status and see what the comment refers to, including the HTML selector or the marked image pixel. Select the checkmark to resolve the thread. If someone replies while you’re resolving it, the thread stays open so you can review the new message.
 
 The reply field receives focus after you send a comment or reply, so you can keep typing. New comments, replies, and edits format code as soon as you type matching backticks. Fenced code blocks and flat numbered or bulleted lists format in the same field. Press Shift+Enter on a list item to add the next bullet or number. Press it on an empty item to continue on a plain line. HTML appears as text, and the saved comment keeps its Markdown.
 
 When the agent asks a question in a thread, select a numbered choice or reply in your own words. A reply with just the number or exact choice label works when it clearly matches one option in the thread’s only open question. The agent can also record a choice from a clear written reply. Your original reply stays in the conversation.
+
+When you place a pin, Visual Canvas saves a short text snapshot of visible headings and control labels when available. The agent sees it in the ordinary comment report alongside the target and coordinates. For example, a pin on the shared studio header can identify **Bookbinding** even after you return to the workshop list. The snapshot stays with the thread. Opening the thread does not replay your clicks.
 
 For new pins on embedded images, the agent gets the original pixel coordinates and a marked close-up. Larger images also include a marked overview when available. These snapshots stay with the thread if the image changes. The comment report flags a changed page revision, including edits to a page shown in a board preview. A file timestamp change alone can trigger that reminder.
 
