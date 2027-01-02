@@ -101,6 +101,8 @@ Use `--watch-comments DIR --codex` in the background if the user requests Codex 
 
 Read the latest messages and anchors before acting. For nested content, follow the frame selectors from outermost to innermost, then locate the element. Skip missing or deleted threads. Use the thread number for `ID`. Acknowledge submitted requests you plan to handle, mark work in progress, make and verify changes, then check feedback again.
 
+**Keep feedback coming after a handoff.** After `--activity DIR done` or setting **Responded** or **Ready for review**, check your listener if the review is still open and you were using one. Keep a running watcher or wait in place. If a watcher exited, restart it with `--watch-comments DIR` and the same options, check readiness, then read `--comments DIR --all` to catch feedback during the gap. If a wait finished, read its result and start the next `--wait-comments DIR CURSOR` with the latest cursor.
+
 Use the revision number from `--comments` for `N`. Each successful command with `--revision` prints the revision to use next. Setting Acknowledged, Responded, Ready for review, or Resolved requires this check. If the thread changed, reread it and address any new feedback before trying again.
 
 If none of these methods can deliver live feedback to this session, tell the user that live delivery is unavailable. Use `--comments DIR --all` once before sharing the URL, on demand, and on the next turn.

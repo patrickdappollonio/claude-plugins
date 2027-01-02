@@ -49,6 +49,11 @@ const usage = `Visual Canvas
 The server binds to loopback by default. --host adds one address.
 The server has no login. Use --host only on a trusted network.`;
 
+const listenerReminder = `If the review is still open and you were using a listener, rearm it if needed.
+- Already running? Keep it in place.
+- Watcher exited? Restart --watch-comments DIR with the same options. Once ready, run --comments DIR --all to catch missed feedback.
+- Wait finished? Read its result and run --wait-comments DIR CURSOR with the latest cursor.`;
+
 function lint(root) {
   const { title, pages, board } = describeWorkspace(root);
   const lines = [`${title} · ${pages.length} page${pages.length === 1 ? '' : 's'}${board ? ' · board enabled' : ''}`];
@@ -151,7 +156,11 @@ async function main([command, dir, ...args]) {
       const action = reply ? { action: 'reply', text: value } : { action: 'status', status: value };
       const thread = await updateThread(root, { ...action, id, revision: guarded ? Number(number) : undefined }, 'agent');
       const revision = guarded ? ` (revision ${thread.revision ?? 0})` : '';
-      if (!reply) return `Thread #${thread.id} is ${thread.status}${revision}.`;
+      if (!reply) {
+        const confirmation = `Thread #${thread.id} is ${thread.status}${revision}.`;
+        const handoff = thread.status === 'responded' || thread.status === 'ready-for-review';
+        return handoff ? `${confirmation}\n\n${listenerReminder}` : confirmation;
+      }
       const links = await threadLinks(root);
       return `Replied to thread #${thread.id}${revision}.` + (links ? `\n${links(thread.id)}` : '');
     }
@@ -167,7 +176,8 @@ async function main([command, dir, ...args]) {
         if (value !== '1') label = `Agent is working on ${value} items`;
       }
       await setActivity(root, state, label);
-      return `Workspace activity is ${state}.`;
+      const confirmation = `Workspace activity is ${state}.`;
+      return state === 'done' ? `${confirmation}\n\n${listenerReminder}` : confirmation;
     }
     case '--watch-comments':
       checkArgs(!args.length || (args.length === 1 && ['--once', '--codex'].includes(args[0])), '--watch-comments DIR [--once | --codex]');

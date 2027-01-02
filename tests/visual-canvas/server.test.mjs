@@ -709,6 +709,33 @@ test('comment reports remind agents about workspace activity without changing it
   assert.equal(await readFile(activityFile, 'utf8'), activity);
 });
 
+test('listener reminder follows completed updates and feedback handoffs', async t => {
+  const { dir } = await workspace(t);
+  await updateThread(dir, {
+    action: 'create', pageId: 'overview', anchor: { kind: 'point', x: 0, y: 0, label: 'Title' }, text: 'Review',
+  }, 'user');
+  const check = output => {
+    assert.match(output, /if.*review.*(listener|listening)/i);
+    assert.match(output, /already running/i);
+    assert.match(output, /--watch-comments DIR/);
+    assert.match(output, /--wait-comments DIR CURSOR/);
+    assert.match(output, /latest cursor/i);
+  };
+  const done = (await command('--activity', dir, 'done')).stdout;
+  assert.match(done, /^Workspace activity is done\./);
+  check(done);
+  for (const [status, revision] of [['responded', '0'], ['ready-for-review', '1']]) {
+    const output = (await command('--status', dir, '1', status, '--revision', revision)).stdout;
+    assert.match(output, new RegExp(`^Thread #1 is ${status} \\(revision ${Number(revision) + 1}\\)\\.`));
+    check(output);
+  }
+  for (const state of ['working', 'idle']) {
+    assert.equal((await command('--activity', dir, state)).stdout, `Workspace activity is ${state}.\n`);
+  }
+  assert.equal((await command('--status', dir, '1', 'completed', '--revision', '2')).stdout,
+    'Thread #1 is completed (revision 3).\n');
+});
+
 test('activity accepts one short working label or a positive batch count', async t => {
   const { dir } = await workspace(t);
   const set = (...args) => command('--activity', dir, ...args);
