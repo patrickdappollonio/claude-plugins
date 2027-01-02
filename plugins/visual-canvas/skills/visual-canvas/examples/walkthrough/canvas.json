@@ -1,0 +1,40 @@
+{
+  "title": "Morrow Print Studio",
+  "board": false,
+  "pages": [
+    {
+      "id": "workshops",
+      "title": "Workshops",
+      "type": "canvas",
+      "file": "workshops.html",
+      "width": 960,
+      "height": 640,
+      "hotspots": [
+        { "x": 81, "y": 507, "width": 224, "height": 48, "to": "screen-printing", "label": "Explore screen printing" },
+        { "x": 515, "y": 507, "width": 224, "height": 48, "to": "bookbinding", "label": "Explore bookbinding" }
+      ]
+    },
+    {
+      "id": "screen-printing",
+      "title": "Screen printing",
+      "type": "canvas",
+      "file": "screen-printing.html",
+      "width": 960,
+      "height": 640,
+      "hotspots": [
+        { "x": 56, "y": 112, "width": 176, "height": 44, "to": "workshops", "label": "Back to workshops" }
+      ]
+    },
+    {
+      "id": "bookbinding",
+      "title": "Bookbinding",
+      "type": "canvas",
+      "file": "bookbinding.html",
+      "width": 960,
+      "height": 640,
+      "hotspots": [
+        { "x": 56, "y": 112, "width": 176, "height": 44, "to": "workshops", "label": "Back to workshops" }
+      ]
+    }
+  ]
+}

@@ -63,6 +63,17 @@ function validPreviewFrame(frame) {
     Number.isFinite(frame.y) && frame.y >= 0 && frame.y < frame.height;
 }
 
+function validLabels(labels) {
+  return Array.isArray(labels) && labels.length <= 4 && labels.every(label =>
+    typeof label === 'string' && label.length > 0 && label.length <= 80 && label === label.trim().replace(/\s+/g, ' '));
+}
+
+function validContext(context) {
+  if (!isRecord(context) || Object.keys(context).length !== 2) return false;
+  const { headings, controls } = context;
+  return validLabels(headings) && validLabels(controls) && headings.length + controls.length > 0;
+}
+
 function checkAnchor(anchor, pageId, pages) {
   if (!isRecord(anchor) || !anchorKinds.has(anchor.kind) || typeof anchor.label !== 'string' ||
       ![anchor.x, anchor.y].every(fraction)) {
@@ -72,6 +83,9 @@ function checkAnchor(anchor, pageId, pages) {
     if (anchor[field] !== undefined && typeof anchor[field] !== 'string') {
       throw new RequestError(400, `Anchor ${field} must be a string.`);
     }
+  }
+  if (anchor.context !== undefined && !validContext(anchor.context)) {
+    throw new RequestError(400, 'Anchor context requires headings and controls arrays with at least one label in total, up to 4 per array. Use compact single-line labels of 1 to 80 characters.');
   }
   const { frames } = anchor;
   if (frames !== undefined && (!['html', 'image'].includes(anchor.kind) ||
@@ -525,6 +539,12 @@ export function formatThreads(root, { all, ids, showReviewerRevision }, links, t
       }
     }
     if (anchor.quote) lines.push(`  Quote: ${printable(anchor.quote)}`);
+    if (validContext(anchor.context)) {
+      for (const field of ['headings', 'controls']) {
+        const labels = anchor.context[field];
+        if (labels.length) lines.push(`  Visible ${field} at pin time: ${labels.map(printable).join(' · ')}`);
+      }
+    }
     if (anchor.kind === 'image') {
       lines.push('  Image details reflect pin time. Verify the current image before editing. If it changed, confirm the intended target.');
     }

@@ -685,6 +685,101 @@ function clearOutline() {
 addEventListener('scroll', clearOutline, true);
 addEventListener('resize', clearOutline);
 
+function clippedView(node, view) {
+  const clip = { ...view };
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (node.nodeType === Node.TEXT_NODE && (style.clipPath !== 'none' || style.clip !== 'auto')) return;
+    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+    const rect = parent.getBoundingClientRect();
+    if (style.overflowX !== 'visible') {
+      clip.left = Math.max(clip.left, rect.left);
+      clip.right = Math.min(clip.right, rect.right);
+    }
+    if (style.overflowY !== 'visible') {
+      clip.top = Math.max(clip.top, rect.top);
+      clip.bottom = Math.min(clip.bottom, rect.bottom);
+    }
+  }
+  return clip;
+}
+
+function wordIsVisible(rect, clip, parent, interactive) {
+  if (!rect.width || !rect.height) return false;
+  if (rect.left < clip.left || rect.right > clip.right || rect.top < clip.top || rect.bottom > clip.bottom) return false;
+  if (!interactive) return true;
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return parent.contains(hit);
+}
+
+function visibleLabel(node, view) {
+  const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const values = fields + ', output, [role="combobox"], [role="listbox"], [role="searchbox"], [role="spinbutton"]';
+  let label = '';
+  let space = false;
+  let previous;
+  for (let text = texts.nextNode(); text && label.length < 80; text = texts.nextNode()) {
+    const parent = text.parentElement;
+    if (parent.closest(values + ', [inert], [hidden], [aria-hidden="true"], script, style')) continue;
+    if (!parent.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
+    const clip = clippedView(text, view);
+    if (!clip) continue;
+    const interactive = getComputedStyle(parent).pointerEvents !== 'none';
+    for (const match of text.data.matchAll(/\s+|\S+/g)) {
+      if (!match[0].trim()) {
+        space = true;
+        continue;
+      }
+      range.setStart(text, match.index);
+      range.setEnd(text, match.index + match[0].length);
+      const rect = range.getBoundingClientRect();
+      if (!wordIsVisible(rect, clip, parent, interactive)) continue;
+      if (previous && (space || rect.top >= previous.bottom || rect.bottom <= previous.top)) label += ' ';
+      label += match[0];
+      previous = rect;
+      space = false;
+      if (label.length >= 80) break;
+    }
+  }
+  return contextLabel(label);
+}
+
+function activeState(node) {
+  if (node.ariaSelected === 'true') return 'selected';
+  if (node.ariaPressed === 'true') return 'pressed';
+  if (node.ariaExpanded === 'true' || node.matches('details[open] > summary')) return 'expanded';
+  if (node.ariaCurrent && node.ariaCurrent !== 'false') return 'current';
+}
+
+function visibleContext(x, y, view) {
+  function labels(selector, controls = false) {
+    const candidates = [];
+    for (const node of document.querySelectorAll(selector)) {
+      const rect = node.getBoundingClientRect();
+      if (rect.right <= view.left || rect.left >= view.right || rect.bottom <= view.top || rect.top >= view.bottom) continue;
+      const dialog = node.closest('dialog, [role="dialog"], [role="alertdialog"]');
+      const state = controls && activeState(node);
+      const priority = (dialog ? 2 : 0) + (state ? 1 : 0);
+      const distance = Math.hypot(Math.max(0, rect.left - x, x - rect.right), Math.max(0, rect.top - y, y - rect.bottom));
+      candidates.push({ node, priority, distance, state });
+    }
+    candidates.sort((a, b) => b.priority - a.priority || a.distance - b.distance);
+    const result = new Set();
+    for (const { node, state } of candidates) {
+      const label = visibleLabel(node, view);
+      if (!label) continue;
+      const suffix = state ? ' (' + state + ')' : '';
+      result.add(label.slice(0, 80 - suffix.length).trimEnd() + suffix);
+      if (result.size === 4) break;
+    }
+    return [...result];
+  }
+  const headings = labels('h1,h2,h3,h4,h5,h6,[role="heading"],legend');
+  const controls = labels('button, a[href], summary, [role="button"], [role="tab"], [role="link"]', true);
+  if (headings.length || controls.length) return { headings, controls };
+}
+
 function locate(message) {
   const x = Math.min(innerWidth - 0.001, Math.max(0, message.x * innerWidth));
   const y = Math.min(innerHeight - 0.001, Math.max(0, message.y * innerHeight));
@@ -707,7 +802,13 @@ function locate(message) {
     return;
   }
   const point = fractionsAt(x, y, documentBounds());
-  const reply = target => send({ type: 'canvas:hit', request, point, target }, '*');
+  const { clip } = message;
+  const view = {
+    left: clip.left * innerWidth, right: clip.right * innerWidth,
+    top: clip.top * innerHeight, bottom: clip.bottom * innerHeight,
+  };
+  const context = visibleContext(x, y, view);
+  const reply = (target, childContext) => send({ type: 'canvas:hit', request, point, target, context: childContext ?? context }, '*');
   clearTimeout(pendingHit?.timer);
   pendingHit = null;
   if (nested) {
@@ -717,7 +818,10 @@ function locate(message) {
       reply(null);
     }, 750);
     pendingHit = { child, request, selector, reply, timer };
-    child.postMessage({ type: 'canvas:locate', request, ...framePoint(fractionsAt(x, y, box), box) }, '*');
+    child.postMessage({
+      type: 'canvas:locate', request, ...framePoint(fractionsAt(x, y, box), box),
+      clip: frameClip(box, clippedView(picked, view)),
+    }, '*');
   } else {
     reply(targetAt(picked, x, y));
   }
@@ -793,7 +897,7 @@ function receiveChild({ source, origin, data }) {
     clearTimeout(timer);
     pendingHit = null;
     const target = answer.target;
-    reply(target && { ...target, frames: [selector, ...(target.frames ?? [])] });
+    reply(target && { ...target, frames: [selector, ...(target.frames ?? [])] }, answer.context);
     return;
   }
   const child = children.get(source);

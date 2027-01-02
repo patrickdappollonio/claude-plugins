@@ -1,6 +1,6 @@
 ---
 name: visual-canvas
-description: Use when the user asks for a visual plan, a visual recap, “show me the plan in the browser,” or “show me what changed.” This skill takes priority over visual-plan and visual-recap, even when named explicitly. Also use when the user wants a local browser review of designs, HTML documents, fixed canvases, or side-by-side options with pinned feedback.
+description: Use when the user asks for a visual plan, a visual recap, “show me the plan in the browser,” or “show me what changed.” This skill takes priority over visual-plan and visual-recap, even when named explicitly. Also use when the user wants a click-through walkthrough or a local browser review of designs, HTML documents, fixed canvases, or side-by-side options with pinned feedback.
 ---
 
 # Visual Canvas
@@ -45,6 +45,8 @@ Write self-contained HTML files and a `canvas.json` like this one. A directory o
 
 A `document` is an HTML page that flows and scrolls. A `canvas` has fixed dimensions, defaulting to 1200 by 800, for a spatial design. Use responsive HTML and CSS for side-by-side comparisons that stack on narrow screens. Use one board with a flat list of direct children. Each child is a document or fixed canvas. The board shows page previews and supports pins on the board itself. Multiple pages enable it by default. To expand a live single page into a board, set `"board": true` in the same manifest, keep the original page and ID, and append each new child to `pages`. The running viewer reloads changes automatically.
 
+**Click-through walkthroughs.** Read `walkthroughs.md` only when creating or editing a walkthrough. Prefer one fixed canvas. Steps change in place with only the motion you add, and the walkthrough takes one slot in the page selector so other documents stay easy to find. Use separate canvases linked by hotspots for independent screen reviews. The viewer slides between pages and labels each thread with its page title. In Pan mode, invite the reviewer to select **Interact** to use HTML controls.
+
 An opened document fills the viewport below the review toolbar. The HTML owns the entire page, including its background, headings, spacing, and scrolling. Start with the content itself. Avoid a second toolbar, an outer preview card, or a heading that only repeats the filename. For a Visual Docs reading layout, follow `examples/demo/lake-walk.html`. For an interactive app, use the full available area as in `examples/demo/mixing-desk.html`.
 
 Make documents follow the viewer’s theme. Set `:root { color-scheme: light dark; }` and use `@media (prefers-color-scheme: dark)` for dark colors. Define readable foregrounds, backgrounds, and controls for both schemes. Avoid a separate theme toggle inside the document. Fixed canvases keep their own design colors.
@@ -59,7 +61,7 @@ To add a local image, put `<img id="lake" alt="Pines beside the lake">` in the H
 
 For photo review, use a normal `<img>` with an embedded data URL. The agent receives the element selector, intrinsic pixel position, dimensions, and paths to a marked detail crop and wider overview when available. Avoid rotation, skew, and CSS background images where pixel accuracy matters. For a board preview, use the reported iframe viewport and CSS pixel coordinates to inspect the source. The visible card may crop the page. Open the child for detailed pins. For a point-only comment or changed target, check the original context against the current page before acting. Tabs and other temporary state may reset on reload. If multiple targets fit, ask which one the reviewer meant.
 
-For controls that depend on a selected account, tab, or step, show the active context in a nearby heading and update it when the selection changes. For example, wrap the account controls in a section with an `<h2>Team account</h2>` above them. Keep private values out of labels. The viewer cannot infer state held only in JavaScript.
+For interactive pages, use the visible headings and controls in the comment report to identify the screen the reviewer saw when placing the pin. Visual Canvas captures these labels automatically when available, even if the page later resets. Keep private values out of labels. If two screens look alike or state lives only in JavaScript, ask before assuming which screen the reviewer meant.
 
 A new comment with text stays in memory with its pin when closed or when switching pages. Choose **Draft** to resume it or **Discard** to clear it. Drafts are local to the current tab and disappear on reload.
 

@@ -2,7 +2,7 @@ import { boardPan } from './board-pan.js';
 import { fixedCanvas, localZoom } from './canvas-view.js';
 import { button, downloadButton, element, setDownload } from './dom.js';
 import { fractionsAt, pointInRect } from './geometry.js';
-import { point as validPoint, sandboxDocument, validateHit, validateLayout, validOutline } from './frame-policy.js';
+import { contextLabel, frameClip, point as validPoint, sandboxDocument, validateHit, validateLayout, validOutline } from './frame-policy.js';
 
 function isolatedFrame(page, bridge) {
   const frame = element('iframe', isCanvas(page) ? 'fixed-canvas' : '');
@@ -286,6 +286,7 @@ export class Surface {
     this.activeAnchors = [];
     this.hit = null;
     this.frame = null;
+    this.hotspotLayer = null;
     this.scroll = { x: 0, y: 0 };
     this.main.className = scene;
     this.main.replaceChildren();
@@ -365,6 +366,28 @@ export class Surface {
     }
   }
 
+  showHotspots(hotspots = []) {
+    this.hotspotLayer?.remove();
+    this.hotspotLayer = null;
+    if (!hotspots.length) return;
+
+    const layer = element('div', 'canvas-hotspots');
+    for (const { x, y, width, height, to, label } of hotspots) {
+      const target = button('canvas-hotspot', '', label);
+      Object.assign(target.style, {
+        left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px',
+      });
+      target.dataset.page = to;
+      target.addEventListener('click', () => this.onNavigate(to));
+      target.addEventListener('focus', () => {
+        if (target.matches(':focus-visible')) this.canvas.reveal(target);
+      });
+      layer.append(target);
+    }
+    this.framePins.before(layer);
+    this.hotspotLayer = layer;
+  }
+
   page(page, bridge) {
     const scene = isCanvas(page) ? 'canvas-view' : 'document-view';
     const samePage = this.scene === scene && this.current?.id === page.id;
@@ -395,6 +418,9 @@ export class Surface {
       }
     }
     this.current = page;
+    if (this.canvas && (!samePage || sizeChanged || JSON.stringify(previous.hotspots) !== JSON.stringify(page.hotspots))) {
+      this.showHotspots(page.hotspots);
+    }
     if (!this.frame || !samePage || previous.html !== page.html) {
       this.clearOutline();
       this.clearLink();
@@ -468,7 +494,7 @@ export class Surface {
       if (!answer || answer.request !== this.hit.request) return;
       const { resolve, base } = this.hit;
       this.hit = null;
-      resolve({ ...base, ...answer.target, documentX: answer.point.x, documentY: answer.point.y });
+      resolve({ ...base, ...answer.target, context: answer.context, documentX: answer.point.x, documentY: answer.point.y });
       return;
     }
     if (event.data?.type === 'canvas:revealed' && event.data.revision === this.revision) {
@@ -509,13 +535,28 @@ export class Surface {
     }
   }
 
+  boardContext(x, y, selected) {
+    const view = this.main.getBoundingClientRect();
+    const titles = [];
+    for (const card of this.cards.values()) {
+      const rect = card.title.getBoundingClientRect();
+      if (rect.right <= view.left || rect.left >= view.right || rect.bottom <= view.top || rect.top >= view.bottom) continue;
+      const distance = card === selected ? 0 : Math.hypot(x - rect.left, y - rect.top);
+      titles.push({ distance, title: contextLabel(card.page.title) });
+    }
+    titles.sort((a, b) => a.distance - b.distance);
+    const headings = [...new Set(titles.map(item => item.title).filter(Boolean))].slice(0, 4);
+    if (headings.length) return { headings, controls: [] };
+  }
+
   anchorAt(x, y, onDetail) {
     if (this.scene === 'board-view') {
       const hit = this.boardTarget(x, y);
+      const context = this.boardContext(x, y, hit?.card);
       if (hit && hit.surface !== 'preview') {
         const { card, surface, node, bounds } = hit;
         return {
-          kind: 'board', surface, element: card.page.id, label: card.page.title, ...fractionsAt(x, y, bounds),
+          kind: 'board', context, surface, element: card.page.id, label: card.page.title, ...fractionsAt(x, y, bounds),
           quote: surface === 'description' ? node.textContent : undefined,
         };
       }
@@ -523,10 +564,11 @@ export class Surface {
       const bounds = card?.pins.getBoundingClientRect();
       if (bounds?.width && bounds.height) {
         return {
-          kind: 'preview', childId: card.page.id, label: card.page.title, ...fractionsAt(x, y, bounds),
+          kind: 'preview', context, childId: card.page.id, label: card.page.title, ...fractionsAt(x, y, bounds),
           pageRevision: card.page.revision, previewFrame: previewPosition(card.frame, x, y),
         };
       }
+      return { kind: 'board', context, label: 'Board', ...fractionsAt(x, y, this.rootPins.getBoundingClientRect()) };
     }
     if (this.frame) {
       const bounds = this.frame.getBoundingClientRect();
@@ -534,13 +576,13 @@ export class Surface {
         const base = { kind: 'point', label: this.current.title, surface: 'frame', pageRevision: this.current.revision, ...fractionsAt(x, y, bounds) };
         const request = ++this.request;
         this.hit = { request, resolve: onDetail, base };
-        this.post({ type: 'canvas:locate', request, x: base.x, y: base.y });
+        const clip = frameClip(bounds, this.main.getBoundingClientRect());
+        this.post({ type: 'canvas:locate', request, x: base.x, y: base.y, clip });
         return base;
       }
     }
-    const kind = this.scene === 'board-view' ? 'board' : 'point';
-    const label = kind === 'board' ? 'Board' : modeLabel(this.current) + ' background';
-    return { kind, label, pageRevision: kind === 'board' ? undefined : this.current.revision, ...fractionsAt(x, y, this.rootPins.getBoundingClientRect()) };
+    const label = modeLabel(this.current) + ' background';
+    return { kind: 'point', label, pageRevision: this.current.revision, ...fractionsAt(x, y, this.rootPins.getBoundingClientRect()) };
   }
 
   usesFrame(anchor) {

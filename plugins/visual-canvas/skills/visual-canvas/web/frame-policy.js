@@ -86,8 +86,29 @@ export function viewerLink(href) {
 
 export function bundledBridge(source) {
   const shared = [onPointerClick, viewerLink, clampUnit, fractionsAt, imagePlacement, intrinsicPoint, pointInRect, positionOffsets,
-    record, keysAre, numberIn, integerIn, point, text, validTarget, validateHit, validateLayout, validOutline];
+    record, keysAre, numberIn, integerIn, point, text, validTarget, validateHit, validateLayout, validOutline,
+    frameClip, contextLabel, validContext];
   return ['(() => {', ...shared.map((fn) => fn.toString()), source, '})();'].join('\n');
+}
+
+export function frameClip(box, view) {
+  const start = fractionsAt(view.left, view.top, box);
+  const end = fractionsAt(view.right, view.bottom, box);
+  return {
+    left: box.flipX ? 1 - end.x : start.x, right: box.flipX ? 1 - start.x : end.x,
+    top: box.flipY ? 1 - end.y : start.y, bottom: box.flipY ? 1 - start.y : end.y,
+  };
+}
+
+export function contextLabel(value) {
+  return value.replace(/\s+/g, ' ').trim().slice(0, 80).trimEnd();
+}
+
+function validContext(context) {
+  const labels = values => Array.isArray(values) && values.length <= 4 &&
+    Array.from(values).every(value => text(value, 80) && value && value === contextLabel(value));
+  return keysAre(context, ['headings', 'controls']) && labels(context.headings) && labels(context.controls) &&
+    context.headings.length + context.controls.length > 0;
 }
 
 function record(value) {
@@ -134,7 +155,8 @@ function validTarget(target) {
 }
 
 export function validateHit(data) {
-  if (!keysAre(data, ['type', 'request', 'point', 'target']) || data.type !== 'canvas:hit' ||
+  if (!keysAre(data, ['type', 'request', 'point', 'target', 'context']) || data.type !== 'canvas:hit' ||
+      (data.context !== undefined && !validContext(data.context)) ||
       !integerIn(data.request, Number.MAX_SAFE_INTEGER) || !point(data.point)) return null;
   return data.target === null || validTarget(data.target) ? data : null;
 }

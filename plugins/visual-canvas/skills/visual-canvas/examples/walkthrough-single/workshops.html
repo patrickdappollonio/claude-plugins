@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workshops · Morrow Print Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; background: #f8f6ef; color: #23271e; font: 16px/1.5 system-ui, sans-serif; }
+  header { padding: 28px 56px; border-bottom: 1px solid #d4d2c5; font-weight: 750; }
+  main { min-width: 0; min-height: 0; overflow: clip; }
+  .track { height: 100%; display: grid; grid-template-columns: 100% 100%; transition: transform 320ms cubic-bezier(.2, .8, .2, 1); }
+  .track.show-detail { transform: translateX(-100%); }
+  @media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+  .picker { position: relative; padding: 44px 56px; }
+  h1, h2 { margin: 0; font-family: Georgia, serif; font-weight: 400; }
+  h1 { font-size: 64px; letter-spacing: -.06em; line-height: 1; }
+  p { margin: 12px 0 0; }
+  .intro { font-size: 18px; }
+  .choices { position: absolute; inset: 213px 56px 60px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .printing { --paper: #e6edcd; --border: #c4c5b2; --ink: #243622; }
+  .binding { --paper: #f0ddd1; --border: #d6bfb0; --ink: #593329; }
+  article { position: relative; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); }
+  article h2 { font-size: 38px; letter-spacing: -.04em; line-height: 1; }
+  .time { margin: 0 0 16px; font-size: 14px; font-weight: 650; }
+  .description { max-width: 31ch; }
+  button { font: 650 14px/1.5 system-ui, sans-serif; cursor: pointer; }
+  .explore { position: absolute; bottom: 24px; left: 24px; display: flex; align-items: center; justify-content: space-between; width: 224px; height: 48px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; }
+  .arrow { font-size: 20px; font-weight: 400; }
+  .detail { position: relative; padding: 112px 56px 32px; }
+  .back { position: absolute; top: 31px; left: 56px; display: flex; align-items: center; gap: 10px; width: 176px; height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; }
+  .lesson { display: grid; grid-template-columns: 1fr 250px; gap: 36px; padding: 38px; border-radius: 12px; background: var(--paper); }
+  .lesson h1 { font-size: 56px; letter-spacing: -.055em; }
+  .lesson p { max-width: 32ch; margin-top: 20px; font-size: 18px; }
+  dl { margin: 0; padding: 4px 0 4px 26px; border-left: 1px solid var(--border); }
+  dt { font-size: 14px; font-weight: 650; }
+  dd { margin: 3px 0 20px; }
+  dd:last-child { margin-bottom: 0; }
+  .arrival { margin-top: 30px; }
+  .arrival h2 { font-size: 25px; }
+  .arrival p { margin-top: 6px; font-size: 18px; }
+</style>
+</head>
+<body>
+<header>Morrow Print Studio</header>
+<main>
+  <div class="track">
+    <section class="picker" id="workshop-list" aria-labelledby="choose-workshop">
+      <h1 id="choose-workshop">Choose a workshop</h1>
+      <p class="intro">Spend Saturday making something by hand. Beginners welcome.</p>
+      <div class="choices">
+        <article class="printing" aria-labelledby="printing-choice">
+          <p class="time">Saturday at 10 a.m. · 2 hours</p>
+          <h2 id="printing-choice">Screen printing</h2>
+          <p class="description">Pull a two-color print from a stencil you cut yourself.</p>
+          <button type="button" id="explore-screen-printing" class="explore" aria-controls="screen-printing">Explore screen printing <span class="arrow" aria-hidden="true">→</span></button>
+        </article>
+        <article class="binding" aria-labelledby="binding-choice">
+          <p class="time">Saturday at 2 p.m. · 90 minutes</p>
+          <h2 id="binding-choice">Bookbinding</h2>
+          <p class="description">Fold and stitch a pocket notebook with a linen cover.</p>
+          <button type="button" id="explore-bookbinding" class="explore" aria-controls="bookbinding">Explore bookbinding <span class="arrow" aria-hidden="true">→</span></button>
+        </article>
+      </div>
+    </section>
+    <div class="detail" id="workshop-details" inert>
+      <section class="printing" id="screen-printing" aria-labelledby="screen-printing-title" hidden>
+        <div class="lesson">
+          <div>
+            <h1 id="screen-printing-title" tabindex="-1">Screen printing</h1>
+            <p>Cut a stencil, mix two inks, and pull a small run of prints on heavyweight paper.</p>
+          </div>
+          <dl>
+            <dt>When</dt><dd>Saturday at 10 a.m.</dd>
+            <dt>Duration</dt><dd>2 hours</dd>
+            <dt>Materials</dt><dd>Paper and ink provided</dd>
+          </dl>
+        </div>
+        <button type="button" id="back-from-screen-printing" class="back" aria-controls="workshop-list"><span aria-hidden="true">←</span> Back to workshops</button>
+        <div class="arrival">
+          <h2>Before you arrive</h2>
+          <p>Bring a simple sketch and wear clothes that can get ink on them.</p>
+        </div>
+      </section>
+      <section class="binding" id="bookbinding" aria-labelledby="bookbinding-title" hidden>
+        <div class="lesson">
+          <div>
+            <h1 id="bookbinding-title" tabindex="-1">Bookbinding</h1>
+            <p>Fold a set of pages, stitch them at the spine, and finish your notebook with a linen cover.</p>
+          </div>
+          <dl>
+            <dt>When</dt><dd>Saturday at 2 p.m.</dd>
+            <dt>Duration</dt><dd>90 minutes</dd>
+            <dt>Materials</dt><dd>Paper, thread, and linen provided</dd>
+          </dl>
+        </div>
+        <button type="button" id="back-from-bookbinding" class="back" aria-controls="workshop-list"><span aria-hidden="true">←</span> Back to workshops</button>
+        <div class="arrival">
+          <h2>Before you arrive</h2>
+          <p>Bring an offcut of decorative paper if you want to personalize the inside cover.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+  const track = document.querySelector('.track');
+  const workshops = document.getElementById('workshop-list');
+  const details = document.getElementById('workshop-details');
+  let lastChoice;
+
+  for (const choice of workshops.querySelectorAll('button')) {
+    choice.addEventListener('click', () => {
+      lastChoice = choice;
+      const selected = document.getElementById(choice.getAttribute('aria-controls'));
+      for (const detail of details.children) detail.hidden = detail !== selected;
+      workshops.inert = true;
+      details.inert = false;
+      track.classList.add('show-detail');
+      selected.querySelector('h1').focus({ preventScroll: true });
+    });
+  }
+
+  for (const back of details.querySelectorAll('button')) {
+    back.addEventListener('click', () => {
+      details.inert = true;
+      workshops.inert = false;
+      track.classList.remove('show-detail');
+      lastChoice.focus({ preventScroll: true });
+    });
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "title": "Morrow Print Studio",
+  "board": false,
+  "pages": [
+    { "id": "workshops", "title": "Workshops", "type": "canvas", "file": "workshops.html", "width": 960, "height": 640 }
+  ]
+}

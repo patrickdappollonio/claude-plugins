@@ -103,11 +103,21 @@ export function localZoom(viewport, content, { onPosition, onZoom, onReset }) {
   draw(1);
 }
 
+export function canvasInputMode({ coarse, fine, interacting = fine }) {
+  const touchNavigation = coarse && !interacting;
+  let hint = 'Hold Space and drag';
+  if (touchNavigation) hint = 'Touch to pan or pinch';
+  else if (coarse && !fine) hint = 'Tap to interact';
+  return { touchNavigation, hint };
+}
+
 export function fixedCanvas(viewport, surface, page, onPosition) {
   const controller = new AbortController();
   const { signal } = controller;
   const pointers = new Map();
   const coarse = matchMedia('(any-pointer: coarse)');
+  const fine = matchMedia('(pointer: fine)');
+  let interacting;
   let view;
   let gesture;
   let space = false;
@@ -116,8 +126,7 @@ export function fixedCanvas(viewport, surface, page, onPosition) {
   let fitted = true;
 
   const { controls, showScale } = zoomControls(viewport, zoom, 'Fit', fitCanvas);
-  const interact = button('interact', 'Interact', 'Interact with canvas content');
-  interact.setAttribute('aria-pressed', 'false');
+  const interact = button('interact');
   const hint = element('span', 'canvas-hint');
   controls.append(interact, hint);
   viewport.append(controls);
@@ -143,19 +152,23 @@ export function fixedCanvas(viewport, surface, page, onPosition) {
   }
 
   function showTouchControls() {
-    interact.hidden = !coarse.matches;
-    viewport.classList.toggle('touch-navigation', coarse.matches && interact.getAttribute('aria-pressed') === 'false');
-    hint.textContent = coarse.matches ? 'Touch to pan or pinch' : 'Hold Space and drag';
+    const hasCoarsePointer = coarse.matches;
+    const mode = canvasInputMode({ coarse: hasCoarsePointer, fine: fine.matches, interacting });
+    const interactPressed = hasCoarsePointer && !mode.touchNavigation;
+    interact.hidden = !hasCoarsePointer;
+    interact.setAttribute('aria-pressed', String(interactPressed));
+    interact.textContent = interactPressed ? 'Pan' : 'Interact';
+    interact.setAttribute('aria-label', interactPressed ? 'Pan canvas' : 'Interact with canvas content');
+    viewport.classList.toggle('touch-navigation', mode.touchNavigation);
+    hint.textContent = mode.hint;
   }
 
   interact.addEventListener('click', () => {
-    const active = interact.getAttribute('aria-pressed') !== 'true';
-    interact.setAttribute('aria-pressed', String(active));
-    interact.textContent = active ? 'Pan' : 'Interact';
-    interact.setAttribute('aria-label', active ? 'Pan canvas' : 'Interact with canvas content');
+    interacting = interact.getAttribute('aria-pressed') !== 'true';
     showTouchControls();
   }, { signal });
   coarse.addEventListener('change', showTouchControls, { signal });
+  fine.addEventListener('change', showTouchControls, { signal });
 
   function setSpace(held) {
     space = held;
